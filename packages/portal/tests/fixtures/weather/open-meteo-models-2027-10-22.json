@@ -1,0 +1,43 @@
+{
+  "hourly": {
+    "time": [
+      1824202800, 1824206400, 1824210000, 1824213600, 1824217200, 1824220800
+    ],
+    "cloud_cover_best_match": [1, 2, 2, 3, 2, 5],
+    "cloud_cover_low_best_match": [1, 2, 2, 3, 2, 5],
+    "cloud_cover_mid_best_match": [0, 0, 1, 0, 2, 1],
+    "cloud_cover_high_best_match": [0, 0, 0, 0, 0, 0],
+    "visibility_best_match": [39800, 41200, 37700, 38900, 34100, 32600],
+    "temperature_2m_best_match": [13.8, 13.1, 12.4, 11.9, 11.2, 10.7],
+    "cloud_cover_ecmwf_ifs025": [1, 3, 4, 6, 9, 12],
+    "cloud_cover_low_ecmwf_ifs025": [1, 0, 1, 2, 2, 4],
+    "cloud_cover_mid_ecmwf_ifs025": [0, 3, 4, 5, 8, 10],
+    "cloud_cover_high_ecmwf_ifs025": [0, 0, 0, 0, 0, 0],
+    "visibility_ecmwf_ifs025": [null, null, null, null, null, null],
+    "temperature_2m_ecmwf_ifs025": [14.2, 13.3, 12.9, 12.2, 11.6, 11],
+    "cloud_cover_icon_seamless": [36, 57, 72, 64, 53, 2],
+    "cloud_cover_low_icon_seamless": [31, 28, 39, 41, 27, 2],
+    "cloud_cover_mid_icon_seamless": [7, 44, 51, 38, 40, 0],
+    "cloud_cover_high_icon_seamless": [0, 0, 0, 0, 0, 0],
+    "visibility_icon_seamless": [null, null, null, null, null, null],
+    "temperature_2m_icon_seamless": [15.4, 14.8, 14.2, 13.5, 12.7, 11.8],
+    "cloud_cover_gfs_seamless": [0, 2, 12, 3, 31, 0],
+    "cloud_cover_low_gfs_seamless": [0, 2, 12, 3, 31, 0],
+    "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0],
+    "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0],
+    "visibility_gfs_seamless": [25200, 24900, 24300, 25800, 24700, 23900],
+    "temperature_2m_gfs_seamless": [14.9, 14, 13.2, 12.6, 12.1, 11.5],
+    "cloud_cover_jma_seamless": [1, 2, 2, 3, 2, 5],
+    "cloud_cover_low_jma_seamless": [1, 2, 2, 3, 2, 5],
+    "cloud_cover_mid_jma_seamless": [0, 0, 1, 0, 2, 1],
+    "cloud_cover_high_jma_seamless": [0, 0, 0, 0, 0, 0],
+    "visibility_jma_seamless": [null, null, null, null, null, null],
+    "temperature_2m_jma_seamless": [14.4, 13.6, 12.7, 12, 11.4, 10.9]
+  },
+  "daily": {
+    "time": [1824163200],
+    "weather_code_best_match": [3],
+    "weather_code_icon_seamless": [3]
+  },
+  "note": "An invented night in the shape of an Open-Meteo answer: models best_match, ecmwf_ifs025, icon_seamless, gfs_seamless, jma_seamless; 2027-10-22 20:00-01:00 JST, trimmed to the cloud variables, visibility and temperature"
+}

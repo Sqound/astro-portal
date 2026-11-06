@@ -1,0 +1,302 @@
+{
+  "models": ["ecmwf_ifs025", "icon_seamless", "gfs_seamless", "jma_seamless"],
+  "rows": [
+    {
+      "time": "2027-10-22T18:00",
+      "covers": {
+        "ecmwf_ifs025": 7,
+        "icon_seamless": 4,
+        "gfs_seamless": 0,
+        "jma_seamless": 3
+      },
+      "kept": 4,
+      "spread": 7,
+      "disagreement": null,
+      "uncertain": false
+    },
+    {
+      "time": "2027-10-22T19:00",
+      "covers": {
+        "ecmwf_ifs025": 5,
+        "icon_seamless": 22,
+        "gfs_seamless": 0,
+        "jma_seamless": 3
+      },
+      "kept": 4,
+      "spread": 22,
+      "disagreement": null,
+      "uncertain": false
+    },
+    {
+      "time": "2027-10-22T20:00",
+      "covers": {
+        "ecmwf_ifs025": 4,
+        "icon_seamless": 36,
+        "gfs_seamless": 0,
+        "jma_seamless": 1
+      },
+      "kept": 3,
+      "spread": 36,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 36
+        },
+        "low": {
+          "model": "gfs_seamless",
+          "label": "GFS",
+          "cover": 0
+        }
+      },
+      "uncertain": false
+    },
+    {
+      "time": "2027-10-22T21:00",
+      "covers": {
+        "ecmwf_ifs025": 1,
+        "icon_seamless": 44,
+        "gfs_seamless": 0,
+        "jma_seamless": 0
+      },
+      "kept": 1,
+      "spread": 44,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 44
+        },
+        "low": {
+          "model": "jma_seamless",
+          "label": "JMA",
+          "cover": 0
+        }
+      },
+      "uncertain": false
+    },
+    {
+      "time": "2027-10-22T22:00",
+      "covers": {
+        "ecmwf_ifs025": 0,
+        "icon_seamless": 38,
+        "gfs_seamless": 0,
+        "jma_seamless": 1
+      },
+      "kept": 1,
+      "spread": 38,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 38
+        },
+        "low": {
+          "model": "ecmwf_ifs025",
+          "label": "ECMWF",
+          "cover": 0
+        }
+      },
+      "uncertain": false
+    },
+    {
+      "time": "2027-10-22T23:00",
+      "covers": {
+        "ecmwf_ifs025": 0,
+        "icon_seamless": 49,
+        "gfs_seamless": 3,
+        "jma_seamless": 3
+      },
+      "kept": 3,
+      "spread": 49,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 49
+        },
+        "low": {
+          "model": "ecmwf_ifs025",
+          "label": "ECMWF",
+          "cover": 0
+        }
+      },
+      "uncertain": false
+    },
+    {
+      "time": "2027-10-23T00:00",
+      "covers": {
+        "ecmwf_ifs025": 1,
+        "icon_seamless": 31,
+        "gfs_seamless": 0,
+        "jma_seamless": 5
+      },
+      "kept": 3,
+      "spread": 31,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 31
+        },
+        "low": {
+          "model": "gfs_seamless",
+          "label": "GFS",
+          "cover": 0
+        }
+      },
+      "uncertain": false
+    },
+    {
+      "time": "2027-10-23T01:00",
+      "covers": {
+        "ecmwf_ifs025": 3,
+        "icon_seamless": 62,
+        "gfs_seamless": 0,
+        "jma_seamless": 8
+      },
+      "kept": 6,
+      "spread": 62,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 62
+        },
+        "low": {
+          "model": "gfs_seamless",
+          "label": "GFS",
+          "cover": 0
+        }
+      },
+      "uncertain": true
+    },
+    {
+      "time": "2027-10-23T02:00",
+      "covers": {
+        "ecmwf_ifs025": 3,
+        "icon_seamless": 75,
+        "gfs_seamless": 0,
+        "jma_seamless": 10
+      },
+      "kept": 7,
+      "spread": 75,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 75
+        },
+        "low": {
+          "model": "gfs_seamless",
+          "label": "GFS",
+          "cover": 0
+        }
+      },
+      "uncertain": true
+    },
+    {
+      "time": "2027-10-23T03:00",
+      "covers": {
+        "ecmwf_ifs025": 1,
+        "icon_seamless": 81,
+        "gfs_seamless": 14,
+        "jma_seamless": 15
+      },
+      "kept": 15,
+      "spread": 80,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 81
+        },
+        "low": {
+          "model": "ecmwf_ifs025",
+          "label": "ECMWF",
+          "cover": 1
+        }
+      },
+      "uncertain": true
+    },
+    {
+      "time": "2027-10-23T04:00",
+      "covers": {
+        "ecmwf_ifs025": 2,
+        "icon_seamless": 74,
+        "gfs_seamless": 29,
+        "jma_seamless": 13
+      },
+      "kept": 21,
+      "spread": 72,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 74
+        },
+        "low": {
+          "model": "ecmwf_ifs025",
+          "label": "ECMWF",
+          "cover": 2
+        }
+      },
+      "uncertain": false
+    },
+    {
+      "time": "2027-10-23T05:00",
+      "covers": {
+        "ecmwf_ifs025": 0,
+        "icon_seamless": 58,
+        "gfs_seamless": 21,
+        "jma_seamless": 8
+      },
+      "kept": 15,
+      "spread": 58,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 58
+        },
+        "low": {
+          "model": "ecmwf_ifs025",
+          "label": "ECMWF",
+          "cover": 0
+        }
+      },
+      "uncertain": true
+    },
+    {
+      "time": "2027-10-23T06:00",
+      "covers": {
+        "ecmwf_ifs025": 0,
+        "icon_seamless": 47,
+        "gfs_seamless": 3,
+        "jma_seamless": 6
+      },
+      "kept": 5,
+      "spread": 47,
+      "disagreement": {
+        "high": {
+          "model": "icon_seamless",
+          "label": "ICON",
+          "cover": 47
+        },
+        "low": {
+          "model": "ecmwf_ifs025",
+          "label": "ECMWF",
+          "cover": 0
+        }
+      },
+      "uncertain": false
+    }
+  ],
+  "mean": {
+    "ecmwf_ifs025": 2,
+    "icon_seamless": 48,
+    "gfs_seamless": 5,
+    "jma_seamless": 6,
+    "kept": 7
+  }
+}

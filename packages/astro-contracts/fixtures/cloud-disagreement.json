@@ -1,0 +1,41 @@
+{
+  "cases": [
+    {
+      "args": [
+        {
+          "best_match": 2,
+          "ecmwf_ifs025": 4,
+          "gfs_seamless": 12,
+          "icon_seamless": 72,
+          "jma_seamless": 2
+        }
+      ],
+      "id": "night-2027-10-22-22h",
+      "result": {
+        "high": { "cover": 72, "label": "ICON", "model": "icon_seamless" },
+        "low": { "cover": 2, "label": "JMA", "model": "jma_seamless" }
+      }
+    },
+    {
+      "args": [{ "best_match": 10, "icon_seamless": 35 }],
+      "id": "exactly-25-points-is-a-disagreement",
+      "result": {
+        "high": { "cover": 35, "label": "ICON", "model": "icon_seamless" },
+        "low": { "cover": 10, "label": "Open-Meteo", "model": "best_match" }
+      }
+    },
+    {
+      "args": [{ "best_match": 10, "icon_seamless": 34 }],
+      "id": "24-points-is-not",
+      "result": null
+    },
+    {
+      "args": [{ "icon_seamless": 90 }],
+      "id": "one-model-never-disagrees",
+      "result": null
+    },
+    { "args": [{}], "id": "no-model", "result": null }
+  ],
+  "generatedFrom": "portal@1.0.0",
+  "module": "cloud-disagreement"
+}
