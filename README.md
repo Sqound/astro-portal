@@ -1,6 +1,6 @@
 # Astro Portal
 
-Astro Portal is part of [PlanAstro](https://www.planastro.space/), a complete astrophotography solution: plan your night, drive your telescope and mount from your smartphone with plate solving, then process and share your images.
+Astro Portal is part of [PlanAstro](https://www.planastro.space/), a complete astrophotography solution: plan your night, drive your telescope and mount from your smartphone, assisted by its own plate solving, then process and share your images.
 
 Astro Portal is a portal for astrophotographers that you run on your own
 computer or server. It keeps your images and your nights in one place and
