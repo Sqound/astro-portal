@@ -6,7 +6,7 @@
 
 _The public gallery of a self-hosted portal._
 
-Astro Portal is part of [PlanAstro](https://www.planastro.space/): plan your night, drive your telescope and mount from your smartphone, then process and share your images. Astro Portal is the server you can host yourself.
+Astro Portal is part of [OmnAstro](https://www.omnastro.space/) (formerly PlanAstro): plan your night, drive your telescope and mount from your smartphone, then process and share your images. Astro Portal is the server you can host yourself.
 
 ## What it does
 
@@ -16,10 +16,10 @@ Astro Portal is part of [PlanAstro](https://www.planastro.space/): plan your nig
 - **Observing journal**: each night with its captures, its guiding and incidents, and the debriefing of a plan against what was actually shot.
 - **Multi-night plans**: follow one target over several nights. On a private server they are always open.
 - **Your data stays yours**: SQLite or PostgreSQL, a backup and restore command, and an export of your data.
-- **A server for your devices**: the PlanAstro mobile application and [Astro Sync](https://github.com/sqound/astro-sync) (the desktop app that stacks and sends your nights) connect to it as a _private server_. A private server is one person's: its owner signs in with a password or a code received by e-mail.
+- **A server for your devices**: the OmnAstro mobile application and [Astro Sync](https://github.com/sqound/astro-sync) (the desktop app that stacks and sends your nights) connect to it as a _private server_. A private server is one person's: its owner signs in with a password or a code received by e-mail.
 - **Ten languages**: English, French, Japanese, German, Spanish, Italian, Portuguese (Brazil), Russian, simplified and traditional Chinese.
 
-A hosted service is also available on [planastro.space](https://www.planastro.space). A server of your own has no limit on plans, storage, variants or history.
+A hosted service is also available on [omnastro.space](https://www.omnastro.space). A server of your own has no limit on plans, storage, variants or history.
 
 ## Quick start with Docker
 
