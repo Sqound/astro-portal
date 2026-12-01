@@ -1,4 +1,5 @@
 import { copyFor } from "astro-contracts/locales";
+import { tableWithProductName } from "portal/i18n.js";
 /**
  * The words of the space page (« Espace Astro Portal » where spaces are open
  * to any address, « Compte » on a private server that signs in by e-mail
@@ -28,8 +29,8 @@ const russianCount = (count, forms) =>
   forms[russianPlurals.select(count)] ?? forms.many;
 
 const fr = {
-  title: "Espace Astro Portal",
-  hostedLine: "Votre espace Astro Portal, sur le service hébergé",
+  title: "Espace {productName}",
+  hostedLine: "Votre espace {productName}, sur le service hébergé",
   signInMethod: "Connexion par un code envoyé à votre adresse e-mail",
   connecting: "Connexion au service…",
 
@@ -39,7 +40,7 @@ const fr = {
   devicesLoading: "Chargement de vos appareils…",
   devicesEmpty: "Aucun appareil n’est rattaché à votre espace pour le moment.",
   devicesEmptyHint:
-    "Connectez-vous depuis PlanAstro ou Astro Sync avec la même adresse e-mail : l’appareil se rattache tout seul.",
+    "Connectez-vous depuis OmnAstro ou Astro Sync avec la même adresse e-mail : l’appareil se rattache tout seul.",
   devicesUnavailable:
     "La liste de vos appareils n’a pas pu être lue. Réessayez plus tard.",
   activeNow: "Actif maintenant",
@@ -124,8 +125,8 @@ const fr = {
 };
 
 const en = {
-  title: "Astro Portal space",
-  hostedLine: "Your Astro Portal space, on the hosted service",
+  title: "{productName} space",
+  hostedLine: "Your {productName} space, on the hosted service",
   signInMethod: "Sign-in by a code sent to your e-mail address",
   connecting: "Connecting to the service…",
 
@@ -135,7 +136,7 @@ const en = {
   devicesLoading: "Loading your devices…",
   devicesEmpty: "No device is attached to your space yet.",
   devicesEmptyHint:
-    "Sign in from PlanAstro or Astro Sync with the same e-mail address: the device attaches itself.",
+    "Sign in from OmnAstro or Astro Sync with the same e-mail address: the device attaches itself.",
   devicesUnavailable: "Your devices could not be read. Try again later.",
   activeNow: "Active now",
   syncedOn: (date) => `Synced on ${date}`,
@@ -218,8 +219,8 @@ const en = {
 };
 
 const ja = {
-  title: "Astro Portal スペース",
-  hostedLine: "ホスト版サービス上の Astro Portal スペース",
+  title: "{productName} スペース",
+  hostedLine: "ホスト版サービス上の {productName} スペース",
   signInMethod: "メールアドレスに届くコードでサインイン",
   connecting: "サービスに接続中…",
 
@@ -229,7 +230,7 @@ const ja = {
   devicesLoading: "端末を読み込んでいます…",
   devicesEmpty: "スペースに紐付けられた端末はまだありません。",
   devicesEmptyHint:
-    "PlanAstro または Astro Sync から同じメールアドレスでサインインすると、端末は自動的に紐付けられます。",
+    "OmnAstro または Astro Sync から同じメールアドレスでサインインすると、端末は自動的に紐付けられます。",
   devicesUnavailable:
     "端末の一覧を読み込めませんでした。後でもう一度お試しください。",
   activeNow: "現在使用中",
@@ -314,8 +315,8 @@ const ja = {
 };
 
 const de = {
-  title: "Bereich in Astro Portal",
-  hostedLine: "Dein Bereich in Astro Portal, im gehosteten Dienst",
+  title: "Bereich in {productName}",
+  hostedLine: "Dein Bereich in {productName}, im gehosteten Dienst",
   signInMethod:
     "Anmeldung über einen Code, der an deine E-Mail-Adresse gesendet wird",
   connecting: "Verbindung zum Dienst wird hergestellt …",
@@ -326,7 +327,7 @@ const de = {
   devicesLoading: "Deine Geräte werden geladen …",
   devicesEmpty: "Mit deinem Bereich ist noch kein Gerät verbunden.",
   devicesEmptyHint:
-    "Melde dich in PlanAstro oder Astro Sync mit derselben E-Mail-Adresse an: Das Gerät wird automatisch verbunden.",
+    "Melde dich in OmnAstro oder Astro Sync mit derselben E-Mail-Adresse an: Das Gerät wird automatisch verbunden.",
   devicesUnavailable:
     "Deine Geräte konnten nicht gelesen werden. Versuche es später erneut.",
   activeNow: "Gerade aktiv",
@@ -414,8 +415,8 @@ const de = {
 };
 
 const es = {
-  title: "Espacio de Astro Portal",
-  hostedLine: "Tu espacio de Astro Portal, en el servicio alojado",
+  title: "Espacio de {productName}",
+  hostedLine: "Tu espacio de {productName}, en el servicio alojado",
   signInMethod:
     "Inicio de sesión mediante un código enviado a tu dirección de correo electrónico",
   connecting: "Conectando con el servicio…",
@@ -426,7 +427,7 @@ const es = {
   devicesLoading: "Cargando tus dispositivos…",
   devicesEmpty: "Todavía no hay ningún dispositivo vinculado a tu espacio.",
   devicesEmptyHint:
-    "Inicia sesión desde PlanAstro o Astro Sync con la misma dirección de correo electrónico: el dispositivo se vincula solo.",
+    "Inicia sesión desde OmnAstro o Astro Sync con la misma dirección de correo electrónico: el dispositivo se vincula solo.",
   devicesUnavailable:
     "No se pudo leer la lista de tus dispositivos. Inténtalo de nuevo más tarde.",
   activeNow: "Activo ahora",
@@ -513,8 +514,8 @@ const es = {
 };
 
 const it = {
-  title: "Spazio Astro Portal",
-  hostedLine: "Lo spazio Astro Portal, sul servizio ospitato",
+  title: "Spazio {productName}",
+  hostedLine: "Lo spazio {productName}, sul servizio ospitato",
   signInMethod: "Accesso tramite un codice inviato all’indirizzo e-mail",
   connecting: "Connessione al servizio…",
 
@@ -524,7 +525,7 @@ const it = {
   devicesLoading: "Caricamento dei dispositivi…",
   devicesEmpty: "Nessun dispositivo è ancora associato allo spazio.",
   devicesEmptyHint:
-    "Accedi da PlanAstro o Astro Sync con lo stesso indirizzo e-mail: il dispositivo si associa da solo.",
+    "Accedi da OmnAstro o Astro Sync con lo stesso indirizzo e-mail: il dispositivo si associa da solo.",
   devicesUnavailable:
     "Non è stato possibile leggere l’elenco dei dispositivi. Riprova più tardi.",
   activeNow: "Attivo adesso",
@@ -613,8 +614,8 @@ const it = {
 };
 
 const ptBR = {
-  title: "Espaço do Astro Portal",
-  hostedLine: "Seu espaço do Astro Portal, no serviço hospedado",
+  title: "Espaço do {productName}",
+  hostedLine: "Seu espaço do {productName}, no serviço hospedado",
   signInMethod: "Login por um código enviado ao seu endereço de e-mail",
   connecting: "Conectando ao serviço…",
 
@@ -624,7 +625,7 @@ const ptBR = {
   devicesLoading: "Carregando seus dispositivos…",
   devicesEmpty: "Nenhum dispositivo está vinculado ao seu espaço ainda.",
   devicesEmptyHint:
-    "Entre pelo PlanAstro ou pelo Astro Sync com o mesmo endereço de e-mail: o dispositivo se vincula sozinho.",
+    "Entre pelo OmnAstro ou pelo Astro Sync com o mesmo endereço de e-mail: o dispositivo se vincula sozinho.",
   devicesUnavailable:
     "Não foi possível ler a lista dos seus dispositivos. Tente novamente mais tarde.",
   activeNow: "Ativo agora",
@@ -711,8 +712,8 @@ const ptBR = {
 };
 
 const zhHans = {
-  title: "Astro Portal空间",
-  hostedLine: "你的Astro Portal空间，位于托管服务",
+  title: "{productName}空间",
+  hostedLine: "你的{productName}空间，位于托管服务",
   signInMethod: "通过发送到你电子邮件地址的验证码登录",
   connecting: "正在连接服务……",
 
@@ -722,7 +723,7 @@ const zhHans = {
   devicesLoading: "正在加载你的设备……",
   devicesEmpty: "你的空间还没有绑定任何设备。",
   devicesEmptyHint:
-    "使用同一电子邮件地址，从PlanAstro或Astro Sync登录：设备会自动绑定。",
+    "使用同一电子邮件地址，从OmnAstro或Astro Sync登录：设备会自动绑定。",
   devicesUnavailable: "无法读取你的设备。请稍后再试。",
   activeNow: "正在使用",
   syncedOn: (date) => `同步于${date}`,
@@ -800,8 +801,8 @@ const zhHans = {
 };
 
 const zhHant = {
-  title: "Astro Portal 空間",
-  hostedLine: "你的 Astro Portal 空間，位於代管服務",
+  title: "{productName} 空間",
+  hostedLine: "你的 {productName} 空間，位於代管服務",
   signInMethod: "透過寄至你電子郵件地址的驗證碼登入",
   connecting: "正在連線至服務……",
 
@@ -811,7 +812,7 @@ const zhHant = {
   devicesLoading: "正在載入你的裝置……",
   devicesEmpty: "你的空間目前尚未連結任何裝置。",
   devicesEmptyHint:
-    "使用相同的電子郵件地址，從 PlanAstro 或 Astro Sync 登入：裝置會自動連結。",
+    "使用相同的電子郵件地址，從 OmnAstro 或 Astro Sync 登入：裝置會自動連結。",
   devicesUnavailable: "無法讀取你的裝置。請稍後再試。",
   activeNow: "目前使用中",
   syncedOn: (date) => `同步於 ${date}`,
@@ -889,8 +890,8 @@ const zhHant = {
 };
 
 const ru = {
-  title: "Пространство Astro Portal",
-  hostedLine: "Ваше пространство Astro Portal в облачном сервисе",
+  title: "Пространство {productName}",
+  hostedLine: "Ваше пространство {productName} в облачном сервисе",
   signInMethod: "Вход по коду, отправленному на ваш адрес электронной почты",
   connecting: "Подключение к сервису…",
 
@@ -900,7 +901,7 @@ const ru = {
   devicesLoading: "Загрузка ваших устройств…",
   devicesEmpty: "К вашему пространству пока не привязано ни одного устройства.",
   devicesEmptyHint:
-    "Войдите в PlanAstro или Astro Sync с тем же адресом электронной почты: устройство привяжется само.",
+    "Войдите в OmnAstro или Astro Sync с тем же адресом электронной почты: устройство привяжется само.",
   devicesUnavailable:
     "Не удалось получить список ваших устройств. Повторите попытку позже.",
   activeNow: "Активно сейчас",
@@ -1014,7 +1015,7 @@ export const closedSpaceCopy = {
     devicesEmpty:
       "Aucun appareil n’est rattaché à votre portail pour le moment.",
     devicesEmptyHint:
-      "Dans PlanAstro ou Astro Sync, saisissez l’adresse de ce portail, puis connectez-vous avec la même adresse e-mail : l’appareil se rattache tout seul.",
+      "Dans OmnAstro ou Astro Sync, saisissez l’adresse de ce portail, puis connectez-vous avec la même adresse e-mail : l’appareil se rattache tout seul.",
     detachTooltip: (name) => `Détacher ${name} de votre portail`,
     detachAccessCut: "Son accès à votre portail est coupé tout de suite.",
     detachCopyErased:
@@ -1033,7 +1034,7 @@ export const closedSpaceCopy = {
     devicesNote: "A lost device, or one you no longer have, is detached here.",
     devicesEmpty: "No device is attached to your portal yet.",
     devicesEmptyHint:
-      "In PlanAstro or Astro Sync, enter the address of this portal, then sign in with the same e-mail address: the device attaches itself.",
+      "In OmnAstro or Astro Sync, enter the address of this portal, then sign in with the same e-mail address: the device attaches itself.",
     detachTooltip: (name) => `Detach ${name} from your portal`,
     detachAccessCut: "Its access to your portal is cut at once.",
     detachCopyErased:
@@ -1051,7 +1052,7 @@ export const closedSpaceCopy = {
     devicesNote: "紛失した端末や手放した端末は、ここで切り離します。",
     devicesEmpty: "ポータルに紐付けられた端末はまだありません。",
     devicesEmptyHint:
-      "PlanAstro または Astro Sync でこのポータルのアドレスを入力し、同じメールアドレスでサインインすると、端末は自動的に紐付けられます。",
+      "OmnAstro または Astro Sync でこのポータルのアドレスを入力し、同じメールアドレスでサインインすると、端末は自動的に紐付けられます。",
     detachTooltip: (name) => `${name} をポータルから切り離す`,
     detachAccessCut: "その端末のポータルへのアクセスは、すぐに遮断されます。",
     detachCopyErased:
@@ -1070,7 +1071,7 @@ export const closedSpaceCopy = {
       "Ein verlorenes oder nicht mehr vorhandenes Gerät trennst du hier.",
     devicesEmpty: "Mit deinem Portal ist noch kein Gerät verbunden.",
     devicesEmptyHint:
-      "Gib in PlanAstro oder Astro Sync die Adresse dieses Portals ein und melde dich dann mit derselben E-Mail-Adresse an: Das Gerät wird automatisch verbunden.",
+      "Gib in OmnAstro oder Astro Sync die Adresse dieses Portals ein und melde dich dann mit derselben E-Mail-Adresse an: Das Gerät wird automatisch verbunden.",
     detachTooltip: (name) => `${name} von deinem Portal trennen`,
     detachAccessCut:
       "Der Zugriff dieses Geräts auf dein Portal wird sofort unterbrochen.",
@@ -1091,7 +1092,7 @@ export const closedSpaceCopy = {
       "Un dispositivo perdido, o que ya no tienes, se desvincula aquí.",
     devicesEmpty: "Todavía no hay ningún dispositivo vinculado a tu portal.",
     devicesEmptyHint:
-      "En PlanAstro o Astro Sync, escribe la dirección de este portal y luego inicia sesión con la misma dirección de correo electrónico: el dispositivo se vincula solo.",
+      "En OmnAstro o Astro Sync, escribe la dirección de este portal y luego inicia sesión con la misma dirección de correo electrónico: el dispositivo se vincula solo.",
     detachTooltip: (name) => `Desvincular ${name} de tu portal`,
     detachAccessCut:
       "El acceso de ese dispositivo a tu portal se corta de inmediato.",
@@ -1112,7 +1113,7 @@ export const closedSpaceCopy = {
       "Un dispositivo smarrito, o che non hai più, si scollega da qui.",
     devicesEmpty: "Nessun dispositivo è ancora associato al portale.",
     devicesEmptyHint:
-      "In PlanAstro o Astro Sync, inserisci l’indirizzo di questo portale, poi accedi con lo stesso indirizzo e-mail: il dispositivo si associa da solo.",
+      "In OmnAstro o Astro Sync, inserisci l’indirizzo di questo portale, poi accedi con lo stesso indirizzo e-mail: il dispositivo si associa da solo.",
     detachTooltip: (name) => `Scollegare ${name} dal portale`,
     detachAccessCut:
       "L’accesso del dispositivo al portale viene interrotto subito.",
@@ -1132,7 +1133,7 @@ export const closedSpaceCopy = {
       "Um dispositivo perdido, ou que você não tem mais, é desvinculado aqui.",
     devicesEmpty: "Nenhum dispositivo está vinculado ao seu portal ainda.",
     devicesEmptyHint:
-      "No PlanAstro ou no Astro Sync, digite o endereço deste portal e depois entre com o mesmo endereço de e-mail: o dispositivo se vincula sozinho.",
+      "No OmnAstro ou no Astro Sync, digite o endereço deste portal e depois entre com o mesmo endereço de e-mail: o dispositivo se vincula sozinho.",
     detachTooltip: (name) => `Desvincular ${name} do seu portal`,
     detachAccessCut:
       "O acesso desse dispositivo ao seu portal é cortado imediatamente.",
@@ -1152,7 +1153,7 @@ export const closedSpaceCopy = {
     devicesNote: "丢失的设备或已不再使用的设备，可在此解除绑定。",
     devicesEmpty: "你的门户还没有绑定任何设备。",
     devicesEmptyHint:
-      "在PlanAstro或Astro Sync中输入此门户的地址，然后使用同一电子邮件地址登录：设备会自动绑定。",
+      "在OmnAstro或Astro Sync中输入此门户的地址，然后使用同一电子邮件地址登录：设备会自动绑定。",
     detachTooltip: (name) => `将${name}从你的门户解除绑定`,
     detachAccessCut: "该设备对你门户的访问会立即中断。",
     detachCopyErased: "该设备保留的你门户的副本，会在它下次连接门户时被清除。",
@@ -1169,7 +1170,7 @@ export const closedSpaceCopy = {
     devicesNote: "遺失的裝置或已不再使用的裝置，可在此處解除連結。",
     devicesEmpty: "你的入口網站目前尚未連結任何裝置。",
     devicesEmptyHint:
-      "在 PlanAstro 或 Astro Sync 中輸入此入口網站的地址，然後使用相同的電子郵件地址登入：裝置會自動連結。",
+      "在 OmnAstro 或 Astro Sync 中輸入此入口網站的地址，然後使用相同的電子郵件地址登入：裝置會自動連結。",
     detachTooltip: (name) => `將 ${name} 從你的入口網站解除連結`,
     detachAccessCut: "該裝置對你入口網站的存取會立即中斷。",
     detachCopyErased:
@@ -1187,7 +1188,7 @@ export const closedSpaceCopy = {
     devicesNote: "Потерянное или ненужное устройство можно отвязать здесь.",
     devicesEmpty: "К вашему порталу пока не привязано ни одного устройства.",
     devicesEmptyHint:
-      "В PlanAstro или Astro Sync введите адрес этого портала, затем войдите с тем же адресом электронной почты: устройство привяжется само.",
+      "В OmnAstro или Astro Sync введите адрес этого портала, затем войдите с тем же адресом электронной почты: устройство привяжется само.",
     detachTooltip: (name) => `Отвязать ${name} от вашего портала`,
     detachAccessCut: "Его доступ к вашему порталу прекращается сразу.",
     detachCopyErased:
@@ -1242,10 +1243,15 @@ const closed = {
  * a server whose spaces are open (`open`) or a private server (`closed`).
  */
 export function spaceCopyFor(locale, { spaceCreation = "open" } = {}) {
+  let table;
   if (spaceCreation === "closed")
-    return locale === "fr"
-      ? frenchClosed
-      : copyFor(closed, locale, "space-copy.closed");
-  if (locale === "fr") return french;
-  return copyFor(spaceCopy, locale, "space-copy.spaceCopy");
+    table =
+      locale === "fr"
+        ? frenchClosed
+        : copyFor(closed, locale, "space-copy.closed");
+  else if (locale === "fr") table = french;
+  else table = copyFor(spaceCopy, locale, "space-copy.spaceCopy");
+  // The name of the deployment (`ASTRO_PORTAL_PRODUCT_NAME`) is written in
+  // when the words are read, never into the tables themselves.
+  return tableWithProductName(table, locale);
 }

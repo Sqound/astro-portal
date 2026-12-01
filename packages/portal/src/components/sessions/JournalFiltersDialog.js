@@ -14,6 +14,7 @@ import {
   journalOutcomesTicked,
   journalRequestQuery,
 } from "./journal-list-view.js";
+import { journalLineMatches } from "./night-digest.js";
 
 const capital = (value) => value[0].toUpperCase() + value.slice(1);
 const NONE = {
@@ -22,6 +23,8 @@ const NONE = {
   season: null,
   outcomes: null,
   multiNightOnly: false,
+  target: null,
+  place: null,
 };
 
 // « Sans plan » has no tone of its own: the icon of its tag, two rings.
@@ -46,6 +49,8 @@ export function JournalFiltersDialog({
   filters,
   years,
   instruments,
+  targets = [],
+  places = [],
   total,
   onApply,
   onClose,
@@ -56,6 +61,8 @@ export function JournalFiltersDialog({
     season: filters.season,
     outcomes: filters.outcomes,
     multiNightOnly: filters.multiNightOnly,
+    target: filters.target ?? null,
+    place: filters.place ?? null,
   });
   const [count, setCount] = useState(total);
   useEffect(() => {
@@ -73,7 +80,15 @@ export function JournalFiltersDialog({
           });
           if (!response.ok) return;
           const body = await response.json();
-          lines += body.sessions?.length ?? 0;
+          // « Cible » and « Lieu » narrow the lines the service gave (it
+          // knows neither); the search of the words stands outside this
+          // dialog and is not counted here.
+          lines += (body.sessions ?? []).filter((line) =>
+            journalLineMatches(line, {
+              target: draft.target,
+              place: draft.place,
+            }),
+          ).length;
           cursor = body.nextCursor ?? null;
           if (!cursor) break;
         }
@@ -178,6 +193,58 @@ export function JournalFiltersDialog({
               {message(locale, "journalFilterAllInstruments")}
             </option>
             {instrumentChoices.map((value) => (
+              <option value={value} key={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {targets.length > 0 || draft.target ? (
+        <label className="filter-select">
+          <span>{message(locale, "journalFilterTarget")}</span>
+          <select
+            name="target"
+            value={draft.target ?? ""}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                target: event.target.value || null,
+              }))
+            }
+          >
+            <option value="">
+              {message(locale, "journalFilterAllTargets")}
+            </option>
+            {[
+              ...new Set([...targets, ...(draft.target ? [draft.target] : [])]),
+            ].map((value) => (
+              <option value={value} key={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {places.length > 0 || draft.place ? (
+        <label className="filter-select">
+          <span>{message(locale, "journalFilterPlace")}</span>
+          <select
+            name="place"
+            value={draft.place ?? ""}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                place: event.target.value || null,
+              }))
+            }
+          >
+            <option value="">
+              {message(locale, "journalFilterAllPlaces")}
+            </option>
+            {[
+              ...new Set([...places, ...(draft.place ? [draft.place] : [])]),
+            ].map((value) => (
               <option value={value} key={value}>
                 {value}
               </option>

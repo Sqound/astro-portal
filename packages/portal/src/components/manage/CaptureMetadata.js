@@ -1841,6 +1841,11 @@ export function CaptureTitleField({
   meta,
   locale,
   fallback,
+  // The fallback is the title generated from the capture's series of poses
+  // (CAPTURES-SERIES-2), and the pill « Principale de la cible » / « Série
+  // secondaire » at the end of the title's row.
+  fromSeries = false,
+  badge = null,
   readOnly = false,
   busy = false,
   open = null,
@@ -1905,6 +1910,7 @@ export function CaptureTitleField({
             <PencilIcon />
           </button>
         )}
+        {badge ? <span className="capture-title-badge">{badge}</span> : null}
       </div>
       {metadata ? (
         <InfoLine
@@ -1913,9 +1919,11 @@ export function CaptureTitleField({
           text={
             own
               ? meta.titleOwn
-              : hasTargets
-                ? meta.titleFromTargets
-                : meta.titleNoTarget
+              : fromSeries
+                ? meta.titleFromSeries
+                : hasTargets
+                  ? meta.titleFromTargets
+                  : meta.titleNoTarget
           }
           title={meta.titleLabel}
           body={meta.titleInfo}

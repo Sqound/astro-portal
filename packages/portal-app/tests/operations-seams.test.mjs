@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  answerVariant,
   createRequestTimings,
   routeTemplate,
   statusClass,
@@ -65,11 +66,45 @@ test("a window of timings gives one row per method, route and class of status, w
     count: 100,
     p50Ms: 50,
     p95Ms: 95,
+    // No first byte told: the whole wait stands for it.
+    firstByteP95Ms: 95,
+    topStatus: 200,
     maxMs: 100,
   });
   assert.equal(rows.find((row) => row.method === "POST").statusClass, "5xx");
+  assert.equal(rows.find((row) => row.method === "POST").topStatus, 503);
   // The next window starts empty, where the last one ended.
   assert.deepEqual(timings.drain(), []);
+});
+
+test("an answer that names itself a fallback is counted apart, never as an error", () => {
+  const timings = createRequestTimings();
+  const url = "/api/v1/targets/openngc-ngc7822/field-image?fov=0.91";
+  timings.record({ method: "GET", url, status: 200, durationMs: 9 });
+  timings.record({
+    method: "GET",
+    url: `${url}&fallback=allowed`,
+    status: 200,
+    durationMs: 4100,
+    variant: "fallback",
+  });
+  timings.record({
+    method: "GET",
+    url,
+    status: 200,
+    durationMs: 5,
+    variant: "anything else",
+  });
+  const rows = timings.drain();
+  assert.deepEqual(
+    rows.map((row) => [row.route, row.statusClass, row.count]).sort(),
+    [
+      ["/api/v1/targets/:id/field-image (fallback)", "2xx", 1],
+      ["/api/v1/targets/:id/field-image", "2xx", 2],
+    ].sort(),
+  );
+  assert.equal(answerVariant("Fallback"), "fallback");
+  assert.equal(answerVariant(undefined), null);
 });
 
 test("the routes of a window are bounded: the rest count under (other)", () => {
@@ -154,4 +189,52 @@ test("a tracked task is measured and recorded, its failure too, and never thrown
   assert.equal(countOf([1, 2]), 2);
   assert.equal(countOf({ count: 4.2 }), 4);
   assert.equal(countOf({ removed: [] }), null);
+});
+
+test("the time to the first byte is kept apart from the duration of the answer, and the main status", () => {
+  const timings = createRequestTimings();
+  // A download: answers at once, ends a minute later.
+  for (let index = 0; index < 20; index += 1)
+    timings.record({
+      method: "GET",
+      url: `/api/v1/offline-pack/read-aloud/fr/v${index}/u/${index}`,
+      status: 200,
+      durationMs: 54_000,
+      firstByteMs: 40,
+    });
+  // A route that fails, mostly with 502, once with 500; one given up before
+  // any header (no first byte told): its wait counts.
+  for (const status of [502, 502, 500])
+    timings.record({
+      method: "GET",
+      url: "/api/stellarium/x",
+      status,
+      durationMs: 800,
+      firstByteMs: 790,
+    });
+  timings.record({
+    method: "GET",
+    url: "/api/v1/plans",
+    status: 499,
+    durationMs: 3000,
+    firstByteMs: null,
+  });
+  // A first byte never later than the end.
+  timings.record({
+    method: "GET",
+    url: "/api/v1/plans",
+    status: 499,
+    durationMs: 10,
+    firstByteMs: 500,
+  });
+  const rows = timings.drain();
+  const download = rows.find((row) => row.route.includes("read-aloud"));
+  assert.equal(download.p95Ms, 54_000);
+  assert.equal(download.firstByteP95Ms, 40);
+  const failing = rows.find(
+    (row) => row.route === "/api/stellarium/x" && row.statusClass === "5xx",
+  );
+  assert.equal(failing.topStatus, 502);
+  const given = rows.find((row) => row.route === "/api/v1/plans");
+  assert.equal(given.firstByteP95Ms, 3000);
 });

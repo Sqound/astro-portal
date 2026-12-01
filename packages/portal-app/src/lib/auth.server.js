@@ -1,6 +1,7 @@
 import {
   authConfiguration,
   createAuthService,
+  isAuthenticationRefusal,
 } from "portal/auth/auth-service.js";
 import {
   EMAIL_CODE_MODE,
@@ -24,6 +25,7 @@ import {
 export {
   authConfiguration,
   createAuthService,
+  isAuthenticationRefusal,
   hostedSignInMode,
   privateEmailCode,
   signInAnnouncement,

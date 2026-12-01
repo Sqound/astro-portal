@@ -80,6 +80,12 @@ export function journalFilters(source) {
     view: "list",
     statsTarget: null,
     statsInstrument: null,
+    // JOURNAL-COMPLET-CODE-01 (A5): the words searched, the target and the
+    // place chosen. Not the service's: the page narrows its list with them
+    // (`journalLineMatches`).
+    q: "",
+    target: null,
+    place: null,
   };
   const year = valueOf(source, "year");
   if (/^\d{4}$/.test(year ?? "") && Number(year) >= 1900)
@@ -89,6 +95,12 @@ export function journalFilters(source) {
     filters.instrument = instrument;
   const season = valueOf(source, "season");
   if (JOURNAL_SEASONS.includes(season)) filters.season = season;
+  const q = valueOf(source, "q");
+  if (typeof q === "string" && q.trim()) filters.q = q.trim().slice(0, 120);
+  const target = valueOf(source, "target");
+  if (typeof target === "string" && target.trim()) filters.target = target;
+  const place = valueOf(source, "place");
+  if (typeof place === "string" && place.trim()) filters.place = place;
   // One outcome or several, separated by commas; a list that is the
   // preselection is « nothing chosen ».
   const outcomes = String(valueOf(source, "outcome") ?? "")
@@ -123,6 +135,11 @@ function searchOf(filters, { withView = true } = {}) {
       ),
     );
   if (filters.multiNightOnly) search.set("multiNightOnly", "true");
+  // The search, the target and the place stay in the address, never in the
+  // service's query.
+  if (withView && filters.q) search.set("q", filters.q);
+  if (withView && filters.target) search.set("target", filters.target);
+  if (withView && filters.place) search.set("place", filters.place);
   if (withView && filters.view === "calendar") search.set("view", "calendar");
   if (withView && filters.view === "statistics") {
     search.set("view", "statistics");
@@ -492,6 +509,38 @@ export function hoursText(item) {
     ? `${start} → ${clockText(item.finishedAt, zone ?? "UTC")}`
     : start;
   return zone ? range : `${range} UTC`;
+}
+
+/** The night of a line: its evening and its place (NIGHT-SEQ-4). */
+export const lineNightKey = (item) =>
+  `${item.eveningDate}|${item.placeName ?? ""}`;
+
+/**
+ * The nights that hold several plans (NIGHT-SEQ-4): their cards name the
+ * plan, as two cards of one date differ by nothing else. A guided evening
+ * is no plan of the night.
+ */
+export function sharedNightKeys(items) {
+  const counts = new Map();
+  for (const item of items ?? []) {
+    if (item.guidedEvening) continue;
+    const key = lineNightKey(item);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return new Set([...counts].filter(([, n]) => n > 1).map(([key]) => key));
+}
+
+/**
+ * « Amas de fin de nuit · 22:10 → 00:30 » under the date of a card of a night
+ * that holds several plans; the plan's name alone for a night still to
+ * debrief (the card already says the hours planned). Empty otherwise.
+ */
+export function planLineText(item, shared) {
+  if (!shared?.has(lineNightKey(item)) || item.guidedEvening) return "";
+  const name = typeof item.planName === "string" ? item.planName.trim() : "";
+  if (!name) return "";
+  const hours = item.state === "to_debrief" ? "" : hoursText(item);
+  return hours ? `${name} · ${hours}` : name;
 }
 
 /** « M42 »: the designation a target's name starts with. */

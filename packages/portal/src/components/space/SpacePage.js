@@ -41,17 +41,19 @@ import { getManageTab } from "../../manage/extensions.js";
  * to sign in — then the tabs, one address each (`/{locale}/manage/<tab>`):
  * « Captures », « Galerie privée », « Appareils » (« Mes
  * appareils », renamed and detached from here), « Exports »
- * and « Réglages » (the calibration, this browser's sign-out, « Retours »,
- * then what the host application adds). Every section of the former space page
+ * and « Réglages » (the calibration, « Retours », this browser's sign-out,
+ * then what the host application adds: the danger zone of the hosted
+ * service). Every section of the former space page
  * moved into a tab unchanged. It is the page of the space wherever a person
  * signs in by e-mail code: where spaces are open to any address (`spaceCreation: "open"`)
  * and on a private server (`"closed"`), whose words say « votre portail ». A
  * private server in the `password` mode keeps its own account page (devices
  * paired by code).
  *
- * The host application may add tabs (`portal/manage/extensions.js`) and a
- * zone: `renderAfter(context)` after the browser, which receives
- * what it needs of the page
+ * The host application may add tabs (`portal/manage/extensions.js`) and two
+ * zones: `renderTop(context)` above the open tab, on every tab, and
+ * `renderAfter(context)` last in « Réglages », after the browser, which
+ * receive what they need of the page
  * (`context`: the number of devices, the `fetch`, the navigation, the
  * page's way out when the session ended, the CSRF token). A host application
  * that takes feedback draws its section at the foot of the page with
@@ -60,7 +62,7 @@ import { getManageTab } from "../../manage/extensions.js";
  *
  * The page asks the service for everything, in the browser, so that the
  * list is always the service's own, in its own order (the caller first,
- * PlanAstro before Astro Sync, then the most recently seen). It never
+ * OmnAstro before Astro Sync, then the most recently seen). It never
  * sorts, and after each write it reads the list again.
  */
 
@@ -100,7 +102,7 @@ export function deviceStatus(device, copy, { locale, timeZone, now } = {}) {
 }
 
 const applicationName = (device) =>
-  device.application === "sync" ? "Astro Sync" : "PlanAstro";
+  device.application === "sync" ? "Astro Sync" : "OmnAstro";
 
 function deviceKind(device) {
   if (device.application === "sync") return "computer";
@@ -703,6 +705,7 @@ export function SpaceView({
   dataImport = null,
   feedback = null,
   after = null,
+  top = null,
   // The tabs the host application adds for this request (`portal/manage/
   // extensions.js`), drawn after the core's, and the panel of the open one.
   extraTabs = [],
@@ -796,19 +799,25 @@ export function SpaceView({
   // secondary look; the list wraps, never a label.
   const tabList = (
     <div className="manage-tabs" role="tablist" aria-label={manage.tabsLabel}>
-      {shownTabs.map((candidate) => (
-        <a
-          key={candidate}
-          role="tab"
-          id={`manage-tab-${candidate}`}
-          aria-selected={candidate === tab}
-          aria-controls="manage-panel"
-          className={candidate === tab ? "is-active" : undefined}
-          href={managePath(locale, candidate)}
-        >
-          {tabLabel(candidate)}
-        </a>
-      ))}
+      {shownTabs.map((candidate) => {
+        // A mark an extension gives its tab: drawn before the label, never
+        // announced (the label alone is).
+        const Mark = getManageTab(candidate)?.mark;
+        return (
+          <a
+            key={candidate}
+            role="tab"
+            id={`manage-tab-${candidate}`}
+            aria-selected={candidate === tab}
+            aria-controls="manage-panel"
+            className={candidate === tab ? "is-active" : undefined}
+            href={managePath(locale, candidate)}
+          >
+            {Mark && <Mark />}
+            {tabLabel(candidate)}
+          </a>
+        );
+      })}
     </div>
   );
 
@@ -891,6 +900,8 @@ export function SpaceView({
         <Notice tone={notice.tone} title={notice.title} body={notice.body} />
       ) : null}
 
+      {top}
+
       <div
         id="manage-panel"
         className="manage-panel"
@@ -912,8 +923,11 @@ export function SpaceView({
         {tab === "settings" ? (
           <>
             {calibration}
-            {browserSection}
             {feedback}
+            {/* This browser's sign-out, then the host's zone (the danger
+                zone of the hosted service) last: the way out apart from the
+                deletion, as on the phone. */}
+            {browserSection}
             {after}
           </>
         ) : null}
@@ -966,8 +980,8 @@ const initialState = (returnTo) => ({
  * meet a limit), `null` where it sells nothing; `portalMode` is the third
  * mode of the tab « Galerie privée » the host adds (PortalTab.js);
  * `extensionData[tab]` is what it hands to the component of a tab it added.
- * `renderAfter(context)` what the host application draws after the browser (see
- * SpaceView). `spaceDeletedPath` is where the page goes when the service answers `space_deleted`;
+ * `renderAfter(context)` what the host application draws after the browser,
+ * `renderTop(context)` what it draws above the open tab (see SpaceView). `spaceDeletedPath` is where the page goes when the service answers `space_deleted`;
  * without it, the page says the session ended.
  */
 export function SpacePage({
@@ -982,6 +996,7 @@ export function SpacePage({
   offersHref = null,
   extensionData = {},
   renderAfter = null,
+  renderTop = null,
   renderFeedback = null,
   portalMode = null,
   spaceDeletedPath = null,
@@ -1070,10 +1085,30 @@ export function SpacePage({
       ...current,
       space:
         outcome.kind === "ok"
-          ? { status: "ready", email: outcome.space.email }
+          ? {
+              status: "ready",
+              email: outcome.space.email,
+              deletionRequest: outcome.deletionRequest ?? null,
+            }
           : { status: "failed", failure: outcome },
     }));
   }, [fetcher, leaves, loadList]);
+
+  // The space read again quietly, after a host's zone changed it (a request
+  // for its deletion asked for or cancelled).
+  const refreshSpace = useCallback(async () => {
+    const outcome = await loadSpace(fetcher);
+    if (!alive.current || leaves(outcome)) return;
+    if (outcome.kind === "ok")
+      setState((current) => ({
+        ...current,
+        space: {
+          status: "ready",
+          email: outcome.space.email,
+          deletionRequest: outcome.deletionRequest ?? null,
+        },
+      }));
+  }, [fetcher, leaves]);
 
   useEffect(() => {
     void load();
@@ -1189,6 +1224,12 @@ export function SpacePage({
     leaves: (outcome) => alive.current && leaves(outcome),
     clearNotice: () => patch({ notice: null }),
     remember: () => remember(locale),
+    spaceEmail: state.space?.email ?? null,
+    deletionRequest:
+      state.space?.status === "ready"
+        ? (state.space.deletionRequest ?? null)
+        : null,
+    refreshSpace,
   };
   // The project's calibration set: only where spaces are open to any address
   // (a private server keeps none, and its route answers not_available).
@@ -1222,6 +1263,9 @@ export function SpacePage({
             // « Voir les offres » only where the host application shows
             // offers (a private server names no offer).
             offersHref={offersHref}
+            // The badge of an offer on « Nouvelle galerie » of
+            // « Ajouter à une galerie », where the host sells one.
+            portalMode={portalMode}
           />
         ) : null
       }
@@ -1260,7 +1304,7 @@ export function SpacePage({
         ) : null
       }
       portal={
-        // « Galerie privée », its address, its names and who may see it.
+        // « Galeries privées », the space's galleries and each one's screen.
         tab === "portal" && !state.ended ? (
           <PortalTab
             locale={locale}
@@ -1269,6 +1313,7 @@ export function SpacePage({
             leaves={context.leaves}
             offersHref={offersHref}
             portalMode={portalMode}
+            navigate={navigate}
           />
         ) : null
       }
@@ -1312,6 +1357,11 @@ export function SpacePage({
       after={
         tab === "settings" && typeof renderAfter === "function"
           ? renderAfter(context)
+          : null
+      }
+      top={
+        typeof renderTop === "function" && !state.ended
+          ? renderTop(context)
           : null
       }
       extraTabs={extraTabs}

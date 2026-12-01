@@ -16,6 +16,9 @@ import { testInboxProblems, testInboxSettings } from "./test-inbox.js";
  *   registered by an extension, or `disabled`
  *   (the default: nothing can be sent).
  * - ASTRO_PORTAL_MAIL_FROM: the sender address of every message.
+ * - ASTRO_PORTAL_MAIL_QUEUE: `auto` (the default), `on` or `off`: whether
+ *   the messages wait in the queue of the e-mail (queue.js) rather than
+ *   being handed to the transport inside the request.
  * - ASTRO_PORTAL_MAIL_FILE_DIR, ASTRO_PORTAL_MAIL_FILE_ALLOWED: the fake
  *   mailbox, refused in production unless allowed explicitly: it writes
  *   the codes on disk.
@@ -30,6 +33,20 @@ import { testInboxProblems, testInboxSettings } from "./test-inbox.js";
  */
 const text = (value) =>
   typeof value === "string" && value.trim() ? value.trim() : null;
+
+/**
+ * ASTRO_PORTAL_MAIL_QUEUE: `auto` (the default: every sender but the fake
+ * mailbox is queued), `on` (the fake mailbox too), `off` (nothing is: the
+ * request waits for the transport, as before the queue). `invalid` for any
+ * other value, which the start refuses (`mailSettingsProblems`).
+ */
+export function mailQueueMode(env = process.env) {
+  const value = String(env.ASTRO_PORTAL_MAIL_QUEUE ?? "")
+    .trim()
+    .toLowerCase();
+  if (!value) return "auto";
+  return ["auto", "on", "off"].includes(value) ? value : "invalid";
+}
 
 /** Every value ASTRO_PORTAL_MAIL_SENDER may take in this process. */
 export function mailSenderNames() {
@@ -47,6 +64,7 @@ export function mailSettings(env = process.env, { runtime }) {
   return {
     mailSender: mailSenderNames().includes(sender) ? sender : "invalid",
     mailFrom: text(env.ASTRO_PORTAL_MAIL_FROM),
+    mailQueue: mailQueueMode(env),
     // A path of the runtime, never of the source: kept out of the bundler's
     // file tracing, as portal-app/lib/config.server.js does for its own.
     mailFileDir: resolve(
@@ -74,6 +92,9 @@ export function mailSettings(env = process.env, { runtime }) {
 export function mailSettingsProblems(configuration) {
   return [
     ...(configuration.testInboxProblems || []),
+    ...(configuration.mailQueue === "invalid"
+      ? ["ASTRO_PORTAL_MAIL_QUEUE (auto, on, off)"]
+      : []),
     ...senderProblems(configuration),
   ];
 }

@@ -1,0 +1,6760 @@
+{
+  "description": "The cases of the annotation labels' rule, read by both implementations: packages/portal/src/sky-annotations/annotation-label-rule.js (tests/annotation-label-rule.test.mjs of packages/portal) and the phone app's own implementation of the rule, each with its own test. Points are [x, y], rectangles [left, top, width, height]. A layout case marked webOnly is read by the web alone (the rule it shows is applied by the web's viewer only); `points` of a layout case (the small rings) are the web's alone.",
+  "labelOrder": [
+    {
+      "named": [false, true, false, true, false],
+      "magnitudes": [5.6, 4.2, 8.1, 3.7, 5.6],
+      "expected": [3, 1, 0, 4, 2]
+    },
+    {
+      "named": [false, false, true, false, true],
+      "magnitudes": null,
+      "expected": [2, 4, 0, 1, 3]
+    },
+    {
+      "named": [],
+      "magnitudes": null,
+      "expected": []
+    }
+  ],
+  "objectFame": [
+    {
+      "label": "M45",
+      "expected": 0
+    },
+    {
+      "label": "M 31",
+      "expected": 0
+    },
+    {
+      "label": "m110",
+      "expected": 0
+    },
+    {
+      "label": "NGC 1432",
+      "expected": 1
+    },
+    {
+      "label": "IC 349",
+      "expected": 2
+    },
+    {
+      "label": "LBN 770",
+      "expected": 3
+    },
+    {
+      "label": "Mel 22",
+      "expected": 3
+    },
+    {
+      "label": "  ngc 7000 ",
+      "expected": 1
+    }
+  ],
+  "discOverlap": [
+    {
+      "a": [0, 0],
+      "ra": 10,
+      "b": [30, 0],
+      "rb": 10,
+      "expected": 0
+    },
+    {
+      "a": [0, 0],
+      "ra": 10,
+      "b": [0, 0],
+      "rb": 10,
+      "expected": 1
+    },
+    {
+      "a": [0, 0],
+      "ra": 10,
+      "b": [2, 0],
+      "rb": 5,
+      "expected": 1
+    },
+    {
+      "a": [0, 0],
+      "ra": 10,
+      "b": [10, 0],
+      "rb": 10,
+      "expected": 0.391,
+      "tolerance": 0.001
+    },
+    {
+      "a": [0, 0],
+      "ra": 0,
+      "b": [1, 0],
+      "rb": 10,
+      "expected": 0
+    }
+  ],
+  "contoursKept": [
+    {
+      "contours": [
+        {
+          "at": [264, 502],
+          "radius": 367,
+          "fame": 0,
+          "magnitude": 1.2,
+          "target": true
+        },
+        {
+          "at": [370, 439],
+          "radius": 86,
+          "fame": 2,
+          "magnitude": null,
+          "target": false
+        },
+        {
+          "at": [308, 371],
+          "radius": 300,
+          "fame": 3,
+          "magnitude": null,
+          "target": false
+        },
+        {
+          "at": [238, 321],
+          "radius": 163,
+          "fame": 1,
+          "magnitude": null,
+          "target": false
+        },
+        {
+          "at": [440, 457],
+          "radius": 100,
+          "fame": 1,
+          "magnitude": null,
+          "target": false
+        }
+      ],
+      "expected": [0, 3, 4, 1]
+    },
+    {
+      "contours": [
+        {
+          "at": [200, 300],
+          "radius": 180,
+          "fame": 3,
+          "magnitude": null,
+          "target": false
+        },
+        {
+          "at": [205, 310],
+          "radius": 170,
+          "fame": 1,
+          "magnitude": 6,
+          "target": false
+        },
+        {
+          "at": [260, 330],
+          "radius": 20,
+          "fame": 2,
+          "magnitude": null,
+          "target": false
+        },
+        {
+          "at": [195, 295],
+          "radius": 175,
+          "fame": 0,
+          "magnitude": 1.6,
+          "target": true
+        }
+      ],
+      "expected": [3, 2]
+    }
+  ],
+  "thinRings": [
+    {
+      "points": {
+        "grid": {
+          "count": 200,
+          "columns": 20,
+          "origin": [10, 10],
+          "step": 19
+        }
+      },
+      "radius": 4,
+      "budget": 40,
+      "spacing": 10,
+      "expected": [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+        20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
+        38, 39
+      ]
+    },
+    {
+      "points": [
+        [50, 50],
+        [55, 50],
+        [80, 50]
+      ],
+      "radius": 4,
+      "budget": 10,
+      "spacing": 10,
+      "expected": [0, 2]
+    },
+    {
+      "points": [
+        [50, 50],
+        [55, 50],
+        [80, 50]
+      ],
+      "radius": 4,
+      "budget": 1,
+      "spacing": 10,
+      "expected": [0]
+    },
+    {
+      "points": [
+        [5, 5],
+        [100, 100],
+        [30, 30]
+      ],
+      "radius": 4,
+      "budget": 10,
+      "labels": [[0, 0, 60, 20]],
+      "spacing": 10,
+      "expected": [1, 2]
+    },
+    {
+      "points": [
+        [100, 100],
+        [112, 100],
+        [130, 100]
+      ],
+      "radius": 4,
+      "budget": 10,
+      "kept": [[100, 100]],
+      "keptSpacing": 14,
+      "spacing": 10,
+      "expected": [2]
+    }
+  ],
+  "smallRingBudget": [
+    {
+      "zoom": 1,
+      "expected": 40
+    },
+    {
+      "zoom": 0.5,
+      "expected": 40
+    },
+    {
+      "zoom": 4,
+      "expected": 80
+    },
+    {
+      "zoom": 16,
+      "expected": 120
+    },
+    {
+      "zoom": 100,
+      "expected": 120
+    },
+    {
+      "zoom": 2.25,
+      "expected": 60
+    }
+  ],
+  "segmentHitsRect": [
+    {
+      "a": [0, 0],
+      "b": [10, 10],
+      "rect": [4, 4, 2, 2],
+      "expected": true
+    },
+    {
+      "a": [0, 0],
+      "b": [10, 0],
+      "rect": [4, 4, 2, 2],
+      "expected": false
+    },
+    {
+      "a": [5, 5],
+      "b": [50, 50],
+      "rect": [0, 0, 10, 10],
+      "expected": true
+    },
+    {
+      "a": [0, 0],
+      "b": [3, 3],
+      "rect": [4, 4, 2, 2],
+      "expected": false
+    },
+    {
+      "a": [0, 0],
+      "b": [10, 0],
+      "rect": [4, 0, 2, 2],
+      "expected": true
+    },
+    {
+      "a": [0, 11],
+      "b": [10, 11],
+      "rect": [4, 0, 2, 10],
+      "expected": false
+    },
+    {
+      "a": [0, 5],
+      "b": [0, 20],
+      "rect": [4, 4, 2, 2],
+      "expected": false
+    }
+  ],
+  "segmentsCross": [
+    {
+      "a1": [0, 0],
+      "a2": [10, 10],
+      "b1": [0, 10],
+      "b2": [10, 0],
+      "expected": true
+    },
+    {
+      "a1": [0, 0],
+      "a2": [10, 10],
+      "b1": [10, 10],
+      "b2": [20, 0],
+      "expected": false
+    },
+    {
+      "a1": [0, 0],
+      "a2": [10, 0],
+      "b1": [0, 5],
+      "b2": [10, 5],
+      "expected": false
+    },
+    {
+      "a1": [0, 0],
+      "a2": [10, 0],
+      "b1": [5, 0],
+      "b2": [5, 10],
+      "expected": false
+    },
+    {
+      "a1": [0, 0],
+      "a2": [10, 4],
+      "b1": [4, -3],
+      "b2": [6, 9],
+      "expected": true
+    }
+  ],
+  "rectCrossesCircle": [
+    {
+      "rect": [-3, -3, 6, 6],
+      "centre": [0, 0],
+      "radius": 50,
+      "pad": null,
+      "expected": false
+    },
+    {
+      "rect": [100, 100, 10, 10],
+      "centre": [0, 0],
+      "radius": 50,
+      "pad": null,
+      "expected": false
+    },
+    {
+      "rect": [40, -5, 20, 10],
+      "centre": [0, 0],
+      "radius": 50,
+      "pad": null,
+      "expected": true
+    },
+    {
+      "rect": [53, -5, 20, 10],
+      "centre": [0, 0],
+      "radius": 50,
+      "pad": 2,
+      "expected": false
+    },
+    {
+      "rect": [53, -5, 20, 10],
+      "centre": [0, 0],
+      "radius": 50,
+      "pad": 4,
+      "expected": true
+    },
+    {
+      "rect": [40, -5, 20, 10],
+      "centre": [0, 0],
+      "radius": 0,
+      "pad": null,
+      "expected": false
+    }
+  ],
+  "hostRing": [
+    {
+      "at": [100, 100],
+      "rings": [
+        {
+          "centre": [300, 300],
+          "radius": 10
+        },
+        {
+          "centre": [95, 100],
+          "radius": 22
+        }
+      ],
+      "expected": 1
+    },
+    {
+      "at": [100, 100],
+      "rings": [
+        {
+          "centre": [300, 300],
+          "radius": 10
+        }
+      ],
+      "expected": null
+    },
+    {
+      "at": [100, 100],
+      "rings": [
+        {
+          "centre": [100, 122],
+          "radius": 22
+        }
+      ],
+      "expected": 0
+    },
+    {
+      "at": [100, 100],
+      "rings": [],
+      "expected": null
+    }
+  ],
+  "properName": [
+    {
+      "label": "Alcyone",
+      "expected": true
+    },
+    {
+      "label": "Barnard's Star",
+      "expected": true
+    },
+    {
+      "label": "HD 23753",
+      "expected": false
+    },
+    {
+      "label": "18    Tau",
+      "expected": false
+    },
+    {
+      "label": "29AlpAnd",
+      "expected": false
+    },
+    {
+      "label": "Nu And",
+      "expected": false
+    },
+    {
+      "label": "HIP 17702",
+      "expected": false
+    },
+    {
+      "label": "",
+      "expected": false
+    },
+    {
+      "label": "  Sadr ",
+      "expected": true
+    },
+    {
+      "label": "35Nu And",
+      "expected": false
+    }
+  ],
+  "formatStarLabel": [
+    {
+      "label": "29AlpAnd",
+      "expected": "29 α And"
+    },
+    {
+      "label": "Alcyone",
+      "expected": "Alcyone"
+    },
+    {
+      "label": "21Eps2Cyg",
+      "expected": "21 ε² Cyg"
+    },
+    {
+      "label": "  Bet  Ori ",
+      "expected": "Bet Ori"
+    },
+    {
+      "label": "",
+      "expected": ""
+    }
+  ],
+  "lineEnd": [
+    {
+      "marker": [100, 100],
+      "box": [100, 40, 80, 20],
+      "expected": [100, 60]
+    },
+    {
+      "marker": [100, 100],
+      "box": [130, 80, 80, 20],
+      "expected": [130, 90]
+    },
+    {
+      "marker": [100, 100],
+      "box": [90, 130, 60, 16],
+      "expected": [100, 130]
+    },
+    {
+      "marker": [100, 100],
+      "box": [20, 95, 40, 10],
+      "expected": [60, 100]
+    }
+  ],
+  "layout": [
+    {
+      "name": "pleiades-portrait-5.5",
+      "image": {
+        "width": 2000,
+        "height": 1125
+      },
+      "target": {
+        "objects": ["M45"]
+      },
+      "magnitude": 5.5,
+      "scale": 0.195,
+      "zoom": 1,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M45"],
+          "pixelx": 946.6,
+          "pixely": 542.2,
+          "radius": 764,
+          "target": true
+        },
+        {
+          "type": "bright",
+          "names": ["Alcyone"],
+          "pixelx": 945.4,
+          "pixely": 541.8,
+          "radius": 0,
+          "vmag": 2.85
+        },
+        {
+          "type": "bright",
+          "names": ["Atlas"],
+          "pixelx": 641.7,
+          "pixely": 434,
+          "radius": 0,
+          "vmag": 3.62
+        },
+        {
+          "type": "bright",
+          "names": ["Electra"],
+          "pixelx": 1391,
+          "pixely": 761.2,
+          "radius": 0,
+          "vmag": 3.72
+        },
+        {
+          "type": "bright",
+          "names": ["Maia"],
+          "pixelx": 1325.8,
+          "pixely": 490.1,
+          "radius": 0,
+          "vmag": 3.87
+        },
+        {
+          "type": "bright",
+          "names": ["Merope"],
+          "pixelx": 1082.3,
+          "pixely": 758.6,
+          "radius": 0,
+          "vmag": 4.14
+        },
+        {
+          "type": "bright",
+          "names": ["Taygeta"],
+          "pixelx": 1468.1,
+          "pixely": 469.3,
+          "radius": 0,
+          "vmag": 4.3
+        },
+        {
+          "type": "bright",
+          "names": ["Pleione"],
+          "pixelx": 669.4,
+          "pixely": 370.1,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23753"],
+          "pixelx": 538.4,
+          "pixely": 974,
+          "radius": 0,
+          "vmag": 5.44
+        },
+        {
+          "type": "bright",
+          "names": ["Celaeno"],
+          "pixelx": 1469.6,
+          "pixely": 636.3,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["18    Tau"],
+          "pixelx": 1616.3,
+          "pixely": 196.5,
+          "radius": 0,
+          "vmag": 5.66
+        }
+      ],
+      "expected": [
+        {
+          "label": "M45",
+          "primary": true,
+          "x": 423.523077,
+          "y": 598.610256,
+          "width": 369.230769,
+          "height": 133.333333,
+          "markerRadius": 66.666667,
+          "fontSize": 82.051282
+        },
+        {
+          "label": "Alcyone",
+          "primary": false,
+          "x": 945.4,
+          "y": 290.517949,
+          "width": 402.461538,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Atlas",
+          "primary": false,
+          "x": 118.623077,
+          "y": 254.512821,
+          "width": 369.230769,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Electra",
+          "primary": false,
+          "x": 1544.846154,
+          "y": 581.712821,
+          "width": 402.461538,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Maia",
+          "primary": false,
+          "x": 1479.646154,
+          "y": 310.612821,
+          "width": 369.230769,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Merope",
+          "primary": false,
+          "x": 1236.146154,
+          "y": 825.266667,
+          "width": 369.230769,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Pleione",
+          "primary": false,
+          "x": 669.4,
+          "y": 118.817949,
+          "width": 402.461538,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        }
+      ],
+      "points": [
+        [1468.1, 469.3],
+        [538.4, 974],
+        [1469.6, 636.3]
+      ]
+    },
+    {
+      "name": "pleiades-portrait-7.5",
+      "image": {
+        "width": 2000,
+        "height": 1125
+      },
+      "target": {
+        "objects": ["M45"]
+      },
+      "magnitude": 7.5,
+      "scale": 0.195,
+      "zoom": 1,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M45"],
+          "pixelx": 946.6,
+          "pixely": 542.2,
+          "radius": 764,
+          "target": true
+        },
+        {
+          "type": "bright",
+          "names": ["Alcyone"],
+          "pixelx": 945.4,
+          "pixely": 541.8,
+          "radius": 0,
+          "vmag": 2.85
+        },
+        {
+          "type": "bright",
+          "names": ["Atlas"],
+          "pixelx": 641.7,
+          "pixely": 434,
+          "radius": 0,
+          "vmag": 3.62
+        },
+        {
+          "type": "bright",
+          "names": ["Electra"],
+          "pixelx": 1391,
+          "pixely": 761.2,
+          "radius": 0,
+          "vmag": 3.72
+        },
+        {
+          "type": "bright",
+          "names": ["Maia"],
+          "pixelx": 1325.8,
+          "pixely": 490.1,
+          "radius": 0,
+          "vmag": 3.87
+        },
+        {
+          "type": "bright",
+          "names": ["Merope"],
+          "pixelx": 1082.3,
+          "pixely": 758.6,
+          "radius": 0,
+          "vmag": 4.14
+        },
+        {
+          "type": "bright",
+          "names": ["Taygeta"],
+          "pixelx": 1468.1,
+          "pixely": 469.3,
+          "radius": 0,
+          "vmag": 4.3
+        },
+        {
+          "type": "bright",
+          "names": ["Pleione"],
+          "pixelx": 669.4,
+          "pixely": 370.1,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23753"],
+          "pixelx": 538.4,
+          "pixely": 974,
+          "radius": 0,
+          "vmag": 5.44
+        },
+        {
+          "type": "bright",
+          "names": ["Celaeno"],
+          "pixelx": 1469.6,
+          "pixely": 636.3,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["18    Tau"],
+          "pixelx": 1616.3,
+          "pixely": 196.5,
+          "radius": 0,
+          "vmag": 5.66
+        }
+      ],
+      "expected": [
+        {
+          "label": "M45",
+          "primary": true,
+          "x": 423.523077,
+          "y": 598.610256,
+          "width": 369.230769,
+          "height": 133.333333,
+          "markerRadius": 66.666667,
+          "fontSize": 82.051282
+        },
+        {
+          "label": "Alcyone",
+          "primary": false,
+          "x": 945.4,
+          "y": 290.517949,
+          "width": 402.461538,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Atlas",
+          "primary": false,
+          "x": 118.623077,
+          "y": 254.512821,
+          "width": 369.230769,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Electra",
+          "primary": false,
+          "x": 1544.846154,
+          "y": 581.712821,
+          "width": 402.461538,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Maia",
+          "primary": false,
+          "x": 1479.646154,
+          "y": 310.612821,
+          "width": 369.230769,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Merope",
+          "primary": false,
+          "x": 1236.146154,
+          "y": 825.266667,
+          "width": 369.230769,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        },
+        {
+          "label": "Pleione",
+          "primary": false,
+          "x": 669.4,
+          "y": 118.817949,
+          "width": 402.461538,
+          "height": 112.820513,
+          "markerRadius": 15.384615,
+          "fontSize": 61.538462
+        }
+      ],
+      "points": [
+        [1468.1, 469.3],
+        [538.4, 974],
+        [1469.6, 636.3],
+        [1616.3, 196.5]
+      ]
+    },
+    {
+      "name": "pleiades-landscape-7.5",
+      "image": {
+        "width": 2000,
+        "height": 1125
+      },
+      "target": {
+        "objects": ["M45"]
+      },
+      "magnitude": 7.5,
+      "scale": 0.1865,
+      "zoom": 1,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M45"],
+          "pixelx": 946.6,
+          "pixely": 542.2,
+          "radius": 764,
+          "target": true
+        },
+        {
+          "type": "bright",
+          "names": ["Alcyone"],
+          "pixelx": 945.4,
+          "pixely": 541.8,
+          "radius": 0,
+          "vmag": 2.85
+        },
+        {
+          "type": "bright",
+          "names": ["Atlas"],
+          "pixelx": 641.7,
+          "pixely": 434,
+          "radius": 0,
+          "vmag": 3.62
+        },
+        {
+          "type": "bright",
+          "names": ["Electra"],
+          "pixelx": 1391,
+          "pixely": 761.2,
+          "radius": 0,
+          "vmag": 3.72
+        },
+        {
+          "type": "bright",
+          "names": ["Maia"],
+          "pixelx": 1325.8,
+          "pixely": 490.1,
+          "radius": 0,
+          "vmag": 3.87
+        },
+        {
+          "type": "bright",
+          "names": ["Merope"],
+          "pixelx": 1082.3,
+          "pixely": 758.6,
+          "radius": 0,
+          "vmag": 4.14
+        },
+        {
+          "type": "bright",
+          "names": ["Taygeta"],
+          "pixelx": 1468.1,
+          "pixely": 469.3,
+          "radius": 0,
+          "vmag": 4.3
+        },
+        {
+          "type": "bright",
+          "names": ["Pleione"],
+          "pixelx": 669.4,
+          "pixely": 370.1,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23753"],
+          "pixelx": 538.4,
+          "pixely": 974,
+          "radius": 0,
+          "vmag": 5.44
+        },
+        {
+          "type": "bright",
+          "names": ["Celaeno"],
+          "pixelx": 1469.6,
+          "pixely": 636.3,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["18    Tau"],
+          "pixelx": 1616.3,
+          "pixely": 196.5,
+          "radius": 0,
+          "vmag": 5.66
+        }
+      ],
+      "expected": [
+        {
+          "label": "M45",
+          "primary": true,
+          "x": 399.68311,
+          "y": 601.181233,
+          "width": 386.058981,
+          "height": 139.410188,
+          "markerRadius": 69.705094,
+          "fontSize": 85.790885
+        },
+        {
+          "label": "Alcyone",
+          "primary": false,
+          "x": 945.4,
+          "y": 279.065416,
+          "width": 420.80429,
+          "height": 117.962466,
+          "markerRadius": 16.085791,
+          "fontSize": 64.343164
+        },
+        {
+          "label": "Atlas",
+          "primary": false,
+          "x": 94.78311,
+          "y": 246.33244,
+          "width": 386.058981,
+          "height": 117.962466,
+          "markerRadius": 16.085791,
+          "fontSize": 64.343164
+        },
+        {
+          "label": "Electra",
+          "primary": false,
+          "x": 1551.857909,
+          "y": 573.53244,
+          "width": 420.80429,
+          "height": 117.962466,
+          "markerRadius": 16.085791,
+          "fontSize": 64.343164
+        },
+        {
+          "label": "Maia",
+          "primary": false,
+          "x": 1486.657909,
+          "y": 302.43244,
+          "width": 386.058981,
+          "height": 117.962466,
+          "markerRadius": 16.085791,
+          "fontSize": 64.343164
+        },
+        {
+          "label": "Merope",
+          "primary": false,
+          "x": 1243.157909,
+          "y": 828.305094,
+          "width": 386.058981,
+          "height": 117.962466,
+          "markerRadius": 16.085791,
+          "fontSize": 64.343164
+        },
+        {
+          "label": "Pleione",
+          "primary": false,
+          "x": 669.4,
+          "y": 107.365416,
+          "width": 420.80429,
+          "height": 117.962466,
+          "markerRadius": 16.085791,
+          "fontSize": 64.343164
+        }
+      ],
+      "points": [
+        [1468.1, 469.3],
+        [538.4, 974],
+        [1469.6, 636.3],
+        [1616.3, 196.5]
+      ]
+    },
+    {
+      "name": "pleiades-desktop-5.5",
+      "image": {
+        "width": 2000,
+        "height": 1125
+      },
+      "target": {
+        "objects": ["M45"]
+      },
+      "magnitude": 5.5,
+      "scale": 0.416,
+      "zoom": 1,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M45"],
+          "pixelx": 946.6,
+          "pixely": 542.2,
+          "radius": 764,
+          "target": true
+        },
+        {
+          "type": "bright",
+          "names": ["Alcyone"],
+          "pixelx": 945.4,
+          "pixely": 541.8,
+          "radius": 0,
+          "vmag": 2.85
+        },
+        {
+          "type": "bright",
+          "names": ["Atlas"],
+          "pixelx": 641.7,
+          "pixely": 434,
+          "radius": 0,
+          "vmag": 3.62
+        },
+        {
+          "type": "bright",
+          "names": ["Electra"],
+          "pixelx": 1391,
+          "pixely": 761.2,
+          "radius": 0,
+          "vmag": 3.72
+        },
+        {
+          "type": "bright",
+          "names": ["Maia"],
+          "pixelx": 1325.8,
+          "pixely": 490.1,
+          "radius": 0,
+          "vmag": 3.87
+        },
+        {
+          "type": "bright",
+          "names": ["Merope"],
+          "pixelx": 1082.3,
+          "pixely": 758.6,
+          "radius": 0,
+          "vmag": 4.14
+        },
+        {
+          "type": "bright",
+          "names": ["Taygeta"],
+          "pixelx": 1468.1,
+          "pixely": 469.3,
+          "radius": 0,
+          "vmag": 4.3
+        },
+        {
+          "type": "bright",
+          "names": ["Pleione"],
+          "pixelx": 669.4,
+          "pixely": 370.1,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23753"],
+          "pixelx": 538.4,
+          "pixely": 974,
+          "radius": 0,
+          "vmag": 5.44
+        },
+        {
+          "type": "bright",
+          "names": ["Celaeno"],
+          "pixelx": 1469.6,
+          "pixely": 636.3,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["18    Tau"],
+          "pixelx": 1616.3,
+          "pixely": 196.5,
+          "radius": 0,
+          "vmag": 5.66
+        }
+      ],
+      "expected": [
+        {
+          "label": "M45",
+          "primary": true,
+          "x": 1018.715385,
+          "y": 453.257692,
+          "width": 173.076923,
+          "height": 62.5,
+          "markerRadius": 31.25,
+          "fontSize": 38.461538
+        },
+        {
+          "label": "Alcyone",
+          "primary": false,
+          "x": 1017.515385,
+          "y": 573.05,
+          "width": 188.653846,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Atlas",
+          "primary": false,
+          "x": 713.815385,
+          "y": 349.865385,
+          "width": 173.076923,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Electra",
+          "primary": false,
+          "x": 1463.115385,
+          "y": 677.065385,
+          "width": 188.653846,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Maia",
+          "primary": false,
+          "x": 1397.915385,
+          "y": 521.35,
+          "width": 173.076923,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Merope",
+          "primary": false,
+          "x": 1154.415385,
+          "y": 674.465385,
+          "width": 173.076923,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Taygeta",
+          "primary": false,
+          "x": 1540.215385,
+          "y": 385.165385,
+          "width": 188.653846,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Pleione",
+          "primary": false,
+          "x": 408.630769,
+          "y": 285.965385,
+          "width": 188.653846,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23753",
+          "primary": false,
+          "x": 610.515385,
+          "y": 889.865385,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        }
+      ],
+      "points": [[1469.6, 636.3]]
+    },
+    {
+      "name": "pleiades-zoomed-7.5",
+      "image": {
+        "width": 2000,
+        "height": 1125
+      },
+      "target": {
+        "objects": ["M45"]
+      },
+      "magnitude": 7.5,
+      "scale": 0.9,
+      "zoom": 2.1,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M45"],
+          "pixelx": 946.6,
+          "pixely": 542.2,
+          "radius": 764,
+          "target": true
+        },
+        {
+          "type": "bright",
+          "names": ["Alcyone"],
+          "pixelx": 945.4,
+          "pixely": 541.8,
+          "radius": 0,
+          "vmag": 2.85
+        },
+        {
+          "type": "bright",
+          "names": ["Atlas"],
+          "pixelx": 641.7,
+          "pixely": 434,
+          "radius": 0,
+          "vmag": 3.62
+        },
+        {
+          "type": "bright",
+          "names": ["Electra"],
+          "pixelx": 1391,
+          "pixely": 761.2,
+          "radius": 0,
+          "vmag": 3.72
+        },
+        {
+          "type": "bright",
+          "names": ["Maia"],
+          "pixelx": 1325.8,
+          "pixely": 490.1,
+          "radius": 0,
+          "vmag": 3.87
+        },
+        {
+          "type": "bright",
+          "names": ["Merope"],
+          "pixelx": 1082.3,
+          "pixely": 758.6,
+          "radius": 0,
+          "vmag": 4.14
+        },
+        {
+          "type": "bright",
+          "names": ["Taygeta"],
+          "pixelx": 1468.1,
+          "pixely": 469.3,
+          "radius": 0,
+          "vmag": 4.3
+        },
+        {
+          "type": "bright",
+          "names": ["Pleione"],
+          "pixelx": 669.4,
+          "pixely": 370.1,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23753"],
+          "pixelx": 538.4,
+          "pixely": 974,
+          "radius": 0,
+          "vmag": 5.44
+        },
+        {
+          "type": "bright",
+          "names": ["Celaeno"],
+          "pixelx": 1469.6,
+          "pixely": 636.3,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["18    Tau"],
+          "pixelx": 1616.3,
+          "pixely": 196.5,
+          "radius": 0,
+          "vmag": 5.66
+        }
+      ],
+      "expected": [
+        {
+          "label": "M45",
+          "primary": true,
+          "x": 979.933333,
+          "y": 501.088889,
+          "width": 80,
+          "height": 28.888889,
+          "markerRadius": 14.444444,
+          "fontSize": 17.777778
+        },
+        {
+          "label": "Alcyone",
+          "primary": false,
+          "x": 978.733333,
+          "y": 556.244444,
+          "width": 87.2,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        },
+        {
+          "label": "Atlas",
+          "primary": false,
+          "x": 675.033333,
+          "y": 395.111111,
+          "width": 80,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        },
+        {
+          "label": "Electra",
+          "primary": false,
+          "x": 1424.333333,
+          "y": 722.311111,
+          "width": 87.2,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        },
+        {
+          "label": "Maia",
+          "primary": false,
+          "x": 1359.133333,
+          "y": 451.211111,
+          "width": 80,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        },
+        {
+          "label": "Merope",
+          "primary": false,
+          "x": 1115.633333,
+          "y": 719.711111,
+          "width": 80,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        },
+        {
+          "label": "Taygeta",
+          "primary": false,
+          "x": 1501.433333,
+          "y": 430.411111,
+          "width": 87.2,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        },
+        {
+          "label": "Pleione",
+          "primary": false,
+          "x": 702.733333,
+          "y": 331.211111,
+          "width": 87.2,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        },
+        {
+          "label": "Celaeno",
+          "primary": false,
+          "x": 1502.933333,
+          "y": 597.411111,
+          "width": 87.2,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        },
+        {
+          "label": "HD 23753",
+          "primary": false,
+          "x": 571.733333,
+          "y": 935.111111,
+          "width": 96.8,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        },
+        {
+          "label": "18 Tau",
+          "primary": false,
+          "x": 1649.633333,
+          "y": 157.611111,
+          "width": 80,
+          "height": 24.444444,
+          "markerRadius": 3.333333,
+          "fontSize": 13.333333
+        }
+      ],
+      "points": []
+    },
+    {
+      "name": "m45-service-answer-portrait-7.5",
+      "image": {
+        "width": 2000,
+        "height": 1125
+      },
+      "target": {
+        "objects": ["M45"]
+      },
+      "magnitude": 7.5,
+      "scale": 0.179,
+      "zoom": 1,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M45", "Mel022"],
+          "name": "M45",
+          "pixelx": 946.61,
+          "pixely": 542.21,
+          "radius": 764.58,
+          "target": true
+        },
+        {
+          "type": "ngc",
+          "names": ["LBN 776"],
+          "name": "LBN 776",
+          "pixelx": 32.42,
+          "pixely": 27.77,
+          "radius": 1390.14
+        },
+        {
+          "type": "ngc",
+          "names": ["LBN 770", "LBN 772"],
+          "name": "LBN 770",
+          "pixelx": 1219.74,
+          "pixely": 635.03,
+          "radius": 625.56
+        },
+        {
+          "type": "bright",
+          "names": ["Alcyone"],
+          "pixelx": 945.43,
+          "pixely": 541.76,
+          "radius": 0,
+          "vmag": 2.85
+        },
+        {
+          "type": "bright",
+          "names": ["Atlas"],
+          "pixelx": 641.67,
+          "pixely": 433.98,
+          "radius": 0,
+          "vmag": 3.62
+        },
+        {
+          "type": "bright",
+          "names": ["Electra"],
+          "pixelx": 1390.96,
+          "pixely": 761.17,
+          "radius": 0,
+          "vmag": 3.72
+        },
+        {
+          "type": "bright",
+          "names": ["Maia"],
+          "pixelx": 1325.8,
+          "pixely": 490.08,
+          "radius": 0,
+          "vmag": 3.87
+        },
+        {
+          "type": "bright",
+          "names": ["Merope"],
+          "pixelx": 1082.32,
+          "pixely": 758.63,
+          "radius": 0,
+          "vmag": 4.14
+        },
+        {
+          "type": "bright",
+          "names": ["Taygeta"],
+          "pixelx": 1468.12,
+          "pixely": 469.28,
+          "radius": 0,
+          "vmag": 4.3
+        },
+        {
+          "type": "bright",
+          "names": ["Pleione"],
+          "pixelx": 669.4,
+          "pixely": 370.11,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23753"],
+          "pixelx": 538.42,
+          "pixely": 974.01,
+          "radius": 0,
+          "vmag": 5.44
+        },
+        {
+          "type": "bright",
+          "names": ["Celaeno"],
+          "pixelx": 1469.59,
+          "pixely": 636.31,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["18    Tau"],
+          "pixelx": 1616.3,
+          "pixely": 196.5,
+          "radius": 0,
+          "vmag": 5.66
+        },
+        {
+          "type": "bright",
+          "names": ["Asterope"],
+          "pixelx": 1382.73,
+          "pixely": 344.26,
+          "radius": 0,
+          "vmag": 5.76
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23923"],
+          "pixelx": 415.43,
+          "pixely": 637.75,
+          "radius": 0,
+          "vmag": 6.17
+        },
+        {
+          "type": "bright",
+          "names": ["22    Tau"],
+          "pixelx": 1348.93,
+          "pixely": 351.95,
+          "radius": 0,
+          "vmag": 6.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23822"],
+          "pixelx": 602.72,
+          "pixely": 598.12,
+          "radius": 0,
+          "vmag": 6.47
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23873"],
+          "pixelx": 733.26,
+          "pixely": 173.79,
+          "radius": 0,
+          "vmag": 6.62
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23964"],
+          "pixelx": 426.91,
+          "pixely": 515.14,
+          "radius": 0,
+          "vmag": 6.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23568"],
+          "pixelx": 1186.86,
+          "pixely": 276.51,
+          "radius": 0,
+          "vmag": 6.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23642"],
+          "pixelx": 1014.08,
+          "pixely": 405.23,
+          "radius": 0,
+          "vmag": 6.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24076"],
+          "pixelx": 316.92,
+          "pixely": 352.04,
+          "radius": 0,
+          "vmag": 6.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23763"],
+          "pixelx": 865.05,
+          "pixely": 275.04,
+          "radius": 0,
+          "vmag": 6.96
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23609"],
+          "pixelx": 835.24,
+          "pixely": 839.93,
+          "radius": 0,
+          "vmag": 6.98
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23632"],
+          "pixelx": 853.54,
+          "pixely": 777.52,
+          "radius": 0,
+          "vmag": 6.99
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23155"],
+          "pixelx": 1950.62,
+          "pixely": 139.81,
+          "radius": 0,
+          "vmag": 7.52
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23585"],
+          "pixelx": 974.52,
+          "pixely": 658.26,
+          "radius": 0,
+          "vmag": 8.38
+        },
+        {
+          "type": "bright",
+          "names": [],
+          "pixelx": 1770.61,
+          "pixely": 239.79,
+          "radius": 0,
+          "vmag": 8.85
+        },
+        {
+          "type": "bright",
+          "names": [],
+          "pixelx": 854.88,
+          "pixely": 458.86,
+          "radius": 0,
+          "vmag": 9.24
+        }
+      ],
+      "expected": [
+        {
+          "label": "M45",
+          "primary": true,
+          "x": 376.777598,
+          "y": 603.662514,
+          "width": 402.234637,
+          "height": 145.251397,
+          "markerRadius": 72.625698,
+          "fontSize": 89.385475
+        },
+        {
+          "label": "Alcyone",
+          "primary": false,
+          "x": 945.43,
+          "y": 268.016983,
+          "width": 438.435754,
+          "height": 122.905028,
+          "markerRadius": 16.759777,
+          "fontSize": 67.039106
+        },
+        {
+          "label": "Atlas",
+          "primary": false,
+          "x": 71.837598,
+          "y": 238.449274,
+          "width": 402.234637,
+          "height": 122.905028,
+          "markerRadius": 16.759777,
+          "fontSize": 67.039106
+        },
+        {
+          "label": "Electra",
+          "primary": false,
+          "x": 1390.96,
+          "y": 912.007989,
+          "width": 438.435754,
+          "height": 122.905028,
+          "markerRadius": 16.759777,
+          "fontSize": 67.039106
+        },
+        {
+          "label": "Maia",
+          "primary": false,
+          "x": 1493.397765,
+          "y": 294.549274,
+          "width": 402.234637,
+          "height": 122.905028,
+          "markerRadius": 16.759777,
+          "fontSize": 67.039106
+        },
+        {
+          "label": "Merope",
+          "primary": false,
+          "x": 512.487598,
+          "y": 831.255698,
+          "width": 402.234637,
+          "height": 122.905028,
+          "markerRadius": 16.759777,
+          "fontSize": 67.039106
+        },
+        {
+          "label": "Taygeta",
+          "primary": false,
+          "x": 1468.12,
+          "y": 620.117989,
+          "width": 438.435754,
+          "height": 122.905028,
+          "markerRadius": 16.759777,
+          "fontSize": 67.039106
+        },
+        {
+          "label": "Pleione",
+          "primary": false,
+          "x": 669.4,
+          "y": 96.366983,
+          "width": 438.435754,
+          "height": 122.905028,
+          "markerRadius": 16.759777,
+          "fontSize": 67.039106
+        }
+      ],
+      "points": [
+        [1616.3, 196.5],
+        [426.91, 515.14],
+        [865.05, 275.04],
+        [853.54, 777.52]
+      ]
+    },
+    {
+      "name": "m45-service-answer-desktop-8.5",
+      "image": {
+        "width": 2000,
+        "height": 1125
+      },
+      "target": {
+        "objects": ["M45"]
+      },
+      "magnitude": 8.5,
+      "scale": 0.416,
+      "zoom": 1,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M45", "Mel022"],
+          "name": "M45",
+          "pixelx": 946.61,
+          "pixely": 542.21,
+          "radius": 764.58,
+          "target": true
+        },
+        {
+          "type": "ngc",
+          "names": ["LBN 776"],
+          "name": "LBN 776",
+          "pixelx": 32.42,
+          "pixely": 27.77,
+          "radius": 1390.14
+        },
+        {
+          "type": "ngc",
+          "names": ["LBN 770", "LBN 772"],
+          "name": "LBN 770",
+          "pixelx": 1219.74,
+          "pixely": 635.03,
+          "radius": 625.56
+        },
+        {
+          "type": "bright",
+          "names": ["Alcyone"],
+          "pixelx": 945.43,
+          "pixely": 541.76,
+          "radius": 0,
+          "vmag": 2.85
+        },
+        {
+          "type": "bright",
+          "names": ["Atlas"],
+          "pixelx": 641.67,
+          "pixely": 433.98,
+          "radius": 0,
+          "vmag": 3.62
+        },
+        {
+          "type": "bright",
+          "names": ["Electra"],
+          "pixelx": 1390.96,
+          "pixely": 761.17,
+          "radius": 0,
+          "vmag": 3.72
+        },
+        {
+          "type": "bright",
+          "names": ["Maia"],
+          "pixelx": 1325.8,
+          "pixely": 490.08,
+          "radius": 0,
+          "vmag": 3.87
+        },
+        {
+          "type": "bright",
+          "names": ["Merope"],
+          "pixelx": 1082.32,
+          "pixely": 758.63,
+          "radius": 0,
+          "vmag": 4.14
+        },
+        {
+          "type": "bright",
+          "names": ["Taygeta"],
+          "pixelx": 1468.12,
+          "pixely": 469.28,
+          "radius": 0,
+          "vmag": 4.3
+        },
+        {
+          "type": "bright",
+          "names": ["Pleione"],
+          "pixelx": 669.4,
+          "pixely": 370.11,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23753"],
+          "pixelx": 538.42,
+          "pixely": 974.01,
+          "radius": 0,
+          "vmag": 5.44
+        },
+        {
+          "type": "bright",
+          "names": ["Celaeno"],
+          "pixelx": 1469.59,
+          "pixely": 636.31,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["18    Tau"],
+          "pixelx": 1616.3,
+          "pixely": 196.5,
+          "radius": 0,
+          "vmag": 5.66
+        },
+        {
+          "type": "bright",
+          "names": ["Asterope"],
+          "pixelx": 1382.73,
+          "pixely": 344.26,
+          "radius": 0,
+          "vmag": 5.76
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23923"],
+          "pixelx": 415.43,
+          "pixely": 637.75,
+          "radius": 0,
+          "vmag": 6.17
+        },
+        {
+          "type": "bright",
+          "names": ["22    Tau"],
+          "pixelx": 1348.93,
+          "pixely": 351.95,
+          "radius": 0,
+          "vmag": 6.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23822"],
+          "pixelx": 602.72,
+          "pixely": 598.12,
+          "radius": 0,
+          "vmag": 6.47
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23873"],
+          "pixelx": 733.26,
+          "pixely": 173.79,
+          "radius": 0,
+          "vmag": 6.62
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23964"],
+          "pixelx": 426.91,
+          "pixely": 515.14,
+          "radius": 0,
+          "vmag": 6.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23568"],
+          "pixelx": 1186.86,
+          "pixely": 276.51,
+          "radius": 0,
+          "vmag": 6.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23642"],
+          "pixelx": 1014.08,
+          "pixely": 405.23,
+          "radius": 0,
+          "vmag": 6.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24076"],
+          "pixelx": 316.92,
+          "pixely": 352.04,
+          "radius": 0,
+          "vmag": 6.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23763"],
+          "pixelx": 865.05,
+          "pixely": 275.04,
+          "radius": 0,
+          "vmag": 6.96
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23609"],
+          "pixelx": 835.24,
+          "pixely": 839.93,
+          "radius": 0,
+          "vmag": 6.98
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23632"],
+          "pixelx": 853.54,
+          "pixely": 777.52,
+          "radius": 0,
+          "vmag": 6.99
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23155"],
+          "pixelx": 1950.62,
+          "pixely": 139.81,
+          "radius": 0,
+          "vmag": 7.52
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23585"],
+          "pixelx": 974.52,
+          "pixely": 658.26,
+          "radius": 0,
+          "vmag": 8.38
+        },
+        {
+          "type": "bright",
+          "names": [],
+          "pixelx": 1770.61,
+          "pixely": 239.79,
+          "radius": 0,
+          "vmag": 8.85
+        },
+        {
+          "type": "bright",
+          "names": [],
+          "pixelx": 854.88,
+          "pixely": 458.86,
+          "radius": 0,
+          "vmag": 9.24
+        }
+      ],
+      "expected": [
+        {
+          "label": "M45",
+          "primary": true,
+          "x": 1018.725385,
+          "y": 453.267692,
+          "width": 173.076923,
+          "height": 62.5,
+          "markerRadius": 31.25,
+          "fontSize": 38.461538
+        },
+        {
+          "label": "LBN 776",
+          "primary": false,
+          "x": 104.535385,
+          "y": 59.02,
+          "width": 188.653846,
+          "height": 52.884615,
+          "markerRadius": 19.230769,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Alcyone",
+          "primary": false,
+          "x": 1017.545385,
+          "y": 573.01,
+          "width": 188.653846,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Atlas",
+          "primary": false,
+          "x": 713.785385,
+          "y": 349.845385,
+          "width": 173.076923,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Electra",
+          "primary": false,
+          "x": 1463.075385,
+          "y": 677.035385,
+          "width": 188.653846,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Maia",
+          "primary": false,
+          "x": 1397.915385,
+          "y": 521.33,
+          "width": 173.076923,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Merope",
+          "primary": false,
+          "x": 1154.435385,
+          "y": 674.495385,
+          "width": 173.076923,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Taygeta",
+          "primary": false,
+          "x": 1540.235385,
+          "y": 385.145385,
+          "width": 188.653846,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Pleione",
+          "primary": false,
+          "x": 408.630769,
+          "y": 285.975385,
+          "width": 188.653846,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "Asterope",
+          "primary": false,
+          "x": 1454.845385,
+          "y": 260.125385,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23753",
+          "primary": false,
+          "x": 610.535385,
+          "y": 889.875385,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "18 Tau",
+          "primary": false,
+          "x": 1688.415385,
+          "y": 112.365385,
+          "width": 173.076923,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23923",
+          "primary": false,
+          "x": 487.545385,
+          "y": 669,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "22 Tau",
+          "primary": false,
+          "x": 1074.891538,
+          "y": 325.507692,
+          "width": 173.076923,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23822",
+          "primary": false,
+          "x": 674.835385,
+          "y": 513.985385,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23873",
+          "primary": false,
+          "x": 805.375385,
+          "y": 89.655385,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23964",
+          "primary": false,
+          "x": 145.371538,
+          "y": 431.005385,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23568",
+          "primary": false,
+          "x": 905.321538,
+          "y": 192.375385,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23642",
+          "primary": false,
+          "x": 732.541538,
+          "y": 436.48,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 24076",
+          "primary": false,
+          "x": 389.035385,
+          "y": 383.29,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23763",
+          "primary": false,
+          "x": 583.511538,
+          "y": 190.905385,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23609",
+          "primary": false,
+          "x": 907.355385,
+          "y": 871.18,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        },
+        {
+          "label": "HD 23632",
+          "primary": false,
+          "x": 572.001538,
+          "y": 808.77,
+          "width": 209.423077,
+          "height": 52.884615,
+          "markerRadius": 7.211538,
+          "fontSize": 28.846154
+        }
+      ],
+      "points": [
+        [1469.59, 636.31],
+        [1950.62, 139.81],
+        [974.52, 658.26]
+      ]
+    },
+    {
+      "name": "m31-fixture-fit-99",
+      "image": {
+        "width": 4096,
+        "height": 2738
+      },
+      "target": {
+        "objects": ["M31"],
+        "title": "La galaxie d’Andromède"
+      },
+      "magnitude": 99,
+      "scale": 0.09521484375,
+      "zoom": 1,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M31", "NGC 224"],
+          "name": "M31",
+          "pixelx": 2048,
+          "pixely": 1369,
+          "radius": 1800,
+          "target": true
+        },
+        {
+          "type": "ngc",
+          "names": ["M110"],
+          "name": "M110",
+          "pixelx": 1200,
+          "pixely": 600,
+          "radius": 210
+        },
+        {
+          "type": "bright",
+          "names": ["Nu And"],
+          "pixelx": 3000,
+          "pixely": 2400,
+          "radius": 0,
+          "vmag": 4.4
+        }
+      ],
+      "expected": [
+        {
+          "label": "M31",
+          "primary": true,
+          "x": 2363.076923,
+          "y": 980.405128,
+          "width": 756.184615,
+          "height": 273.066667,
+          "markerRadius": 136.533333,
+          "fontSize": 168.041026
+        },
+        {
+          "label": "Nu And",
+          "primary": false,
+          "x": 1928.738462,
+          "y": 2032.410256,
+          "width": 756.184615,
+          "height": 231.05641,
+          "markerRadius": 31.507692,
+          "fontSize": 126.030769
+        }
+      ],
+      "points": []
+    },
+    {
+      "name": "dense-spiral-fit-99",
+      "image": {
+        "width": 2000,
+        "height": 1400
+      },
+      "target": {
+        "objects": ["M31"]
+      },
+      "magnitude": 99,
+      "scale": 0.2,
+      "zoom": 1,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M31"],
+          "pixelx": 1000,
+          "pixely": 700,
+          "radius": 300,
+          "target": true
+        },
+        {
+          "type": "bright",
+          "names": ["Mirach"],
+          "pixelx": 1040,
+          "pixely": 690,
+          "radius": 0,
+          "vmag": 2.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24000"],
+          "pixelx": 1040,
+          "pixely": 700,
+          "radius": 0,
+          "vmag": 5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24001"],
+          "pixelx": 897.5,
+          "pixely": 762,
+          "radius": 0,
+          "vmag": 5.03
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24002"],
+          "pixelx": 1015.7,
+          "pixely": 581.7,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24003"],
+          "pixelx": 1128.7,
+          "pixely": 810.8,
+          "radius": 0,
+          "vmag": 5.08
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24004"],
+          "pixelx": 765.6,
+          "pixely": 672.6,
+          "radius": 0,
+          "vmag": 5.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24005"],
+          "pixelx": 1220.5,
+          "pixely": 607.4,
+          "radius": 0,
+          "vmag": 5.13
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24006"],
+          "pixelx": 926.7,
+          "pixely": 880.1,
+          "radius": 0,
+          "vmag": 5.15
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24007"],
+          "pixelx": 860.8,
+          "pixely": 523.2,
+          "radius": 0,
+          "vmag": 5.18
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24008"],
+          "pixelx": 1300.6,
+          "pixely": 772.5,
+          "radius": 0,
+          "vmag": 5.2
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24009"],
+          "pixelx": 688.5,
+          "pixely": 784.9,
+          "radius": 0,
+          "vmag": 5.23
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24010"],
+          "pixelx": 1149.6,
+          "pixely": 488.9,
+          "radius": 0,
+          "vmag": 5.25
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24011"],
+          "pixelx": 1110.2,
+          "pixely": 932,
+          "radius": 0,
+          "vmag": 5.28
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24012"],
+          "pixelx": 668.7,
+          "pixely": 573.3,
+          "radius": 0,
+          "vmag": 5.3
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24013"],
+          "pixelx": 1387.7,
+          "pixely": 643.7,
+          "radius": 0,
+          "vmag": 5.33
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24014"],
+          "pixelx": 764,
+          "pixely": 921.6,
+          "radius": 0,
+          "vmag": 5.35
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24015"],
+          "pixelx": 945.6,
+          "pixely": 422.9,
+          "radius": 0,
+          "vmag": 5.38
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24016"],
+          "pixelx": 1333.4,
+          "pixely": 885.4,
+          "radius": 0,
+          "vmag": 5.4
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24017"],
+          "pixelx": 552.2,
+          "pixely": 712.2,
+          "radius": 0,
+          "vmag": 5.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24018"],
+          "pixelx": 1326.1,
+          "pixely": 485.8,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24019"],
+          "pixelx": 978.2,
+          "pixely": 1010.9,
+          "radius": 0,
+          "vmag": 5.48
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24020"],
+          "pixelx": 690.7,
+          "pixely": 455.4,
+          "radius": 0,
+          "vmag": 5.5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24021"],
+          "pixelx": 1489.3,
+          "pixely": 743.4,
+          "radius": 0,
+          "vmag": 5.53
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24022"],
+          "pixelx": 586,
+          "pixely": 890.1,
+          "radius": 0,
+          "vmag": 5.55
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24023"],
+          "pixelx": 1113,
+          "pixely": 368.5,
+          "radius": 0,
+          "vmag": 5.58
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24024"],
+          "pixelx": 1261,
+          "pixely": 1000.6,
+          "radius": 0,
+          "vmag": 5.6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24025"],
+          "pixelx": 490.3,
+          "pixely": 592.7,
+          "radius": 0,
+          "vmag": 5.63
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24026"],
+          "pixelx": 1494.6,
+          "pixely": 549.2,
+          "radius": 0,
+          "vmag": 5.65
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24027"],
+          "pixelx": 786,
+          "pixely": 1037.5,
+          "radius": 0,
+          "vmag": 5.68
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24028"],
+          "pixelx": 809.2,
+          "pixely": 349.8,
+          "radius": 0,
+          "vmag": 5.7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24029"],
+          "pixelx": 1507.3,
+          "pixely": 876,
+          "radius": 0,
+          "vmag": 5.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24030"],
+          "pixelx": 437,
+          "pixely": 798,
+          "radius": 0,
+          "vmag": 5.75
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24031"],
+          "pixelx": 1319.7,
+          "pixely": 371.8,
+          "radius": 0,
+          "vmag": 5.78
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24032"],
+          "pixelx": 1101.6,
+          "pixely": 1090.3,
+          "radius": 0,
+          "vmag": 5.8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24033"],
+          "pixelx": 518.7,
+          "pixely": 454,
+          "radius": 0,
+          "vmag": 5.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24034"],
+          "pixelx": 1615.2,
+          "pixely": 666.4,
+          "radius": 0,
+          "vmag": 5.85
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24035"],
+          "pixelx": 575.1,
+          "pixely": 1003.1,
+          "radius": 0,
+          "vmag": 5.88
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24036"],
+          "pixelx": 1003.1,
+          "pixely": 281.6,
+          "radius": 0,
+          "vmag": 5.9
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24037"],
+          "pixelx": 1431.5,
+          "pixely": 1013.9,
+          "radius": 0,
+          "vmag": 5.93
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24038"],
+          "pixelx": 352.5,
+          "pixely": 660.4,
+          "radius": 0,
+          "vmag": 5.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24039"],
+          "pixelx": 1524.3,
+          "pixely": 437.3,
+          "radius": 0,
+          "vmag": 5.98
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24040"],
+          "pixelx": 880.8,
+          "pixely": 1132.5,
+          "radius": 0,
+          "vmag": 6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24041"],
+          "pixelx": 641.1,
+          "pixely": 323.6,
+          "radius": 0,
+          "vmag": 6.03
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24042"],
+          "pixelx": 1657.4,
+          "pixely": 818.9,
+          "radius": 0,
+          "vmag": 6.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24043"],
+          "pixelx": 386.8,
+          "pixely": 907.7,
+          "radius": 0,
+          "vmag": 6.08
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24044"],
+          "pixelx": 1242.2,
+          "pixely": 268.9,
+          "radius": 0,
+          "vmag": 6.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24045"],
+          "pixelx": 1265.5,
+          "pixely": 1130.4,
+          "radius": 0,
+          "vmag": 6.13
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24046"],
+          "pixelx": 357.1,
+          "pixely": 498.9,
+          "radius": 0,
+          "vmag": 6.15
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24047"],
+          "pixelx": 1686.8,
+          "pixely": 560.2,
+          "radius": 0,
+          "vmag": 6.18
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24048"],
+          "pixelx": 633,
+          "pixely": 1113.3,
+          "radius": 0,
+          "vmag": 6.2
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24049"],
+          "pixelx": 846.1,
+          "pixely": 227,
+          "radius": 0,
+          "vmag": 6.23
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24050"],
+          "pixelx": 1603.3,
+          "pixely": 982.8,
+          "radius": 0,
+          "vmag": 6.25
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24051"],
+          "pixelx": 258.7,
+          "pixely": 761,
+          "radius": 0,
+          "vmag": 6.28
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24052"],
+          "pixelx": 1488.6,
+          "pixely": 321.1,
+          "radius": 0,
+          "vmag": 6.3
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24053"],
+          "pixelx": 1027.7,
+          "pixely": 1201.7,
+          "radius": 0,
+          "vmag": 6.33
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24054"],
+          "pixelx": 461.3,
+          "pixely": 339.2,
+          "radius": 0,
+          "vmag": 6.35
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24055"],
+          "pixelx": 1773.2,
+          "pixely": 726.1,
+          "radius": 0,
+          "vmag": 6.38
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24056"],
+          "pixelx": 398.1,
+          "pixely": 1028.3,
+          "radius": 0,
+          "vmag": 6.4
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24057"],
+          "pixelx": 1108.8,
+          "pixely": 185.3,
+          "radius": 0,
+          "vmag": 6.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24058"],
+          "pixelx": 1450.3,
+          "pixely": 1131.6,
+          "radius": 0,
+          "vmag": 6.45
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24059"],
+          "pixelx": 219.9,
+          "pixely": 581.5,
+          "radius": 0,
+          "vmag": 6.48
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24060"],
+          "pixelx": 1702,
+          "pixely": 437.5,
+          "radius": 0,
+          "vmag": 6.5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24061"],
+          "pixelx": 749.1,
+          "pixely": 1210.5,
+          "radius": 0,
+          "vmag": 6.53
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24062"],
+          "pixelx": 659.9,
+          "pixely": 207.9,
+          "radius": 0,
+          "vmag": 6.55
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24063"],
+          "pixelx": 1760.2,
+          "pixely": 912.9,
+          "radius": 0,
+          "vmag": 6.58
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24064"],
+          "pixelx": 215.7,
+          "pixely": 883.3,
+          "radius": 0,
+          "vmag": 6.6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24065"],
+          "pixelx": 1393.5,
+          "pixely": 211.6,
+          "radius": 0,
+          "vmag": 6.63
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24066"],
+          "pixelx": 1211.2,
+          "pixely": 1239.5,
+          "radius": 0,
+          "vmag": 6.65
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24067"],
+          "pixelx": 287,
+          "pixely": 394.2,
+          "radius": 0,
+          "vmag": 6.68
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24068"],
+          "pixelx": 1844.7,
+          "pixely": 607,
+          "radius": 0,
+          "vmag": 6.7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24069"],
+          "pixelx": 468.7,
+          "pixely": 1148.3,
+          "radius": 0,
+          "vmag": 6.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24070"],
+          "pixelx": 932.5,
+          "pixely": 128.7,
+          "radius": 0,
+          "vmag": 6.75
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24071"],
+          "pixelx": 1638.8,
+          "pixely": 1093.9,
+          "radius": 0,
+          "vmag": 6.78
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24072"],
+          "pixelx": 120,
+          "pixely": 694.3,
+          "radius": 0,
+          "vmag": 6.8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24073"],
+          "pixelx": 1659,
+          "pixely": 309.3,
+          "radius": 0,
+          "vmag": 6.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24074"],
+          "pixelx": 913.4,
+          "pixely": 1285.7,
+          "radius": 0,
+          "vmag": 6.85
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24075"],
+          "pixelx": 461,
+          "pixely": 226.5,
+          "radius": 0,
+          "vmag": 6.88
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24076"],
+          "pixelx": 1887.7,
+          "pixely": 809.5,
+          "radius": 0,
+          "vmag": 6.9
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24077"],
+          "pixelx": 228.5,
+          "pixely": 1017,
+          "radius": 0,
+          "vmag": 6.93
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24078"],
+          "pixelx": 1246,
+          "pixely": 118.8,
+          "radius": 0,
+          "vmag": 6.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24079"],
+          "pixelx": 1416,
+          "pixely": 1241.5,
+          "radius": 0,
+          "vmag": 6.98
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24080"],
+          "pixelx": 133.8,
+          "pixely": 484.9,
+          "radius": 0,
+          "vmag": 7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24081"],
+          "pixelx": 1864,
+          "pixely": 471.1,
+          "radius": 0,
+          "vmag": 7.03
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24082"],
+          "pixelx": 594.8,
+          "pixely": 1257.2,
+          "radius": 0,
+          "vmag": 7.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24083"],
+          "pixelx": 726.9,
+          "pixely": 105,
+          "radius": 0,
+          "vmag": 7.08
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24084"],
+          "pixelx": 1815,
+          "pixely": 1018.8,
+          "radius": 0,
+          "vmag": 7.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24085"],
+          "pixelx": 67.5,
+          "pixely": 829,
+          "radius": 0,
+          "vmag": 7.13
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24086"],
+          "pixelx": 1558.6,
+          "pixely": 186.3,
+          "radius": 0,
+          "vmag": 7.15
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24087"],
+          "pixelx": 1114.5,
+          "pixely": 1331.3,
+          "radius": 0,
+          "vmag": 7.18
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24088"],
+          "pixelx": 265.4,
+          "pixely": 283.2,
+          "radius": 0,
+          "vmag": 7.2
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24089"],
+          "pixelx": 1973.5,
+          "pixely": 679.7,
+          "radius": 0,
+          "vmag": 7.23
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24090"],
+          "pixelx": 299.2,
+          "pixely": 1151.4,
+          "radius": 0,
+          "vmag": 7.25
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24091"],
+          "pixelx": 1055,
+          "pixely": 51.3,
+          "radius": 0,
+          "vmag": 7.28
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24092"],
+          "pixelx": 1626.6,
+          "pixely": 1205.5,
+          "radius": 0,
+          "vmag": 7.3
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24093"],
+          "pixelx": 15.5,
+          "pixely": 606.1,
+          "radius": 0,
+          "vmag": 7.33
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24094"],
+          "pixelx": 1826.2,
+          "pixely": 328.4,
+          "radius": 0,
+          "vmag": 7.35
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24095"],
+          "pixelx": 769.9,
+          "pixely": 1345.6,
+          "radius": 0,
+          "vmag": 7.38
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24096"],
+          "pixelx": 506.4,
+          "pixely": 118.4,
+          "radius": 0,
+          "vmag": 7.4
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24097"],
+          "pixelx": 1964,
+          "pixely": 909.8,
+          "radius": 0,
+          "vmag": 7.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24098"],
+          "pixelx": 69.9,
+          "pixely": 976.4,
+          "radius": 0,
+          "vmag": 7.45
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24099"],
+          "pixelx": 1404.9,
+          "pixely": 78.5,
+          "radius": 0,
+          "vmag": 7.48
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24100"],
+          "pixelx": 1339.2,
+          "pixely": 1341.9,
+          "radius": 0,
+          "vmag": 7.5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24101"],
+          "pixelx": 88.6,
+          "pixely": 376.3,
+          "radius": 0,
+          "vmag": 7.53
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24102"],
+          "pixelx": 2008,
+          "pixely": 531.5,
+          "radius": 0,
+          "vmag": 7.55
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24103"],
+          "pixelx": 426.4,
+          "pixely": 1276.3,
+          "radius": 0,
+          "vmag": 7.58
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24104"],
+          "pixelx": 832.3,
+          "pixely": 16.2,
+          "radius": 0,
+          "vmag": 7.6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24105"],
+          "pixelx": 1827.3,
+          "pixely": 1131.5,
+          "radius": 0,
+          "vmag": 7.63
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24106"],
+          "pixelx": -56.5,
+          "pixely": 750.9,
+          "radius": 0,
+          "vmag": 7.65
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24107"],
+          "pixelx": 1730.2,
+          "pixely": 189.1,
+          "radius": 0,
+          "vmag": 7.68
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24108"],
+          "pixelx": 984.4,
+          "pixely": 1405.4,
+          "radius": 0,
+          "vmag": 7.7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24109"],
+          "pixelx": 286.4,
+          "pixely": 170.6,
+          "radius": 0,
+          "vmag": 7.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24110"],
+          "pixelx": 2072.7,
+          "pixely": 772.6,
+          "radius": 0,
+          "vmag": 7.75
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24111"],
+          "pixelx": 131,
+          "pixely": 1126.6,
+          "radius": 0,
+          "vmag": 7.78
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24112"],
+          "pixelx": 1205.1,
+          "pixely": -5,
+          "radius": 0,
+          "vmag": 7.8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24113"],
+          "pixelx": 1572.8,
+          "pixely": 1313.9,
+          "radius": 0,
+          "vmag": 7.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24114"],
+          "pixelx": -55.1,
+          "pixely": 501.8,
+          "radius": 0,
+          "vmag": 7.85
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24115"],
+          "pixelx": 1985,
+          "pixely": 374.3,
+          "radius": 0,
+          "vmag": 7.88
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24116"],
+          "pixelx": 605.4,
+          "pixely": 1382.1,
+          "radius": 0,
+          "vmag": 7.9
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24117"],
+          "pixelx": 591.2,
+          "pixely": 18.3,
+          "radius": 0,
+          "vmag": 7.93
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24118"],
+          "pixelx": 2003.3,
+          "pixely": 1021.7,
+          "radius": 0,
+          "vmag": 7.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24119"],
+          "pixelx": -73.4,
+          "pixely": 910.9,
+          "radius": 0,
+          "vmag": 7.98
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24120"],
+          "pixelx": 1578,
+          "pixely": 63.4,
+          "radius": 0,
+          "vmag": 8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24121"],
+          "pixelx": 1226.3,
+          "pixely": 1430,
+          "radius": 0,
+          "vmag": 8.03
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24122"],
+          "pixelx": 82.4,
+          "pixely": 260.9,
+          "radius": 0,
+          "vmag": 8.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24123"],
+          "pixelx": 2130.5,
+          "pixely": 614.4,
+          "radius": 0,
+          "vmag": 8.07
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24124"],
+          "pixelx": 251.1,
+          "pixely": 1269.4,
+          "radius": 0,
+          "vmag": 8.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24125"],
+          "pixelx": 969.4,
+          "pixely": -56.7,
+          "radius": 0,
+          "vmag": 8.13
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24126"],
+          "pixelx": 1800.1,
+          "pixely": 1246.4,
+          "radius": 0,
+          "vmag": 8.15
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24127"],
+          "pixelx": -153.5,
+          "pixely": 653.6,
+          "radius": 0,
+          "vmag": 8.18
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24128"],
+          "pixelx": 1901.4,
+          "pixely": 218.1,
+          "radius": 0,
+          "vmag": 8.2
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24129"],
+          "pixelx": 827.9,
+          "pixely": 1460.1,
+          "radius": 0,
+          "vmag": 8.23
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24130"],
+          "pixelx": 346.6,
+          "pixely": 60.4,
+          "radius": 0,
+          "vmag": 8.25
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24131"],
+          "pixelx": 2140.6,
+          "pixely": 880.9,
+          "radius": 0,
+          "vmag": 8.28
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24132"],
+          "pixelx": -30,
+          "pixely": 1076.5,
+          "radius": 0,
+          "vmag": 8.3
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24133"],
+          "pixelx": 1375.6,
+          "pixely": -39.5,
+          "radius": 0,
+          "vmag": 8.32
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24134"],
+          "pixelx": 1481.7,
+          "pixely": 1415.3,
+          "radius": 0,
+          "vmag": 8.35
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24135"],
+          "pixelx": -91.2,
+          "pixely": 386.2,
+          "radius": 0,
+          "vmag": 8.38
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24136"],
+          "pixelx": 2129.8,
+          "pixely": 444,
+          "radius": 0,
+          "vmag": 8.4
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24137"],
+          "pixelx": 426.9,
+          "pixely": 1394.9,
+          "radius": 0,
+          "vmag": 8.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24138"],
+          "pixelx": 710.4,
+          "pixely": -70.6,
+          "radius": 0,
+          "vmag": 8.45
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24139"],
+          "pixelx": 2005.8,
+          "pixely": 1140.7,
+          "radius": 0,
+          "vmag": 8.48
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24140"],
+          "pixelx": -196.7,
+          "pixely": 823.9,
+          "radius": 0,
+          "vmag": 8.5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24141"],
+          "pixelx": 1758.2,
+          "pixely": 72.9,
+          "radius": 0,
+          "vmag": 8.53
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24142"],
+          "pixelx": 1082.9,
+          "pixely": 1503.2,
+          "radius": 0,
+          "vmag": 8.55
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24143"],
+          "pixelx": 113.8,
+          "pixely": 142.9,
+          "radius": 0,
+          "vmag": 8.57
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24144"],
+          "pixelx": 2227.8,
+          "pixely": 715.8,
+          "radius": 0,
+          "vmag": 8.6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24145"],
+          "pixelx": 75.4,
+          "pixely": 1237.5,
+          "radius": 0,
+          "vmag": 8.63
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24146"],
+          "pixelx": 1132,
+          "pixely": -111.2,
+          "radius": 0,
+          "vmag": 8.65
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24147"],
+          "pixelx": 1735.3,
+          "pixely": 1359.2,
+          "radius": 0,
+          "vmag": 8.68
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24148"],
+          "pixelx": -220.9,
+          "pixely": 541.2,
+          "radius": 0,
+          "vmag": 8.7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24149"],
+          "pixelx": 2066.2,
+          "pixely": 271.4,
+          "radius": 0,
+          "vmag": 8.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24150"],
+          "pixelx": 651.3,
+          "pixely": 1494,
+          "radius": 0,
+          "vmag": 8.75
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24151"],
+          "pixelx": 442.7,
+          "pixely": -43.3,
+          "radius": 0,
+          "vmag": 8.78
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24152"],
+          "pixelx": 2175.4,
+          "pixely": 1000.6,
+          "radius": 0,
+          "vmag": 8.8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24153"],
+          "pixelx": -178.1,
+          "pixely": 1003.4,
+          "radius": 0,
+          "vmag": 8.82
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24154"],
+          "pixelx": 1559.9,
+          "pixely": -51.3,
+          "radius": 0,
+          "vmag": 8.85
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24155"],
+          "pixelx": 1357.1,
+          "pixely": 1506.1,
+          "radius": 0,
+          "vmag": 8.88
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24156"],
+          "pixelx": -91.8,
+          "pixely": 263.4,
+          "radius": 0,
+          "vmag": 8.9
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24157"],
+          "pixelx": 2255.7,
+          "pixely": 534.6,
+          "radius": 0,
+          "vmag": 8.93
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24158"],
+          "pixelx": 241,
+          "pixely": 1383.9,
+          "radius": 0,
+          "vmag": 8.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24159"],
+          "pixelx": 859.3,
+          "pixely": -145.2,
+          "radius": 0,
+          "vmag": 8.98
+        }
+      ],
+      "expected": [
+        {
+          "label": "M31",
+          "primary": true,
+          "x": 490,
+          "y": 755,
+          "width": 360,
+          "height": 130,
+          "markerRadius": 65,
+          "fontSize": 80
+        },
+        {
+          "label": "Mirach",
+          "primary": false,
+          "x": 530,
+          "y": 515,
+          "width": 360,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24000",
+          "primary": false,
+          "x": 1040,
+          "y": 455,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24003",
+          "primary": false,
+          "x": 1278.7,
+          "y": 635.8,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24006",
+          "primary": false,
+          "x": 1076.7,
+          "y": 945.1,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24014",
+          "primary": false,
+          "x": 178.4,
+          "y": 986.6,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24015",
+          "primary": false,
+          "x": 945.6,
+          "y": 177.9,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24019",
+          "primary": false,
+          "x": 978.2,
+          "y": 1145.9,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24020",
+          "primary": false,
+          "x": 105.1,
+          "y": 280.4,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24031",
+          "primary": false,
+          "x": 1529.7,
+          "y": 316.8,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24040",
+          "primary": false,
+          "x": 295.2,
+          "y": 1197.5,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24049",
+          "primary": false,
+          "x": 260.5,
+          "y": 52,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24052",
+          "primary": false,
+          "x": 1488.6,
+          "y": 76.1,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24055",
+          "primary": false,
+          "x": 1187.6,
+          "y": 791.1,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        },
+        {
+          "label": "HD 24100",
+          "primary": false,
+          "x": 1489.2,
+          "y": 1166.9,
+          "width": 435.6,
+          "height": 110,
+          "markerRadius": 15,
+          "fontSize": 60
+        }
+      ],
+      "points": [
+        [765.6, 672.6],
+        [1220.5, 607.4],
+        [552.2, 712.2],
+        [1113, 368.5],
+        [490.3, 592.7],
+        [786, 1037.5],
+        [809.2, 349.8],
+        [437, 798],
+        [1101.6, 1090.3],
+        [518.7, 454],
+        [352.5, 660.4],
+        [641.1, 323.6],
+        [386.8, 907.7],
+        [357.1, 498.9],
+        [1686.8, 560.2],
+        [1603.3, 982.8],
+        [258.7, 761],
+        [1450.3, 1131.6],
+        [219.9, 581.5],
+        [659.9, 207.9],
+        [1760.2, 912.9],
+        [215.7, 883.3],
+        [1844.7, 607],
+        [468.7, 1148.3],
+        [932.5, 128.7],
+        [1638.8, 1093.9],
+        [120, 694.3],
+        [913.4, 1285.7],
+        [461, 226.5],
+        [1887.7, 809.5],
+        [1246, 118.8],
+        [133.8, 484.9],
+        [1864, 471.1],
+        [1815, 1018.8],
+        [67.5, 829],
+        [1114.5, 1331.3],
+        [299.2, 1151.4],
+        [1055, 51.3],
+        [769.9, 1345.6],
+        [69.9, 976.4]
+      ]
+    },
+    {
+      "name": "dense-spiral-zoom-99",
+      "image": {
+        "width": 2000,
+        "height": 1400
+      },
+      "target": {
+        "objects": ["M31"]
+      },
+      "magnitude": 99,
+      "scale": 0.6,
+      "zoom": 3,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M31"],
+          "pixelx": 1000,
+          "pixely": 700,
+          "radius": 300,
+          "target": true
+        },
+        {
+          "type": "bright",
+          "names": ["Mirach"],
+          "pixelx": 1040,
+          "pixely": 690,
+          "radius": 0,
+          "vmag": 2.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24000"],
+          "pixelx": 1040,
+          "pixely": 700,
+          "radius": 0,
+          "vmag": 5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24001"],
+          "pixelx": 897.5,
+          "pixely": 762,
+          "radius": 0,
+          "vmag": 5.03
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24002"],
+          "pixelx": 1015.7,
+          "pixely": 581.7,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24003"],
+          "pixelx": 1128.7,
+          "pixely": 810.8,
+          "radius": 0,
+          "vmag": 5.08
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24004"],
+          "pixelx": 765.6,
+          "pixely": 672.6,
+          "radius": 0,
+          "vmag": 5.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24005"],
+          "pixelx": 1220.5,
+          "pixely": 607.4,
+          "radius": 0,
+          "vmag": 5.13
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24006"],
+          "pixelx": 926.7,
+          "pixely": 880.1,
+          "radius": 0,
+          "vmag": 5.15
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24007"],
+          "pixelx": 860.8,
+          "pixely": 523.2,
+          "radius": 0,
+          "vmag": 5.18
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24008"],
+          "pixelx": 1300.6,
+          "pixely": 772.5,
+          "radius": 0,
+          "vmag": 5.2
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24009"],
+          "pixelx": 688.5,
+          "pixely": 784.9,
+          "radius": 0,
+          "vmag": 5.23
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24010"],
+          "pixelx": 1149.6,
+          "pixely": 488.9,
+          "radius": 0,
+          "vmag": 5.25
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24011"],
+          "pixelx": 1110.2,
+          "pixely": 932,
+          "radius": 0,
+          "vmag": 5.28
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24012"],
+          "pixelx": 668.7,
+          "pixely": 573.3,
+          "radius": 0,
+          "vmag": 5.3
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24013"],
+          "pixelx": 1387.7,
+          "pixely": 643.7,
+          "radius": 0,
+          "vmag": 5.33
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24014"],
+          "pixelx": 764,
+          "pixely": 921.6,
+          "radius": 0,
+          "vmag": 5.35
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24015"],
+          "pixelx": 945.6,
+          "pixely": 422.9,
+          "radius": 0,
+          "vmag": 5.38
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24016"],
+          "pixelx": 1333.4,
+          "pixely": 885.4,
+          "radius": 0,
+          "vmag": 5.4
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24017"],
+          "pixelx": 552.2,
+          "pixely": 712.2,
+          "radius": 0,
+          "vmag": 5.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24018"],
+          "pixelx": 1326.1,
+          "pixely": 485.8,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24019"],
+          "pixelx": 978.2,
+          "pixely": 1010.9,
+          "radius": 0,
+          "vmag": 5.48
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24020"],
+          "pixelx": 690.7,
+          "pixely": 455.4,
+          "radius": 0,
+          "vmag": 5.5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24021"],
+          "pixelx": 1489.3,
+          "pixely": 743.4,
+          "radius": 0,
+          "vmag": 5.53
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24022"],
+          "pixelx": 586,
+          "pixely": 890.1,
+          "radius": 0,
+          "vmag": 5.55
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24023"],
+          "pixelx": 1113,
+          "pixely": 368.5,
+          "radius": 0,
+          "vmag": 5.58
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24024"],
+          "pixelx": 1261,
+          "pixely": 1000.6,
+          "radius": 0,
+          "vmag": 5.6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24025"],
+          "pixelx": 490.3,
+          "pixely": 592.7,
+          "radius": 0,
+          "vmag": 5.63
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24026"],
+          "pixelx": 1494.6,
+          "pixely": 549.2,
+          "radius": 0,
+          "vmag": 5.65
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24027"],
+          "pixelx": 786,
+          "pixely": 1037.5,
+          "radius": 0,
+          "vmag": 5.68
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24028"],
+          "pixelx": 809.2,
+          "pixely": 349.8,
+          "radius": 0,
+          "vmag": 5.7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24029"],
+          "pixelx": 1507.3,
+          "pixely": 876,
+          "radius": 0,
+          "vmag": 5.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24030"],
+          "pixelx": 437,
+          "pixely": 798,
+          "radius": 0,
+          "vmag": 5.75
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24031"],
+          "pixelx": 1319.7,
+          "pixely": 371.8,
+          "radius": 0,
+          "vmag": 5.78
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24032"],
+          "pixelx": 1101.6,
+          "pixely": 1090.3,
+          "radius": 0,
+          "vmag": 5.8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24033"],
+          "pixelx": 518.7,
+          "pixely": 454,
+          "radius": 0,
+          "vmag": 5.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24034"],
+          "pixelx": 1615.2,
+          "pixely": 666.4,
+          "radius": 0,
+          "vmag": 5.85
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24035"],
+          "pixelx": 575.1,
+          "pixely": 1003.1,
+          "radius": 0,
+          "vmag": 5.88
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24036"],
+          "pixelx": 1003.1,
+          "pixely": 281.6,
+          "radius": 0,
+          "vmag": 5.9
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24037"],
+          "pixelx": 1431.5,
+          "pixely": 1013.9,
+          "radius": 0,
+          "vmag": 5.93
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24038"],
+          "pixelx": 352.5,
+          "pixely": 660.4,
+          "radius": 0,
+          "vmag": 5.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24039"],
+          "pixelx": 1524.3,
+          "pixely": 437.3,
+          "radius": 0,
+          "vmag": 5.98
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24040"],
+          "pixelx": 880.8,
+          "pixely": 1132.5,
+          "radius": 0,
+          "vmag": 6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24041"],
+          "pixelx": 641.1,
+          "pixely": 323.6,
+          "radius": 0,
+          "vmag": 6.03
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24042"],
+          "pixelx": 1657.4,
+          "pixely": 818.9,
+          "radius": 0,
+          "vmag": 6.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24043"],
+          "pixelx": 386.8,
+          "pixely": 907.7,
+          "radius": 0,
+          "vmag": 6.08
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24044"],
+          "pixelx": 1242.2,
+          "pixely": 268.9,
+          "radius": 0,
+          "vmag": 6.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24045"],
+          "pixelx": 1265.5,
+          "pixely": 1130.4,
+          "radius": 0,
+          "vmag": 6.13
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24046"],
+          "pixelx": 357.1,
+          "pixely": 498.9,
+          "radius": 0,
+          "vmag": 6.15
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24047"],
+          "pixelx": 1686.8,
+          "pixely": 560.2,
+          "radius": 0,
+          "vmag": 6.18
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24048"],
+          "pixelx": 633,
+          "pixely": 1113.3,
+          "radius": 0,
+          "vmag": 6.2
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24049"],
+          "pixelx": 846.1,
+          "pixely": 227,
+          "radius": 0,
+          "vmag": 6.23
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24050"],
+          "pixelx": 1603.3,
+          "pixely": 982.8,
+          "radius": 0,
+          "vmag": 6.25
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24051"],
+          "pixelx": 258.7,
+          "pixely": 761,
+          "radius": 0,
+          "vmag": 6.28
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24052"],
+          "pixelx": 1488.6,
+          "pixely": 321.1,
+          "radius": 0,
+          "vmag": 6.3
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24053"],
+          "pixelx": 1027.7,
+          "pixely": 1201.7,
+          "radius": 0,
+          "vmag": 6.33
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24054"],
+          "pixelx": 461.3,
+          "pixely": 339.2,
+          "radius": 0,
+          "vmag": 6.35
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24055"],
+          "pixelx": 1773.2,
+          "pixely": 726.1,
+          "radius": 0,
+          "vmag": 6.38
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24056"],
+          "pixelx": 398.1,
+          "pixely": 1028.3,
+          "radius": 0,
+          "vmag": 6.4
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24057"],
+          "pixelx": 1108.8,
+          "pixely": 185.3,
+          "radius": 0,
+          "vmag": 6.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24058"],
+          "pixelx": 1450.3,
+          "pixely": 1131.6,
+          "radius": 0,
+          "vmag": 6.45
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24059"],
+          "pixelx": 219.9,
+          "pixely": 581.5,
+          "radius": 0,
+          "vmag": 6.48
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24060"],
+          "pixelx": 1702,
+          "pixely": 437.5,
+          "radius": 0,
+          "vmag": 6.5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24061"],
+          "pixelx": 749.1,
+          "pixely": 1210.5,
+          "radius": 0,
+          "vmag": 6.53
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24062"],
+          "pixelx": 659.9,
+          "pixely": 207.9,
+          "radius": 0,
+          "vmag": 6.55
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24063"],
+          "pixelx": 1760.2,
+          "pixely": 912.9,
+          "radius": 0,
+          "vmag": 6.58
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24064"],
+          "pixelx": 215.7,
+          "pixely": 883.3,
+          "radius": 0,
+          "vmag": 6.6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24065"],
+          "pixelx": 1393.5,
+          "pixely": 211.6,
+          "radius": 0,
+          "vmag": 6.63
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24066"],
+          "pixelx": 1211.2,
+          "pixely": 1239.5,
+          "radius": 0,
+          "vmag": 6.65
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24067"],
+          "pixelx": 287,
+          "pixely": 394.2,
+          "radius": 0,
+          "vmag": 6.68
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24068"],
+          "pixelx": 1844.7,
+          "pixely": 607,
+          "radius": 0,
+          "vmag": 6.7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24069"],
+          "pixelx": 468.7,
+          "pixely": 1148.3,
+          "radius": 0,
+          "vmag": 6.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24070"],
+          "pixelx": 932.5,
+          "pixely": 128.7,
+          "radius": 0,
+          "vmag": 6.75
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24071"],
+          "pixelx": 1638.8,
+          "pixely": 1093.9,
+          "radius": 0,
+          "vmag": 6.78
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24072"],
+          "pixelx": 120,
+          "pixely": 694.3,
+          "radius": 0,
+          "vmag": 6.8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24073"],
+          "pixelx": 1659,
+          "pixely": 309.3,
+          "radius": 0,
+          "vmag": 6.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24074"],
+          "pixelx": 913.4,
+          "pixely": 1285.7,
+          "radius": 0,
+          "vmag": 6.85
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24075"],
+          "pixelx": 461,
+          "pixely": 226.5,
+          "radius": 0,
+          "vmag": 6.88
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24076"],
+          "pixelx": 1887.7,
+          "pixely": 809.5,
+          "radius": 0,
+          "vmag": 6.9
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24077"],
+          "pixelx": 228.5,
+          "pixely": 1017,
+          "radius": 0,
+          "vmag": 6.93
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24078"],
+          "pixelx": 1246,
+          "pixely": 118.8,
+          "radius": 0,
+          "vmag": 6.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24079"],
+          "pixelx": 1416,
+          "pixely": 1241.5,
+          "radius": 0,
+          "vmag": 6.98
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24080"],
+          "pixelx": 133.8,
+          "pixely": 484.9,
+          "radius": 0,
+          "vmag": 7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24081"],
+          "pixelx": 1864,
+          "pixely": 471.1,
+          "radius": 0,
+          "vmag": 7.03
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24082"],
+          "pixelx": 594.8,
+          "pixely": 1257.2,
+          "radius": 0,
+          "vmag": 7.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24083"],
+          "pixelx": 726.9,
+          "pixely": 105,
+          "radius": 0,
+          "vmag": 7.08
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24084"],
+          "pixelx": 1815,
+          "pixely": 1018.8,
+          "radius": 0,
+          "vmag": 7.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24085"],
+          "pixelx": 67.5,
+          "pixely": 829,
+          "radius": 0,
+          "vmag": 7.13
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24086"],
+          "pixelx": 1558.6,
+          "pixely": 186.3,
+          "radius": 0,
+          "vmag": 7.15
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24087"],
+          "pixelx": 1114.5,
+          "pixely": 1331.3,
+          "radius": 0,
+          "vmag": 7.18
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24088"],
+          "pixelx": 265.4,
+          "pixely": 283.2,
+          "radius": 0,
+          "vmag": 7.2
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24089"],
+          "pixelx": 1973.5,
+          "pixely": 679.7,
+          "radius": 0,
+          "vmag": 7.23
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24090"],
+          "pixelx": 299.2,
+          "pixely": 1151.4,
+          "radius": 0,
+          "vmag": 7.25
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24091"],
+          "pixelx": 1055,
+          "pixely": 51.3,
+          "radius": 0,
+          "vmag": 7.28
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24092"],
+          "pixelx": 1626.6,
+          "pixely": 1205.5,
+          "radius": 0,
+          "vmag": 7.3
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24093"],
+          "pixelx": 15.5,
+          "pixely": 606.1,
+          "radius": 0,
+          "vmag": 7.33
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24094"],
+          "pixelx": 1826.2,
+          "pixely": 328.4,
+          "radius": 0,
+          "vmag": 7.35
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24095"],
+          "pixelx": 769.9,
+          "pixely": 1345.6,
+          "radius": 0,
+          "vmag": 7.38
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24096"],
+          "pixelx": 506.4,
+          "pixely": 118.4,
+          "radius": 0,
+          "vmag": 7.4
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24097"],
+          "pixelx": 1964,
+          "pixely": 909.8,
+          "radius": 0,
+          "vmag": 7.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24098"],
+          "pixelx": 69.9,
+          "pixely": 976.4,
+          "radius": 0,
+          "vmag": 7.45
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24099"],
+          "pixelx": 1404.9,
+          "pixely": 78.5,
+          "radius": 0,
+          "vmag": 7.48
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24100"],
+          "pixelx": 1339.2,
+          "pixely": 1341.9,
+          "radius": 0,
+          "vmag": 7.5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24101"],
+          "pixelx": 88.6,
+          "pixely": 376.3,
+          "radius": 0,
+          "vmag": 7.53
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24102"],
+          "pixelx": 2008,
+          "pixely": 531.5,
+          "radius": 0,
+          "vmag": 7.55
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24103"],
+          "pixelx": 426.4,
+          "pixely": 1276.3,
+          "radius": 0,
+          "vmag": 7.58
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24104"],
+          "pixelx": 832.3,
+          "pixely": 16.2,
+          "radius": 0,
+          "vmag": 7.6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24105"],
+          "pixelx": 1827.3,
+          "pixely": 1131.5,
+          "radius": 0,
+          "vmag": 7.63
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24106"],
+          "pixelx": -56.5,
+          "pixely": 750.9,
+          "radius": 0,
+          "vmag": 7.65
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24107"],
+          "pixelx": 1730.2,
+          "pixely": 189.1,
+          "radius": 0,
+          "vmag": 7.68
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24108"],
+          "pixelx": 984.4,
+          "pixely": 1405.4,
+          "radius": 0,
+          "vmag": 7.7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24109"],
+          "pixelx": 286.4,
+          "pixely": 170.6,
+          "radius": 0,
+          "vmag": 7.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24110"],
+          "pixelx": 2072.7,
+          "pixely": 772.6,
+          "radius": 0,
+          "vmag": 7.75
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24111"],
+          "pixelx": 131,
+          "pixely": 1126.6,
+          "radius": 0,
+          "vmag": 7.78
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24112"],
+          "pixelx": 1205.1,
+          "pixely": -5,
+          "radius": 0,
+          "vmag": 7.8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24113"],
+          "pixelx": 1572.8,
+          "pixely": 1313.9,
+          "radius": 0,
+          "vmag": 7.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24114"],
+          "pixelx": -55.1,
+          "pixely": 501.8,
+          "radius": 0,
+          "vmag": 7.85
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24115"],
+          "pixelx": 1985,
+          "pixely": 374.3,
+          "radius": 0,
+          "vmag": 7.88
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24116"],
+          "pixelx": 605.4,
+          "pixely": 1382.1,
+          "radius": 0,
+          "vmag": 7.9
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24117"],
+          "pixelx": 591.2,
+          "pixely": 18.3,
+          "radius": 0,
+          "vmag": 7.93
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24118"],
+          "pixelx": 2003.3,
+          "pixely": 1021.7,
+          "radius": 0,
+          "vmag": 7.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24119"],
+          "pixelx": -73.4,
+          "pixely": 910.9,
+          "radius": 0,
+          "vmag": 7.98
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24120"],
+          "pixelx": 1578,
+          "pixely": 63.4,
+          "radius": 0,
+          "vmag": 8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24121"],
+          "pixelx": 1226.3,
+          "pixely": 1430,
+          "radius": 0,
+          "vmag": 8.03
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24122"],
+          "pixelx": 82.4,
+          "pixely": 260.9,
+          "radius": 0,
+          "vmag": 8.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24123"],
+          "pixelx": 2130.5,
+          "pixely": 614.4,
+          "radius": 0,
+          "vmag": 8.07
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24124"],
+          "pixelx": 251.1,
+          "pixely": 1269.4,
+          "radius": 0,
+          "vmag": 8.1
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24125"],
+          "pixelx": 969.4,
+          "pixely": -56.7,
+          "radius": 0,
+          "vmag": 8.13
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24126"],
+          "pixelx": 1800.1,
+          "pixely": 1246.4,
+          "radius": 0,
+          "vmag": 8.15
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24127"],
+          "pixelx": -153.5,
+          "pixely": 653.6,
+          "radius": 0,
+          "vmag": 8.18
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24128"],
+          "pixelx": 1901.4,
+          "pixely": 218.1,
+          "radius": 0,
+          "vmag": 8.2
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24129"],
+          "pixelx": 827.9,
+          "pixely": 1460.1,
+          "radius": 0,
+          "vmag": 8.23
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24130"],
+          "pixelx": 346.6,
+          "pixely": 60.4,
+          "radius": 0,
+          "vmag": 8.25
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24131"],
+          "pixelx": 2140.6,
+          "pixely": 880.9,
+          "radius": 0,
+          "vmag": 8.28
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24132"],
+          "pixelx": -30,
+          "pixely": 1076.5,
+          "radius": 0,
+          "vmag": 8.3
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24133"],
+          "pixelx": 1375.6,
+          "pixely": -39.5,
+          "radius": 0,
+          "vmag": 8.32
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24134"],
+          "pixelx": 1481.7,
+          "pixely": 1415.3,
+          "radius": 0,
+          "vmag": 8.35
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24135"],
+          "pixelx": -91.2,
+          "pixely": 386.2,
+          "radius": 0,
+          "vmag": 8.38
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24136"],
+          "pixelx": 2129.8,
+          "pixely": 444,
+          "radius": 0,
+          "vmag": 8.4
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24137"],
+          "pixelx": 426.9,
+          "pixely": 1394.9,
+          "radius": 0,
+          "vmag": 8.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24138"],
+          "pixelx": 710.4,
+          "pixely": -70.6,
+          "radius": 0,
+          "vmag": 8.45
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24139"],
+          "pixelx": 2005.8,
+          "pixely": 1140.7,
+          "radius": 0,
+          "vmag": 8.48
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24140"],
+          "pixelx": -196.7,
+          "pixely": 823.9,
+          "radius": 0,
+          "vmag": 8.5
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24141"],
+          "pixelx": 1758.2,
+          "pixely": 72.9,
+          "radius": 0,
+          "vmag": 8.53
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24142"],
+          "pixelx": 1082.9,
+          "pixely": 1503.2,
+          "radius": 0,
+          "vmag": 8.55
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24143"],
+          "pixelx": 113.8,
+          "pixely": 142.9,
+          "radius": 0,
+          "vmag": 8.57
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24144"],
+          "pixelx": 2227.8,
+          "pixely": 715.8,
+          "radius": 0,
+          "vmag": 8.6
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24145"],
+          "pixelx": 75.4,
+          "pixely": 1237.5,
+          "radius": 0,
+          "vmag": 8.63
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24146"],
+          "pixelx": 1132,
+          "pixely": -111.2,
+          "radius": 0,
+          "vmag": 8.65
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24147"],
+          "pixelx": 1735.3,
+          "pixely": 1359.2,
+          "radius": 0,
+          "vmag": 8.68
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24148"],
+          "pixelx": -220.9,
+          "pixely": 541.2,
+          "radius": 0,
+          "vmag": 8.7
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24149"],
+          "pixelx": 2066.2,
+          "pixely": 271.4,
+          "radius": 0,
+          "vmag": 8.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24150"],
+          "pixelx": 651.3,
+          "pixely": 1494,
+          "radius": 0,
+          "vmag": 8.75
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24151"],
+          "pixelx": 442.7,
+          "pixely": -43.3,
+          "radius": 0,
+          "vmag": 8.78
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24152"],
+          "pixelx": 2175.4,
+          "pixely": 1000.6,
+          "radius": 0,
+          "vmag": 8.8
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24153"],
+          "pixelx": -178.1,
+          "pixely": 1003.4,
+          "radius": 0,
+          "vmag": 8.82
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24154"],
+          "pixelx": 1559.9,
+          "pixely": -51.3,
+          "radius": 0,
+          "vmag": 8.85
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24155"],
+          "pixelx": 1357.1,
+          "pixely": 1506.1,
+          "radius": 0,
+          "vmag": 8.88
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24156"],
+          "pixelx": -91.8,
+          "pixely": 263.4,
+          "radius": 0,
+          "vmag": 8.9
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24157"],
+          "pixelx": 2255.7,
+          "pixely": 534.6,
+          "radius": 0,
+          "vmag": 8.93
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24158"],
+          "pixelx": 241,
+          "pixely": 1383.9,
+          "radius": 0,
+          "vmag": 8.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24159"],
+          "pixelx": 859.3,
+          "pixely": -145.2,
+          "radius": 0,
+          "vmag": 8.98
+        }
+      ],
+      "expected": [
+        {
+          "label": "M31",
+          "primary": true,
+          "x": 1050,
+          "y": 718.333333,
+          "width": 120,
+          "height": 43.333333,
+          "markerRadius": 21.666667,
+          "fontSize": 26.666667
+        },
+        {
+          "label": "Mirach",
+          "primary": false,
+          "x": 1090,
+          "y": 631.666667,
+          "width": 120,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24000",
+          "primary": false,
+          "x": 824.8,
+          "y": 681.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24001",
+          "primary": false,
+          "x": 947.5,
+          "y": 783.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24002",
+          "primary": false,
+          "x": 1065.7,
+          "y": 523.366667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24003",
+          "primary": false,
+          "x": 1178.7,
+          "y": 832.466667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24004",
+          "primary": false,
+          "x": 815.6,
+          "y": 614.266667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24005",
+          "primary": false,
+          "x": 1270.5,
+          "y": 549.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24006",
+          "primary": false,
+          "x": 731.5,
+          "y": 821.766667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24007",
+          "primary": false,
+          "x": 910.8,
+          "y": 464.866667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24008",
+          "primary": false,
+          "x": 1350.6,
+          "y": 794.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24009",
+          "primary": false,
+          "x": 493.3,
+          "y": 726.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24010",
+          "primary": false,
+          "x": 1199.6,
+          "y": 430.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24011",
+          "primary": false,
+          "x": 915,
+          "y": 953.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24012",
+          "primary": false,
+          "x": 473.5,
+          "y": 514.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24013",
+          "primary": false,
+          "x": 1437.7,
+          "y": 585.366667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24014",
+          "primary": false,
+          "x": 568.8,
+          "y": 943.266667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24015",
+          "primary": false,
+          "x": 750.4,
+          "y": 364.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24016",
+          "primary": false,
+          "x": 1383.4,
+          "y": 907.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24017",
+          "primary": false,
+          "x": 602.2,
+          "y": 653.866667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24018",
+          "primary": false,
+          "x": 1396.1,
+          "y": 467.466667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24019",
+          "primary": false,
+          "x": 1028.2,
+          "y": 1032.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24020",
+          "primary": false,
+          "x": 495.5,
+          "y": 397.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24021",
+          "primary": false,
+          "x": 1539.3,
+          "y": 685.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24022",
+          "primary": false,
+          "x": 390.8,
+          "y": 831.766667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24023",
+          "primary": false,
+          "x": 1163,
+          "y": 310.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24024",
+          "primary": false,
+          "x": 1261,
+          "y": 1045.6,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24025",
+          "primary": false,
+          "x": 295.1,
+          "y": 534.366667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24026",
+          "primary": false,
+          "x": 1564.6,
+          "y": 530.866667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24027",
+          "primary": false,
+          "x": 836,
+          "y": 1059.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24028",
+          "primary": false,
+          "x": 809.2,
+          "y": 268.133333,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24029",
+          "primary": false,
+          "x": 1557.3,
+          "y": 897.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24030",
+          "primary": false,
+          "x": 507,
+          "y": 779.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24031",
+          "primary": false,
+          "x": 1389.7,
+          "y": 353.466667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24032",
+          "primary": false,
+          "x": 906.4,
+          "y": 1111.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24033",
+          "primary": false,
+          "x": 303.5,
+          "y": 435.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24034",
+          "primary": false,
+          "x": 1665.2,
+          "y": 608.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24035",
+          "primary": false,
+          "x": 625.1,
+          "y": 1024.766667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24036",
+          "primary": false,
+          "x": 1053.1,
+          "y": 223.266667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24037",
+          "primary": false,
+          "x": 1481.5,
+          "y": 1035.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24038",
+          "primary": false,
+          "x": 402.5,
+          "y": 602.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24039",
+          "primary": false,
+          "x": 1574.3,
+          "y": 378.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24040",
+          "primary": false,
+          "x": 685.6,
+          "y": 1154.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24041",
+          "primary": false,
+          "x": 445.9,
+          "y": 265.266667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24042",
+          "primary": false,
+          "x": 1707.4,
+          "y": 760.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24043",
+          "primary": false,
+          "x": 191.6,
+          "y": 929.366667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24044",
+          "primary": false,
+          "x": 1312.2,
+          "y": 250.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24045",
+          "primary": false,
+          "x": 1315.5,
+          "y": 1152.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24046",
+          "primary": false,
+          "x": 141.9,
+          "y": 480.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24048",
+          "primary": false,
+          "x": 437.8,
+          "y": 1054.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24049",
+          "primary": false,
+          "x": 896.1,
+          "y": 168.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24050",
+          "primary": false,
+          "x": 1653.3,
+          "y": 1004.466667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24051",
+          "primary": false,
+          "x": 308.7,
+          "y": 702.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24052",
+          "primary": false,
+          "x": 1488.6,
+          "y": 239.433333,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24053",
+          "primary": false,
+          "x": 1077.7,
+          "y": 1143.366667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24054",
+          "primary": false,
+          "x": 246.1,
+          "y": 320.866667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24055",
+          "primary": false,
+          "x": 1843.2,
+          "y": 707.766667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24056",
+          "primary": false,
+          "x": 202.9,
+          "y": 1049.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24057",
+          "primary": false,
+          "x": 1178.8,
+          "y": 166.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24058",
+          "primary": false,
+          "x": 1500.3,
+          "y": 1153.266667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24059",
+          "primary": false,
+          "x": 24.7,
+          "y": 603.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24060",
+          "primary": false,
+          "x": 1752,
+          "y": 379.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24061",
+          "primary": false,
+          "x": 799.1,
+          "y": 1232.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24062",
+          "primary": false,
+          "x": 709.9,
+          "y": 149.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24063",
+          "primary": false,
+          "x": 1810.2,
+          "y": 854.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24064",
+          "primary": false,
+          "x": 20.5,
+          "y": 904.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24065",
+          "primary": false,
+          "x": 1393.5,
+          "y": 129.933333,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24066",
+          "primary": false,
+          "x": 1261.2,
+          "y": 1261.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24067",
+          "primary": false,
+          "x": 91.8,
+          "y": 415.866667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24068",
+          "primary": false,
+          "x": 1844.7,
+          "y": 525.333333,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24069",
+          "primary": false,
+          "x": 518.7,
+          "y": 1169.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24070",
+          "primary": false,
+          "x": 982.5,
+          "y": 70.366667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24071",
+          "primary": false,
+          "x": 1708.8,
+          "y": 1075.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24073",
+          "primary": false,
+          "x": 1709,
+          "y": 250.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24074",
+          "primary": false,
+          "x": 983.4,
+          "y": 1267.366667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24075",
+          "primary": false,
+          "x": 245.8,
+          "y": 208.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24077",
+          "primary": false,
+          "x": 33.3,
+          "y": 1038.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24078",
+          "primary": false,
+          "x": 1246,
+          "y": 37.133333,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24079",
+          "primary": false,
+          "x": 1466,
+          "y": 1263.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24081",
+          "primary": false,
+          "x": 1648.8,
+          "y": 452.766667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24082",
+          "primary": false,
+          "x": 594.8,
+          "y": 1302.2,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24083",
+          "primary": false,
+          "x": 776.9,
+          "y": 46.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24084",
+          "primary": false,
+          "x": 1815,
+          "y": 937.133333,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24085",
+          "primary": false,
+          "x": 117.5,
+          "y": 770.666667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24086",
+          "primary": false,
+          "x": 1608.6,
+          "y": 127.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24087",
+          "primary": false,
+          "x": 1164.5,
+          "y": 1352.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24088",
+          "primary": false,
+          "x": 70.2,
+          "y": 304.866667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24090",
+          "primary": false,
+          "x": 104,
+          "y": 1173.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24092",
+          "primary": false,
+          "x": 1696.6,
+          "y": 1187.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24095",
+          "primary": false,
+          "x": 839.9,
+          "y": 1327.266667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24096",
+          "primary": false,
+          "x": 556.4,
+          "y": 60.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24099",
+          "primary": false,
+          "x": 1454.9,
+          "y": 20.166667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24100",
+          "primary": false,
+          "x": 1409.2,
+          "y": 1323.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24103",
+          "primary": false,
+          "x": 231.2,
+          "y": 1297.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24107",
+          "primary": false,
+          "x": 1800.2,
+          "y": 170.766667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24109",
+          "primary": false,
+          "x": 336.4,
+          "y": 112.266667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24113",
+          "primary": false,
+          "x": 1642.8,
+          "y": 1295.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24115",
+          "primary": false,
+          "x": 1789.8,
+          "y": 315.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24116",
+          "primary": false,
+          "x": 410.2,
+          "y": 1323.766667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24117",
+          "primary": false,
+          "x": 396,
+          "y": 39.966667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24122",
+          "primary": false,
+          "x": 82.4,
+          "y": 179.233333,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24124",
+          "primary": false,
+          "x": 301.1,
+          "y": 1211.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24130",
+          "primary": false,
+          "x": 151.4,
+          "y": 82.066667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24141",
+          "primary": false,
+          "x": 1808.2,
+          "y": 14.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24147",
+          "primary": false,
+          "x": 1805.3,
+          "y": 1340.866667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        },
+        {
+          "label": "HD 24158",
+          "primary": false,
+          "x": 45.8,
+          "y": 1325.566667,
+          "width": 145.2,
+          "height": 36.666667,
+          "markerRadius": 5,
+          "fontSize": 20
+        }
+      ],
+      "points": [
+        [120, 694.3],
+        [1887.7, 809.5],
+        [1973.5, 679.7],
+        [1055, 51.3],
+        [15.5, 606.1],
+        [1964, 909.8],
+        [69.9, 976.4],
+        [88.6, 376.3],
+        [832.3, 16.2],
+        [1827.3, 1131.5],
+        [131, 1126.6],
+        [1800.1, 1246.4],
+        [1901.4, 218.1],
+        [113.8, 142.9],
+        [75.4, 1237.5]
+      ]
+    },
+    {
+      "name": "m45-service-answer-zoomed-contours-8.5",
+      "webOnly": true,
+      "image": {
+        "width": 2000,
+        "height": 1125
+      },
+      "target": {
+        "objects": ["M45"]
+      },
+      "magnitude": 8.5,
+      "scale": 0.75,
+      "zoom": 3.8,
+      "annotations": [
+        {
+          "type": "ngc",
+          "names": ["M45", "Mel022"],
+          "name": "M45",
+          "pixelx": 946.61,
+          "pixely": 542.21,
+          "radius": 764.58,
+          "target": true
+        },
+        {
+          "type": "ngc",
+          "names": ["LBN 776"],
+          "name": "LBN 776",
+          "pixelx": 32.42,
+          "pixely": 27.77,
+          "radius": 1390.14
+        },
+        {
+          "type": "ngc",
+          "names": ["LBN 770", "LBN 772"],
+          "name": "LBN 770",
+          "pixelx": 1219.74,
+          "pixely": 635.03,
+          "radius": 625.56
+        },
+        {
+          "type": "bright",
+          "names": ["Alcyone"],
+          "pixelx": 945.43,
+          "pixely": 541.76,
+          "radius": 0,
+          "vmag": 2.85
+        },
+        {
+          "type": "bright",
+          "names": ["Atlas"],
+          "pixelx": 641.67,
+          "pixely": 433.98,
+          "radius": 0,
+          "vmag": 3.62
+        },
+        {
+          "type": "bright",
+          "names": ["Electra"],
+          "pixelx": 1390.96,
+          "pixely": 761.17,
+          "radius": 0,
+          "vmag": 3.72
+        },
+        {
+          "type": "bright",
+          "names": ["Maia"],
+          "pixelx": 1325.8,
+          "pixely": 490.08,
+          "radius": 0,
+          "vmag": 3.87
+        },
+        {
+          "type": "bright",
+          "names": ["Merope"],
+          "pixelx": 1082.32,
+          "pixely": 758.63,
+          "radius": 0,
+          "vmag": 4.14
+        },
+        {
+          "type": "bright",
+          "names": ["Taygeta"],
+          "pixelx": 1468.12,
+          "pixely": 469.28,
+          "radius": 0,
+          "vmag": 4.3
+        },
+        {
+          "type": "bright",
+          "names": ["Pleione"],
+          "pixelx": 669.4,
+          "pixely": 370.11,
+          "radius": 0,
+          "vmag": 5.05
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23753"],
+          "pixelx": 538.42,
+          "pixely": 974.01,
+          "radius": 0,
+          "vmag": 5.44
+        },
+        {
+          "type": "bright",
+          "names": ["Celaeno"],
+          "pixelx": 1469.59,
+          "pixely": 636.31,
+          "radius": 0,
+          "vmag": 5.45
+        },
+        {
+          "type": "bright",
+          "names": ["18    Tau"],
+          "pixelx": 1616.3,
+          "pixely": 196.5,
+          "radius": 0,
+          "vmag": 5.66
+        },
+        {
+          "type": "bright",
+          "names": ["Asterope"],
+          "pixelx": 1382.73,
+          "pixely": 344.26,
+          "radius": 0,
+          "vmag": 5.76
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23923"],
+          "pixelx": 415.43,
+          "pixely": 637.75,
+          "radius": 0,
+          "vmag": 6.17
+        },
+        {
+          "type": "bright",
+          "names": ["22    Tau"],
+          "pixelx": 1348.93,
+          "pixely": 351.95,
+          "radius": 0,
+          "vmag": 6.43
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23822"],
+          "pixelx": 602.72,
+          "pixely": 598.12,
+          "radius": 0,
+          "vmag": 6.47
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23873"],
+          "pixelx": 733.26,
+          "pixely": 173.79,
+          "radius": 0,
+          "vmag": 6.62
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23964"],
+          "pixelx": 426.91,
+          "pixely": 515.14,
+          "radius": 0,
+          "vmag": 6.73
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23568"],
+          "pixelx": 1186.86,
+          "pixely": 276.51,
+          "radius": 0,
+          "vmag": 6.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23642"],
+          "pixelx": 1014.08,
+          "pixely": 405.23,
+          "radius": 0,
+          "vmag": 6.83
+        },
+        {
+          "type": "bright",
+          "names": ["HD 24076"],
+          "pixelx": 316.92,
+          "pixely": 352.04,
+          "radius": 0,
+          "vmag": 6.95
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23763"],
+          "pixelx": 865.05,
+          "pixely": 275.04,
+          "radius": 0,
+          "vmag": 6.96
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23609"],
+          "pixelx": 835.24,
+          "pixely": 839.93,
+          "radius": 0,
+          "vmag": 6.98
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23632"],
+          "pixelx": 853.54,
+          "pixely": 777.52,
+          "radius": 0,
+          "vmag": 6.99
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23155"],
+          "pixelx": 1950.62,
+          "pixely": 139.81,
+          "radius": 0,
+          "vmag": 7.52
+        },
+        {
+          "type": "bright",
+          "names": ["HD 23585"],
+          "pixelx": 974.52,
+          "pixely": 658.26,
+          "radius": 0,
+          "vmag": 8.38
+        },
+        {
+          "type": "bright",
+          "names": [],
+          "pixelx": 1770.61,
+          "pixely": 239.79,
+          "radius": 0,
+          "vmag": 8.85
+        },
+        {
+          "type": "bright",
+          "names": [],
+          "pixelx": 854.88,
+          "pixely": 458.86,
+          "radius": 0,
+          "vmag": 9.24
+        }
+      ],
+      "expected": [
+        {
+          "label": "M45",
+          "primary": true,
+          "x": 986.61,
+          "y": 492.876667,
+          "width": 96,
+          "height": 34.666667,
+          "markerRadius": 17.333333,
+          "fontSize": 21.333333
+        },
+        {
+          "label": "LBN 776",
+          "primary": false,
+          "x": 72.42,
+          "y": 45.103333,
+          "width": 104.64,
+          "height": 29.333333,
+          "markerRadius": 10.666667,
+          "fontSize": 16
+        },
+        {
+          "label": "Alcyone",
+          "primary": false,
+          "x": 985.43,
+          "y": 559.093333,
+          "width": 104.64,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "Atlas",
+          "primary": false,
+          "x": 681.67,
+          "y": 387.313333,
+          "width": 96,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "Electra",
+          "primary": false,
+          "x": 1430.96,
+          "y": 714.503333,
+          "width": 104.64,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "Maia",
+          "primary": false,
+          "x": 1365.8,
+          "y": 507.413333,
+          "width": 96,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "Merope",
+          "primary": false,
+          "x": 1122.32,
+          "y": 711.963333,
+          "width": 96,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "Taygeta",
+          "primary": false,
+          "x": 1508.12,
+          "y": 422.613333,
+          "width": 104.64,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "Pleione",
+          "primary": false,
+          "x": 709.4,
+          "y": 323.443333,
+          "width": 104.64,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "Celaeno",
+          "primary": false,
+          "x": 1509.59,
+          "y": 589.643333,
+          "width": 104.64,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "Asterope",
+          "primary": false,
+          "x": 1422.73,
+          "y": 297.593333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23753",
+          "primary": false,
+          "x": 578.42,
+          "y": 927.343333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "18 Tau",
+          "primary": false,
+          "x": 1656.3,
+          "y": 149.833333,
+          "width": 96,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23923",
+          "primary": false,
+          "x": 455.43,
+          "y": 591.083333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "22 Tau",
+          "primary": false,
+          "x": 1388.93,
+          "y": 369.283333,
+          "width": 96,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23822",
+          "primary": false,
+          "x": 642.72,
+          "y": 551.453333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23873",
+          "primary": false,
+          "x": 773.26,
+          "y": 127.123333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23964",
+          "primary": false,
+          "x": 466.91,
+          "y": 468.473333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23568",
+          "primary": false,
+          "x": 1226.86,
+          "y": 229.843333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23642",
+          "primary": false,
+          "x": 1054.08,
+          "y": 358.563333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 24076",
+          "primary": false,
+          "x": 356.92,
+          "y": 305.373333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23763",
+          "primary": false,
+          "x": 905.05,
+          "y": 228.373333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23609",
+          "primary": false,
+          "x": 875.24,
+          "y": 793.263333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23632",
+          "primary": false,
+          "x": 893.54,
+          "y": 730.853333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23155",
+          "primary": false,
+          "x": 1794.46,
+          "y": 93.143333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        },
+        {
+          "label": "HD 23585",
+          "primary": false,
+          "x": 1014.52,
+          "y": 611.593333,
+          "width": 116.16,
+          "height": 29.333333,
+          "markerRadius": 4,
+          "fontSize": 16
+        }
+      ],
+      "points": []
+    }
+  ]
+}

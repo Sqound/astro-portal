@@ -1,6 +1,7 @@
 "use client";
 
 import { captureMediaPath } from "./captures-client.js";
+import { PendingThumbnail } from "./PendingThumbnail.js";
 
 /**
  * The zone « Progression de la nuit » of the owner's detail: the milestones
@@ -34,17 +35,17 @@ export function CaptureProgression({ capture, copy }) {
             data-image-id={step.id}
           >
             <span className="capture-progression-thumbnail">
-              {step.thumbnail ? (
-                <img
-                  src={captureMediaPath(capture.id, {
-                    thumbnail: true,
-                    imageId: step.id,
-                  })}
-                  alt={stepLabel(index + 1, step.frameCount)}
-                  loading="lazy"
-                  decoding="async"
-                />
-              ) : null}
+              <PendingThumbnail
+                src={captureMediaPath(capture.id, {
+                  turn: capture.orientation,
+                  thumbnail: true,
+                  imageId: step.id,
+                })}
+                text={copy.thumbnailPending}
+                alt={stepLabel(index + 1, step.frameCount)}
+                loading="lazy"
+                decoding="async"
+              />
             </span>
             <span className="capture-progression-frames">
               {step.frameCount ? copy.progressionFrames(step.frameCount) : ""}

@@ -937,6 +937,234 @@
           ]
         }
       ]
+    },
+    {
+      "id": "outlook-better-is-carried-without-changing-the-score",
+      "args": [
+        {
+          "forecast": {
+            "score": 13,
+            "category": "poor",
+            "outlook": {
+              "models": 4,
+              "usable": 1,
+              "low": {
+                "model": "gfs_seamless",
+                "score": 0
+              },
+              "high": {
+                "model": "jma_seamless",
+                "score": 80
+              },
+              "uncertain": true,
+              "direction": "better"
+            }
+          },
+          "night": {
+            "start": "2024-06-01T20:00:00.000Z",
+            "end": "2024-06-02T04:00:00.000Z"
+          },
+          "moon": {
+            "illumination": 17,
+            "up": [
+              {
+                "start": "2024-06-01T10:00:00.000Z",
+                "end": "2024-06-01T19:30:00.000Z"
+              }
+            ]
+          },
+          "clouds": [
+            {
+              "time": 1717272000000,
+              "cloud": 5
+            },
+            {
+              "time": 1717275600000,
+              "cloud": 4
+            },
+            {
+              "time": 1717279200000,
+              "cloud": 3
+            },
+            {
+              "time": 1717282800000,
+              "cloud": 2
+            },
+            {
+              "time": 1717286400000,
+              "cloud": 2
+            },
+            {
+              "time": 1717290000000,
+              "cloud": 3
+            },
+            {
+              "time": 1717293600000,
+              "cloud": 4
+            },
+            {
+              "time": 1717297200000,
+              "cloud": 5
+            },
+            {
+              "time": 1717300800000,
+              "cloud": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outlook-worse-is-carried",
+      "args": [
+        {
+          "forecast": {
+            "score": 78,
+            "category": "favourable",
+            "outlook": {
+              "models": 4,
+              "usable": 3,
+              "low": {
+                "model": "icon_seamless",
+                "score": 40
+              },
+              "high": {
+                "model": "jma_seamless",
+                "score": 92
+              },
+              "uncertain": true,
+              "direction": "worse"
+            }
+          },
+          "night": {
+            "start": "2024-06-01T20:00:00.000Z",
+            "end": "2024-06-02T04:00:00.000Z"
+          },
+          "moon": {
+            "illumination": 17,
+            "up": [
+              {
+                "start": "2024-06-01T10:00:00.000Z",
+                "end": "2024-06-01T19:30:00.000Z"
+              }
+            ]
+          },
+          "clouds": [
+            {
+              "time": 1717272000000,
+              "cloud": 5
+            },
+            {
+              "time": 1717275600000,
+              "cloud": 4
+            },
+            {
+              "time": 1717279200000,
+              "cloud": 3
+            },
+            {
+              "time": 1717282800000,
+              "cloud": 2
+            },
+            {
+              "time": 1717286400000,
+              "cloud": 2
+            },
+            {
+              "time": 1717290000000,
+              "cloud": 3
+            },
+            {
+              "time": 1717293600000,
+              "cloud": 4
+            },
+            {
+              "time": 1717297200000,
+              "cloud": 5
+            },
+            {
+              "time": 1717300800000,
+              "cloud": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outlook-not-uncertain-is-left-out",
+      "args": [
+        {
+          "forecast": {
+            "score": 13,
+            "category": "poor",
+            "outlook": {
+              "models": 4,
+              "usable": 0,
+              "low": {
+                "model": "gfs_seamless",
+                "score": 0
+              },
+              "high": {
+                "model": "jma_seamless",
+                "score": 80
+              },
+              "uncertain": false,
+              "direction": null
+            }
+          },
+          "night": {
+            "start": "2024-06-01T20:00:00.000Z",
+            "end": "2024-06-02T04:00:00.000Z"
+          },
+          "moon": {
+            "illumination": 17,
+            "up": [
+              {
+                "start": "2024-06-01T10:00:00.000Z",
+                "end": "2024-06-01T19:30:00.000Z"
+              }
+            ]
+          },
+          "clouds": [
+            {
+              "time": 1717272000000,
+              "cloud": 5
+            },
+            {
+              "time": 1717275600000,
+              "cloud": 4
+            },
+            {
+              "time": 1717279200000,
+              "cloud": 3
+            },
+            {
+              "time": 1717282800000,
+              "cloud": 2
+            },
+            {
+              "time": 1717286400000,
+              "cloud": 2
+            },
+            {
+              "time": 1717290000000,
+              "cloud": 3
+            },
+            {
+              "time": 1717293600000,
+              "cloud": 4
+            },
+            {
+              "time": 1717297200000,
+              "cloud": 5
+            },
+            {
+              "time": 1717300800000,
+              "cloud": 6
+            }
+          ]
+        }
+      ]
     }
   ]
 }

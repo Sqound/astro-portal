@@ -54,6 +54,27 @@ const secureEqual = (left, right) => {
 const authFailure = (message, code, status) =>
   Object.assign(new Error(message), { code, status });
 
+/**
+ * Whether an error of the authentication is a refusal of the credential
+ * (absent, unknown, revoked, expired, detached, a CSRF token that does not
+ * match…) rather than a failure to check it. Every refusal of this module,
+ * of the sign-in (`SignInRefusal`) and of an extension's credentials carries
+ * its code and its HTTP status, a 4xx; an error of the database, of the
+ * network or of the process never does (a `pg` error has a `code`, never a
+ * `status`). Anything else — a 5xx status, no status at all — is no
+ * refusal: the caller answers that the service is unavailable, never that
+ * the person is signed out, and never lets the request through.
+ */
+export function isAuthenticationRefusal(error) {
+  return (
+    typeof error?.code === "string" &&
+    error.code !== "" &&
+    Number.isInteger(error?.status) &&
+    error.status >= 400 &&
+    error.status < 500
+  );
+}
+
 export const PASSWORD_MIN_LENGTH = 14;
 export const RECOVERY_CODE_COUNT = 10;
 /**
@@ -414,7 +435,11 @@ export function createAuthService({
       const token = cookieValue(headers, names.session);
       const refusal = token ? await extensionRefusal(digest(token)) : null;
       if (refusal) throw refusal;
-      throw new Error("Authentication required.");
+      throw authFailure(
+        "Authentication required.",
+        "authentication_required",
+        401,
+      );
     },
     /**
      * Creates an eight-character challenge that can be claimed once in five
@@ -743,7 +768,7 @@ export function createAuthService({
         !secureEqual(provided, cookie) ||
         !secureEqual(digest(provided), current.csrf_hash)
       )
-        throw new Error("Invalid CSRF token.");
+        throw authFailure("Invalid CSRF token.", "csrf_invalid", 403);
       return current;
     },
   };

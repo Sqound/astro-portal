@@ -13,12 +13,11 @@ environment variables:
 - `wcsinfo`;
 - `plot-constellations`.
 
-The HYG v4.1 catalog adds star names and magnitudes. The server fetches its CSV
-by itself at start when `ASTRO_PORTAL_HYG_CATALOG` is missing (SHA-256 checked;
-`ASTRO_PORTAL_HYG_DOWNLOAD=off` stops it; `npm run install:hyg-catalog` does it
-on demand). Without HYG, objects returned by Astrometry.net remain available,
-but no star is added and the gallery's viewer says « Stars unavailable on this
-server ».
+The HYG v4.1 catalog adds star names and magnitudes. Its CSV ships with the
+code (`examples/star-catalogue/hyg_v41.csv.gz`; `ASTRO_PORTAL_HYG_CATALOG` points at
+another copy), and the server fetches nothing. Without HYG, objects returned by
+Astrometry.net remain available, but no star is added and the gallery's viewer
+says « Stars unavailable on this server ».
 
 HYG v4.1 is © David Nash (astronexus.com), licensed CC BY-SA 4.0
 (<https://github.com/astronexus/HYG-Database>); the annotations built from it

@@ -49,10 +49,17 @@ export function packFileResponse(
   const rangeHeader = request.headers.get("range");
   if (rangeHeader && ifRangeMatches(request, etag)) {
     const range = parseByteRange(rangeHeader, size);
+    // A refusal of this one request, never a representation of the file: no
+    // cache (an edge in front of the service) may keep it under the file's
+    // address.
     if (range === unsatisfiable)
       return new Response(null, {
         status: 416,
-        headers: { ...headers, "Content-Range": `bytes */${size}` },
+        headers: {
+          ...headers,
+          "Cache-Control": "no-store",
+          "Content-Range": `bytes */${size}`,
+        },
       });
     if (range)
       return new Response(slice(body, range.start, range.end), {

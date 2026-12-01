@@ -1,9 +1,16 @@
 import { message } from "portal/i18n.js";
+import {
+  nightImageCountKey,
+  nightImageCountOfLine,
+} from "portal/night-images/night-images-client.js";
 import { ImageOrPictogram } from "../ObjectPictogram.js";
 import { JournalOutcomeChip } from "./JournalOutcomeChip.js";
 import { JournalSessionMenu } from "./JournalSessionMenu.js";
+import { CompareCheck } from "./JournalCompare.js";
+import { RedoLines } from "./RedoLines.js";
 import { JournalQuality } from "./JournalQuality.js";
 import { JournalTargetRows } from "./JournalTargetRows.js";
+import { digestLine, quoteNote, redoSentences } from "./night-digest.js";
 import {
   cardHeading,
   eveningText,
@@ -13,6 +20,7 @@ import {
   promiseText,
   targetThumbnailSrc,
   totalBlock,
+  hoursZoneOf,
   visibleTargets,
 } from "./journal-list-view.js";
 
@@ -44,13 +52,23 @@ export function JournalSessionCard({
   curves = null,
   slots = null,
   pictures = null,
+  planLine = "",
+  digest = null,
   locale = "en",
 }) {
   const promise = item.state === "to_debrief";
   const total = totalBlock(item, locale);
+  // The small mark of the photos and sketches of the night, never a thumbnail.
+  const imageCount = nightImageCountOfLine(item);
   const href = journalLineHref(locale, item);
   // A session the person named is called by its name.
   const heading = cardHeading(item, locale);
+  // JOURNAL-COMPLET-CODE-01 (A5): what the night lived, in a line, and its
+  // note quoted — nothing for a night that has nothing to say.
+  const lived = promise ? null : digestLine(digest, locale, hoursZoneOf(item));
+  const quoted = promise ? null : (digest?.note ?? null);
+  // « À refaire »: the targets the debriefing marked, with their reason.
+  const redo = promise ? [] : redoSentences(item.targets, locale);
   return (
     <article
       className={`session-card journal-session is-${item.state}`}
@@ -60,7 +78,11 @@ export function JournalSessionCard({
     >
       <div className="session-card-heading">
         <div>
+          <CompareCheck sessionId={item.sessionId} />
           <p className="eyebrow">{eveningText(item.eveningDate, locale)}</p>
+          {planLine ? (
+            <p className="journal-session-plan-line">{planLine}</p>
+          ) : null}
           {heading.title ? (
             <h2
               className={`journal-session-place${heading.named ? " journal-session-title" : ""}`}
@@ -97,6 +119,46 @@ export function JournalSessionCard({
           </div>
         </div>
         <div className="session-card-side">
+          {imageCount ? (
+            <span
+              className="journal-image-mark"
+              data-image-count={imageCount}
+              role="img"
+              aria-label={fill(
+                message(locale, nightImageCountKey(locale, imageCount)),
+                { count: imageCount },
+              )}
+            >
+              <svg
+                className="journal-image-mark-icon"
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <rect
+                  x="1.5"
+                  y="2.5"
+                  width="13"
+                  height="11"
+                  rx="1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                />
+                <circle cx="5.5" cy="6" r="1.2" fill="currentColor" />
+                <path
+                  d="M2.5 12.5l3.5-3.5 2.5 2.5 2-2 3 3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span aria-hidden="true">{imageCount}</span>
+            </span>
+          ) : null}
           <div className="session-totals">
             <strong>{total.figure}</strong>
             {total.line ? <span>{total.line}</span> : null}
@@ -137,6 +199,33 @@ export function JournalSessionCard({
       ) : (
         <>
           <JournalQuality item={item} curves={curves} locale={locale} />
+          {lived || quoted || redo.length ? (
+            <div className="journal-digest" data-testid="journal-digest">
+              {lived ? (
+                <p
+                  className="journal-digest-line"
+                  data-testid="journal-digest-line"
+                >
+                  {lived}
+                </p>
+              ) : null}
+              <RedoLines
+                sessionId={item.sessionId}
+                targets={item.targets ?? []}
+                locale={locale}
+                readOnly={item.origin === "catalogue"}
+                lineClassName="journal-digest-line is-redo"
+              />
+              {quoted ? (
+                <p
+                  className="journal-digest-note"
+                  data-testid="journal-digest-note"
+                >
+                  {quoteNote(quoted, locale)}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <JournalTargetRows item={item} pictures={pictures} locale={locale} />
           {item.sessionId || item.planId ? (
             <div className="journal-session-footer">

@@ -1,0 +1,142 @@
+{
+  "cases": [
+    {
+      "args": [
+        [
+          {
+            "createdAt": "2026-09-13T01:00:00.000Z",
+            "id": "short",
+            "series": {
+              "binning": 1,
+              "exposureSeconds": 10,
+              "filter": "IRCUT",
+              "frames": 48,
+              "gain": 200,
+              "totalSeconds": 480
+            }
+          },
+          {
+            "createdAt": "2026-09-13T03:00:00.000Z",
+            "id": "long",
+            "series": {
+              "binning": 1,
+              "exposureSeconds": 30,
+              "filter": "IRCUT",
+              "frames": 300,
+              "gain": 200,
+              "totalSeconds": 9000
+            }
+          }
+        ]
+      ],
+      "id": "longest-series",
+      "result": "long"
+    },
+    {
+      "args": [
+        [
+          {
+            "createdAt": "2026-09-13T01:00:00.000Z",
+            "id": "short",
+            "series": {
+              "binning": 1,
+              "exposureSeconds": 10,
+              "filter": "IRCUT",
+              "frames": 48,
+              "gain": 200,
+              "totalSeconds": 480
+            },
+            "targetMain": true
+          },
+          {
+            "createdAt": "2026-09-13T03:00:00.000Z",
+            "id": "long",
+            "series": {
+              "binning": 1,
+              "exposureSeconds": 30,
+              "filter": "IRCUT",
+              "frames": 300,
+              "gain": 200,
+              "totalSeconds": 9000
+            }
+          }
+        ]
+      ],
+      "id": "owner-choice",
+      "result": "short"
+    },
+    {
+      "args": [
+        [
+          {
+            "createdAt": "2026-09-13T03:00:00.000Z",
+            "id": "b",
+            "series": {
+              "binning": 1,
+              "exposureSeconds": 10,
+              "filter": "IRCUT",
+              "frames": 48,
+              "gain": 200,
+              "totalSeconds": 480
+            }
+          },
+          {
+            "createdAt": "2026-09-13T01:00:00.000Z",
+            "id": "a",
+            "series": {
+              "binning": 1,
+              "exposureSeconds": 10,
+              "filter": "IRCUT",
+              "frames": 48,
+              "gain": 200,
+              "totalSeconds": 480
+            }
+          }
+        ]
+      ],
+      "id": "equal-time-oldest",
+      "result": "a"
+    },
+    {
+      "args": [
+        [
+          {
+            "createdAt": "2026-09-13T01:00:00.000Z",
+            "id": "before",
+            "series": null
+          }
+        ]
+      ],
+      "id": "sent-before-alone",
+      "result": "before"
+    },
+    {
+      "args": [
+        [
+          {
+            "createdAt": "2026-09-13T01:00:00.000Z",
+            "id": "before",
+            "series": null
+          },
+          {
+            "createdAt": "2026-09-13T03:00:00.000Z",
+            "id": "short",
+            "series": {
+              "binning": 1,
+              "exposureSeconds": 10,
+              "filter": "IRCUT",
+              "frames": 48,
+              "gain": 200,
+              "totalSeconds": 480
+            }
+          }
+        ]
+      ],
+      "id": "sent-before-and-series",
+      "result": "short"
+    },
+    { "args": [[]], "id": "none", "result": null }
+  ],
+  "generatedFrom": "portal@1.0.0",
+  "module": "capture-series-target-main"
+}

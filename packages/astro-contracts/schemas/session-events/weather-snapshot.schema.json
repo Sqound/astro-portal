@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astroportal.invalid/schemas/session-events/weather-snapshot.schema.json",
+  "title": "Astro Portal session event payload: weather_snapshot",
+  "description": "The weather of a session's night, frozen in the session so that it is read without the weather provider and stays the same for good (METEO-SESSION-01, contract revision 2026-11-21). Two kinds, each written at most once per session: `forecast` (the forecast read when the night was launched, hour by hour) and `lived` (the weather that was, read again from the archive once the archive holds the night, then kept). The snapshot carries hours and values only, never a coordinate and never a place: the session's own place is the plan's. It also carries where the values come from (`source`) and when they were read (`readAt`, the provider's answer time, not the time the event was written), so a reader can say « prévision lue à 21:04 » or how old a forecast taken offline was. `forecast` with `unavailable` and no `hourly` says that the launch had no forecast at all (offline, nothing in the cache). Versioned by `version`; a reader keeps what it knows. Written by the application, silently, with no gesture. Additive and optional: a reader that predates it ignores it (it never moves a window, ends a passage or counts as a report). See session-events.md, « The weather-snapshot kind ».",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99,
+      "description": "The payload's version (1)."
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["forecast", "lived"],
+      "description": "`forecast`: the forecast of the night read at its launch. `lived`: the archive's weather of the night, read afterwards."
+    },
+    "source": {
+      "type": "string",
+      "enum": ["Open-Meteo"],
+      "description": "The provider the values come from."
+    },
+    "readAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 40,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T",
+      "description": "The instant the service read the values from the provider (the answer's `fetchedAt`), as a UTC instant. For a forecast launched offline from the last answer the phone kept, that answer's own instant: the age of the forecast is the event's `recordedAt` minus this."
+    },
+    "nightDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "The session's evening date (the night is noon to noon at the place), so that a reader needs no place to name the night."
+    },
+    "unavailable": {
+      "type": "string",
+      "enum": ["offline", "no_place", "error"],
+      "description": "Only with `kind: forecast`, and then without `hourly`: why the launch had no forecast to keep."
+    },
+    "hourly": {
+      "type": "object",
+      "description": "The hourly series the source gave for the hours of the night (the night's own hours, one hour before and one after at most), the same names and units as `GET /v1/weather` and `GET /v1/weather/history` (percent, km/h, degrees, millimetres, metres for the visibility). `time` is UTC epoch seconds, one entry per hour; every other series has the same length as `time`, a missing value is `null`. A forecast snapshot may carry `precipitation_probability` and `visibility`; a lived one carries neither (the archive has neither), but carries `precipitation` (the amount that fell, mm).",
+      "required": ["time"],
+      "properties": {
+        "time": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 48,
+          "items": {
+            "type": "number"
+          }
+        },
+        "cloud_cover": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "cloud_cover_low": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "cloud_cover_mid": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "cloud_cover_high": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "precipitation_probability": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "precipitation": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "visibility": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "wind_speed_10m": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "wind_direction_10m": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "wind_gusts_10m": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "relative_humidity_2m": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "temperature_2m": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        },
+        "dew_point_2m": {
+          "type": "array",
+          "maxItems": 48,
+          "items": {
+            "type": ["number", "null"]
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["version", "kind"],
+  "allOf": [
+    {
+      "anyOf": [
+        {
+          "required": ["hourly", "source", "readAt"]
+        },
+        {
+          "required": ["unavailable"]
+        }
+      ]
+    }
+  ],
+  "additionalProperties": false
+}

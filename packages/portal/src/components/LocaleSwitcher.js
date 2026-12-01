@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { message } from "portal/i18n.js";
+import { message, withProductName } from "portal/i18n.js";
 import { countedText } from "portal/components/filters/FilterControls.js";
 import { csrfCookieValue } from "portal/csrf-cookie.js";
 import { NightModeControl } from "portal/components/NightModeControl.js";
@@ -14,7 +14,7 @@ import { signInHrefFor } from "portal/sign-in-href.js";
 const labels = {
   en: {
     account: "Account",
-    space: "Astro Portal space",
+    space: "{productName} space",
     admin: "Administration",
     publicGallery: "Public gallery",
     privateGallery: "Private gallery",
@@ -30,7 +30,7 @@ const labels = {
   },
   fr: {
     account: "Compte",
-    space: "Espace Astro Portal",
+    space: "Espace {productName}",
     admin: "Administration",
     publicGallery: "Galerie publique",
     privateGallery: "Galerie privée",
@@ -46,7 +46,7 @@ const labels = {
   },
   ja: {
     account: "アカウント",
-    space: "Astro Portal スペース",
+    space: "{productName} スペース",
     admin: "管理",
     publicGallery: "公開ギャラリー",
     privateGallery: "プライベートギャラリー",
@@ -62,7 +62,7 @@ const labels = {
   },
   de: {
     account: "Konto",
-    space: "Bereich in Astro Portal",
+    space: "Bereich in {productName}",
     admin: "Verwaltung",
     publicGallery: "Öffentliche Galerie",
     privateGallery: "Private Galerie",
@@ -78,7 +78,7 @@ const labels = {
   },
   es: {
     account: "Cuenta",
-    space: "Espacio de Astro Portal",
+    space: "Espacio de {productName}",
     admin: "Administración",
     publicGallery: "Galería pública",
     privateGallery: "Galería privada",
@@ -94,7 +94,7 @@ const labels = {
   },
   it: {
     account: "Account",
-    space: "Spazio Astro Portal",
+    space: "Spazio {productName}",
     admin: "Amministrazione",
     publicGallery: "Galleria pubblica",
     privateGallery: "Galleria privata",
@@ -110,7 +110,7 @@ const labels = {
   },
   "pt-BR": {
     account: "Conta",
-    space: "Espaço do Astro Portal",
+    space: "Espaço do {productName}",
     admin: "Administração",
     publicGallery: "Galeria pública",
     privateGallery: "Galeria privada",
@@ -126,7 +126,7 @@ const labels = {
   },
   "zh-Hans": {
     account: "账户",
-    space: "Astro Portal空间",
+    space: "{productName}空间",
     admin: "管理",
     publicGallery: "公开图库",
     privateGallery: "私人图库",
@@ -142,7 +142,7 @@ const labels = {
   },
   "zh-Hant": {
     account: "帳號",
-    space: "Astro Portal 空間",
+    space: "{productName} 空間",
     admin: "管理",
     publicGallery: "公開圖庫",
     privateGallery: "私人圖庫",
@@ -158,7 +158,7 @@ const labels = {
   },
   ru: {
     account: "Аккаунт",
-    space: "Пространство Astro Portal",
+    space: "Пространство {productName}",
     admin: "Администрирование",
     publicGallery: "Публичная галерея",
     privateGallery: "Закрытая галерея",
@@ -212,7 +212,9 @@ export function LocaleSwitcher({
   const localizedPath = locales.includes(parts[0]);
   const locale = localizedPath ? parts[0] : fallbackLocale;
   const copy = copyFor(labels, locale, "LocaleSwitcher.labels");
-  const accountLabel = spaces ? copy.space : copy.account;
+  const accountLabel = spaces
+    ? withProductName(copy.space, locale, productName)
+    : copy.account;
   // Keep the URL path byte-for-byte intact: an asset id can already contain
   // percent-encoded characters such as %3A.
   const localePrefix = new RegExp(

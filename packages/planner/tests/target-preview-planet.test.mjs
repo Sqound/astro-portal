@@ -213,22 +213,9 @@ test("the painter: the true size, never under one pixel, the moons left out behi
   assert.equal(fills, 5);
 });
 
-test("the disc of an illustration: the bundled table, else found in the pixels", async () => {
-  const { targetPreviewDiscCrop, targetPreviewIllustrationCrop } =
+test("the disc of an illustration is found in the pixels", async () => {
+  const { targetPreviewDiscCrop } =
     await import("../src/target-preview-planet.js");
-  assert.deepEqual(
-    targetPreviewIllustrationCrop(
-      "https://images-assets.nasa.gov/image/PIA01509/PIA01509~thumb.jpg",
-    ),
-    { x: 0.536, y: 0.495, side: 0.765 },
-  );
-  assert.equal(
-    targetPreviewIllustrationCrop(
-      "https://images-assets.nasa.gov/image/PIA13823/PIA13823~thumb.jpg",
-    ).fill,
-    "#9d958a",
-  );
-  assert.equal(targetPreviewIllustrationCrop("/local/moon.jpg"), null);
   // A bright square of 4 × 4 in the right half of an 8 × 8 dark picture,
   // itself 200 × 100 pixels.
   const rgba = new Uint8ClampedArray(8 * 8 * 4);

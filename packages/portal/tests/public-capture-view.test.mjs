@@ -71,7 +71,7 @@ test("a card: the target, its generic tag, the month, the signature — in the c
   assert.equal(publicCaptureAliases(item), "M31 · NGC 224");
   assert.equal(
     item.media.thumbnail,
-    `/api/v1/gallery/${row.id}/media?variant=thumbnail`,
+    `/api/v1/gallery/${row.id}/media?variant=thumbnail&v=aaaaaaaaaaaa`,
   );
   // The target's position, never the place's.
   assert.ok(Math.abs(item.targets[0].ra - 10.68) < 0.01);

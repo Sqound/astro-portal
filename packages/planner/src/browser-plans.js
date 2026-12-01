@@ -83,8 +83,9 @@ export function planBrowserCarry({ browserPlans, spacePlans, capabilities }) {
   const candidates = browserPlans.filter((plan) => !inSpace.has(plan.id));
   const slots = pendingPlanSlots({ capabilities, plans: spacePlans });
   const fitting = new Set();
-  // The browser's plans that were run go to the space as they are and take
-  // their night ("un plan par nuit"), without filling the guard.
+  // The browser's plans that were run go to the space as they are, without
+  // holding their night (« one plan at a time for a night »: a plan that is
+  // over frees it) and without filling the guard.
   const accepted = [
     ...(spacePlans || []),
     ...candidates.filter((plan) => planStatus(plan) !== "pending"),

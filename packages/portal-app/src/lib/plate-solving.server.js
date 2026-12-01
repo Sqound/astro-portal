@@ -1,8 +1,10 @@
+import { runHeavyWork } from "portal/heavy-work/gate.js";
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { readHygCatalogText } from "portal/sky-annotations/hyg-stars-source.js";
 import { captureStore } from "portal/uploads/capture-store.js";
 import {
   astrometryIndexDir,
@@ -59,7 +61,7 @@ function csvFields(line) {
 
 async function loadHygStars() {
   if (!hygStarsPromise) {
-    hygStarsPromise = readFile(hygCatalog, "utf8")
+    hygStarsPromise = readHygCatalogText(hygCatalog)
       .then((content) => content.split("\n").slice(1).map(csvFields))
       .then((rows) =>
         rows.map((row) => ({
@@ -271,40 +273,51 @@ export async function plateSolve(target, asset, retry = false) {
     String(hints.cpuLimit || solveCpuLimit),
     source,
   ];
-  const child = spawn(solveFieldCommand, args, {
-    stdio: ["ignore", "ignore", "pipe"],
-    env: astronomyEnvironment(),
-  });
-  let solverLog = "";
-  child.stderr.on("data", (chunk) => {
-    solverLog += chunk;
-  });
-  child.on("close", async (code) => {
-    const solved = code === 0 && (await fileExists(solvedOverlay));
-    if (solved) await createAnnotations(directory);
-    await writeFile(join(directory, "solve.log"), solverLog);
-    await writeFile(
-      statusPath,
-      JSON.stringify({
-        state: solved ? "ready" : "failed",
-        message: solved
-          ? undefined
-          : `Astrometry.net a quitté avec le code ${code ?? "inconnu"}.`,
-        finishedAt: new Date().toISOString(),
+  // `solve-field` under the process's gate of heavy work, never refused:
+  // the job is accepted (`running`) and waits for a place.
+  void runHeavyWork(
+    "astrometry",
+    () =>
+      new Promise((finished) => {
+        const child = spawn(solveFieldCommand, args, {
+          stdio: ["ignore", "ignore", "pipe"],
+          env: astronomyEnvironment(),
+        });
+        let solverLog = "";
+        child.stderr.on("data", (chunk) => {
+          solverLog += chunk;
+        });
+        child.on("close", async (code) => {
+          const solved = code === 0 && (await fileExists(solvedOverlay));
+          if (solved) await createAnnotations(directory);
+          await writeFile(join(directory, "solve.log"), solverLog);
+          await writeFile(
+            statusPath,
+            JSON.stringify({
+              state: solved ? "ready" : "failed",
+              message: solved
+                ? undefined
+                : `Astrometry.net a quitté avec le code ${code ?? "inconnu"}.`,
+              finishedAt: new Date().toISOString(),
+            }),
+          );
+          jobs.delete(key);
+        });
+        child.on("error", async () => {
+          await writeFile(
+            statusPath,
+            JSON.stringify({
+              state: "failed",
+              message: "Astrometry.net ne peut pas être lancé.",
+            }),
+          );
+          jobs.delete(key);
+        });
+        child.on("close", () => finished());
+        child.on("error", () => finished());
       }),
-    );
-    jobs.delete(key);
-  });
-  child.on("error", async () => {
-    await writeFile(
-      statusPath,
-      JSON.stringify({
-        state: "failed",
-        message: "Astrometry.net ne peut pas être lancé.",
-      }),
-    );
-    jobs.delete(key);
-  });
+    { background: true },
+  ).catch(() => jobs.delete(key));
   return { state: "running" };
 }
 
@@ -390,33 +403,38 @@ export function solveCaptureImage({ image, hints = null, store }) {
       : [];
   mkdir(directory, { recursive: true })
     .then(() => localOriginal(image, directory))
-    .then(
-      (source) =>
-        new Promise((resolveRun) => {
-          const child = spawn(
-            solveFieldCommand,
-            [
-              "--overwrite",
-              "--no-plots",
-              "--index-dir",
-              astrometryIndexDir,
-              "--dir",
-              directory,
-              "--out",
-              "solution",
-              ...positional,
-              "--cpulimit",
-              String(solveCpuLimit),
-              source,
-            ],
-            {
-              stdio: "ignore",
-              env: astronomyEnvironment(),
-            },
-          );
-          child.on("error", () => resolveRun(null));
-          child.on("close", (code) => resolveRun(code));
-        }),
+    .then((source) =>
+      // Under the process's gate of heavy work, never refused.
+      runHeavyWork(
+        "astrometry",
+        () =>
+          new Promise((resolveRun) => {
+            const child = spawn(
+              solveFieldCommand,
+              [
+                "--overwrite",
+                "--no-plots",
+                "--index-dir",
+                astrometryIndexDir,
+                "--dir",
+                directory,
+                "--out",
+                "solution",
+                ...positional,
+                "--cpulimit",
+                String(solveCpuLimit),
+                source,
+              ],
+              {
+                stdio: "ignore",
+                env: astronomyEnvironment(),
+              },
+            );
+            child.on("error", () => resolveRun(null));
+            child.on("close", (code) => resolveRun(code));
+          }),
+        { background: true },
+      ),
     )
     .then(async (code) => {
       if (code === null)

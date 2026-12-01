@@ -36,7 +36,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 // The legend of the sectors (« Relevé » / « À relever »), drawn by the
 // place's form beside « Réinitialiser l’horizon »: the crown of the circular
 // plot and the band of the linear one read with it.
-export function PlannerHorizonSectorsLegend({ locale }) {
+export function PlannerHorizonSectorsLegend({ locale, uncertain = false }) {
   return (
     <ul
       className="planner-horizon-sectors-legend"
@@ -46,6 +46,12 @@ export function PlannerHorizonSectorsLegend({ locale }) {
         <span className="planner-horizon-sectors-swatch is-surveyed" />
         {flow(locale, "horizonSurveyed")}
       </li>
+      {uncertain && (
+        <li>
+          <span className="planner-horizon-sectors-swatch is-uncertain" />
+          {flow(locale, "horizonUncertain")}
+        </li>
+      )}
       <li>
         <span className="planner-horizon-sectors-swatch is-to-survey" />
         {flow(locale, "horizonToSurvey")}
@@ -73,6 +79,9 @@ export function PlannerHorizonEditor({
   showSurveyedSectors = false,
   // The place's time zone, for the survey date.
   timeZone = null,
+  // Other masks drawn in grey behind this one, outline only (the place's
+  // horizons behind their combined mask, HORIZONS-04-WEB).
+  ghostMasks = [],
 }) {
   const draft = normaliseHorizonMask(mask);
   const [projection, setProjection] = useState("circular");
@@ -166,12 +175,14 @@ export function PlannerHorizonEditor({
     plotRef.current
       ?.querySelector(`[data-horizon-index="${index}"]`)
       ?.focus?.();
-  const profilePath = [...draft.points, { ...draft.points[0], azimuth: 360 }]
-    .map(
-      (point, index) =>
-        `${index ? "L" : "M"}${point.azimuth} ${(90 - point.altitude).toFixed(2)}`,
-    )
-    .join(" ");
+  const linearPathOf = (points) =>
+    [...points, { ...points[0], azimuth: 360 }]
+      .map(
+        (point, index) =>
+          `${index ? "L" : "M"}${point.azimuth} ${(90 - point.altitude).toFixed(2)}`,
+      )
+      .join(" ");
+  const profilePath = linearPathOf(draft.points);
   const maskedArea = `${profilePath} L360 90 L0 90 Z`;
   const circularPoint = (azimuth, altitude) =>
     horizonEditorPosition({ azimuth, altitude }, "circular", rotation);
@@ -182,21 +193,28 @@ export function PlannerHorizonEditor({
       y: 100 + Math.sin(angle) * 95,
     };
   };
-  const circularProfilePoints = [
-    ...draft.points,
-    { ...draft.points[0], azimuth: 360 },
-  ].map((point) => circularPoint(point.azimuth, point.altitude));
+  const circularPathOf = (points) =>
+    [...points, { ...points[0], azimuth: 360 }]
+      .map((point) => circularPoint(point.azimuth, point.altitude))
+      .map(
+        (point, index) =>
+          `${index ? "L" : "M"}${point.x.toFixed(2)} ${point.y.toFixed(2)}`,
+      )
+      .join(" ");
+  const ghostPaths = (Array.isArray(ghostMasks) ? ghostMasks : []).map(
+    (ghost) => {
+      const points = normaliseHorizonMask(ghost).points;
+      return projection === "circular"
+        ? circularPathOf(points)
+        : linearPathOf(points);
+    },
+  );
   // The altitude-0 ring, one corner per mask direction and back to north.
   const circularOuterPoints = Array.from(
     { length: horizonMaskPointCount + 1 },
     (_, index) => circularPoint(index * horizonMaskStep, 0),
   );
-  const circularProfilePath = circularProfilePoints
-    .map(
-      (point, index) =>
-        `${index ? "L" : "M"}${point.x.toFixed(2)} ${point.y.toFixed(2)}`,
-    )
-    .join(" ");
+  const circularProfilePath = circularPathOf(draft.points);
   const circularMaskedArea = `${circularProfilePath} L${circularOuterPoints
     .at(-1)
     .x.toFixed(
@@ -509,9 +527,7 @@ export function PlannerHorizonEditor({
                         segment.paths.map((d, dash) => (
                           <path
                             key={`${segment.index}-${dash}`}
-                            className={
-                              segment.surveyed ? "is-surveyed" : "is-to-survey"
-                            }
+                            className={`is-${segment.state === "sure" ? "surveyed" : segment.state}`}
                             d={d}
                           />
                         )),
@@ -520,6 +536,14 @@ export function PlannerHorizonEditor({
                 )}
               </>
             )}
+            {ghostPaths.map((d, index) => (
+              <path
+                key={`ghost-${index}`}
+                className="planner-horizon-profile is-ghost"
+                data-horizon-ghost=""
+                d={d}
+              />
+            ))}
             <path
               className="planner-horizon-masked-area"
               d={projection === "circular" ? circularMaskedArea : maskedArea}
@@ -622,7 +646,8 @@ export function PlannerHorizonEditor({
             aria-hidden="true"
           >
             {draft.points.flatMap((point, index) => {
-              const surveyed = typeof point.surveyedAt === "string";
+              const state =
+                horizonEditorCrownSegments([point])[0]?.state ?? "to-survey";
               const centre = Number(point.azimuth) || 0;
               const spans =
                 centre === 0
@@ -634,7 +659,7 @@ export function PlannerHorizonEditor({
               return spans.map(([from, to], part) => (
                 <rect
                   key={`${index}-${part}`}
-                  className={surveyed ? "is-surveyed" : "is-to-survey"}
+                  className={`is-${state === "sure" ? "surveyed" : state}`}
                   x={from + (from === 0 ? 0 : 0.6)}
                   y="1.5"
                   width={to - from - (from === 0 || to === 360 ? 0.6 : 1.2)}

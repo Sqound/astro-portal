@@ -29,8 +29,13 @@ import { ustarBlockSize } from "./tar.js";
  * plus an attribution string) is what lets a differently-licensed survey
  * replace DSS later without touching the tile-rendering code.
  *
- * No wide-field survey (CTA-FRAM and the like) is mirrored: its terms of
- * redistribution are not settled, and nothing the portal cuts needs one.
+ * `cta-fram-colour`, the wide colour survey the maps show past 18°, is
+ * relayed from the CDS (its only hosts) and served from tiles deposited in
+ * this mirror's cache: the CDS lists it as « public master clonableOnce »,
+ * a copy taken once and served from here. Until those tiles are there and
+ * while the CDS does not answer, its tiles answer « absent » and its
+ * cutouts fall back on `dss-colour` (`../sky-cutout/service.js`). Never part
+ * of the offline pack.
  */
 export const skyBackdropSurveys = {
   "dss-colour": {
@@ -42,9 +47,11 @@ export const skyBackdropSurveys = {
     frame: "equatorial",
     attribution:
       "DSS2 colour — CDS/Strasbourg HiPS of the Digitized Sky Survey",
-    license: "ODbL-1.0",
+    tilingLicense: "ODbL-1.0",
+    imageryLicense: "STScI DSS terms: CC BY-NC-SA 4.0",
     licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
-    imageryCopyright: "Caltech, AAO, SERC/PPARC, AURA",
+    imageryCopyright:
+      "Caltech, AAO, SERC/PPARC (now STFC), Anglo-Australian Observatory Board, AURA",
     // `upstreamRoot` stays the first entry, for every reader that predates
     // `upstreamRoots` (the offline-pack manifest's schema keeps both,
     // additively — see packages/astro-contracts/schemas/api/offline-pack.schema.json).
@@ -63,10 +70,33 @@ export const skyBackdropSurveys = {
     // tiles at the same paths. It answered that evening while both CDS
     // hosts did not accept a connection; it is slower (about 7 s a request),
     // hence last.
+    //
+    // Caltech's IRSA serves a public mirror of the same HiPS under another
+    // path (`/data/hips/CDS/DSS2/color/`): its `properties` (read 2026-11-16)
+    // declares `creator_did = ivo://CDS/P/DSS2/color`, `hips_order = 9`,
+    // `hips_tile_width = 512`, `hips_tile_format = jpeg`, `hips_version =
+    // 1.4`, `hips_release_date = 2019-05-07T10:55Z`, `hips_status = public
+    // mirror unclonable`, and three order-5 tiles compared byte for byte with
+    // the CDS tiles already in our cache were identical. It answers in under
+    // a second, so it is asked before ESASky.
+    //
+    // The CDS's own registry (`MocServer`, read 2026-11-16) lists two more
+    // public mirrors of the same HiPS: the STScI's (MAST, on Amazon S3) and
+    // CSIRO's (CASDA). Their `properties` (read 2026-11-16) declare, like the
+    // IRSA's, `creator_did = ivo://CDS/P/DSS2/color`, `hips_order = 9`,
+    // `hips_tile_width = 512`, `hips_tile_format = jpeg`, `hips_frame =
+    // equatorial`, `hips_version = 1.4`, `hips_release_date =
+    // 2019-05-07T10:55Z`, `hips_status = public mirror unclonable`, and three
+    // tiles (orders 3, 5 and 9) were byte for byte the IRSA's. The STScI's
+    // answered in 0.6 to 0.8 s, CASDA's in 0.6 to 1.1 s: after the IRSA,
+    // before ESASky.
     upstreamRoot: "https://alasky.cds.unistra.fr/DSS/DSSColor/",
     upstreamRoots: [
       "https://alasky.cds.unistra.fr/DSS/DSSColor/",
       "https://alaskybis.cds.unistra.fr/DSS/DSSColor/",
+      "https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/color/",
+      "https://stpubdata.s3.us-east-1.amazonaws.com/mast/skybackgrounds/DSSColor/",
+      "https://casda.csiro.au/hips/DSS2/color/",
       "https://skies.esac.esa.int/DSSColor/",
     ],
   },
@@ -78,17 +108,51 @@ export const skyBackdropSurveys = {
     maxOrder: 9,
     frame: "equatorial",
     attribution: "DSS2 red — CDS/Strasbourg HiPS of the Digitized Sky Survey",
-    license: "ODbL-1.0",
+    tilingLicense: "ODbL-1.0",
+    imageryLicense: "STScI DSS terms: CC BY-NC-SA 4.0",
     licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
-    imageryCopyright: "Caltech, AAO, SERC/PPARC, AURA",
-    // The CDS's two hosts only: ESASky has no copy of this HiPS
-    // (`https://skies.esac.esa.int/DSS2Merged/properties` answered 404 on
-    // 2026-10-29). While neither CDS host answers, only the tiles already
-    // in the mirror's cache are served.
+    imageryCopyright:
+      "Caltech, AAO, SERC/PPARC (now STFC), Anglo-Australian Observatory Board, AURA",
+    // The CDS's two hosts, then Caltech's IRSA: ESASky has no copy of this
+    // HiPS (`https://skies.esac.esa.int/DSS2Merged/properties` answered 404
+    // on 2026-10-29). The IRSA root (`/data/hips/CDS/DSS2/red/`) declares
+    // `creator_did = ivo://CDS/P/DSS2/red`, order 9, 512 px, `jpeg fits`,
+    // `hips_version = 1.4`, `hips_release_date = 2019-05-07T10:59Z`, and its
+    // `hipsgen_params` names the CDS's own `DSS/DSS2Merged` output folder,
+    // which is the very survey of the first two roots (read 2026-11-16).
     upstreamRoot: "https://alasky.cds.unistra.fr/DSS/DSS2Merged/",
     upstreamRoots: [
       "https://alasky.cds.unistra.fr/DSS/DSS2Merged/",
       "https://alaskybis.cds.unistra.fr/DSS/DSS2Merged/",
+      "https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/red/",
+    ],
+  },
+  "cta-fram-colour": {
+    id: "cta-fram-colour",
+    hipsId: "fzu.cz/P/CTA-FRAM/survey/color",
+    // PNG tiles (480 to 560 KiB each), whole sky to order 5, from the CDS's
+    // registry (`MocServer`, read 2026-11-16): `hips_order = 5`,
+    // `hips_tile_width = 512`, `hips_tile_format = png`, `hips_frame =
+    // equatorial`, `hips_status = public master clonableOnce`, no other
+    // host than the CDS's two.
+    format: "png",
+    tileWidth: 512,
+    maxOrder: 5,
+    frame: "equatorial",
+    attribution:
+      "CTA-FRAM Sky Survey, colour — Institute of Physics, Czech Academy of Sciences (S. Karpov)",
+    // The registry names no licence; its copyright holder is the institute.
+    license: null,
+    licenseUrl: null,
+    imageryCopyright: "Institute of Physics, Czech Academy of Sciences",
+    imageryCopyrightUrl: "https://pc048b.fzu.cz/archive/",
+    acknowledgement:
+      "CTA-FRAM telescopes are maintained by Institute of Physics, Czech Academy of Sciences, and are funded by Ministry of Education, Youth and Sports of the Czech Republic",
+    upstreamRoot:
+      "https://alasky.cds.unistra.fr/fzu.cz/fzu.cz_P_CTA-FRAM_survey_color/",
+    upstreamRoots: [
+      "https://alasky.cds.unistra.fr/fzu.cz/fzu.cz_P_CTA-FRAM_survey_color/",
+      "https://alaskybis.cds.unistra.fr/fzu.cz/fzu.cz_P_CTA-FRAM_survey_color/",
     ],
   },
 };

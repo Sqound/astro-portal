@@ -46,6 +46,9 @@ export const flowMessagesEn = {
   review_zenith: "zenith safety limit",
   review_meridian: "meridian safety limit",
   review_cables: "mount azimuth limit",
+  review_limitZone: "measured limit zone of the mount",
+  review_limitsPending:
+    "measured limits not received yet: zenith and cable sector applied",
   "review_wind-over-tolerance": "gusts beyond your mount’s tolerance",
   "review_wind-near-tolerance": "gusts close to your mount’s limit",
   "review_outside-night-span": "outside the chosen span of the night",
@@ -128,6 +131,7 @@ export const flowMessagesEn = {
   horizonSurveyed: "Surveyed",
   horizonToSurvey: "To survey",
   horizonSurveyedOn: "Surveyed on {date}",
+  horizonUncertain: "Uncertain",
   horizonSectorsLegend: "Horizon sectors",
   oldMasks: "Associate an older mask",
   oldMasksHelp:

@@ -403,10 +403,8 @@ test("every text the choices add exists in en, fr and ja, and speaks as « vous 
 test("the editor's draft keeps the preview picture all the way to the saved framing", async () => {
   const field = { width: 2.8, height: 1.87, shape: "rectangle" };
   const previewImageUrl = framingPreviewUrl(nucleus, field, false);
-  assert.match(
-    previewImageUrl,
-    /^https:\/\/alasky\.cds\.unistra\.fr\/hips-image-services\/hips2fits\?/,
-  );
+  // The portal's own cutout, without a host: never the CDS.
+  assert.match(previewImageUrl, /^\/api\/v1\/sky-cutout\?survey=dss-colour&/);
   const draft = framingDraft({
     center: nucleus,
     field,
@@ -453,9 +451,10 @@ test("the editor's draft keeps the preview picture all the way to the saved fram
     map,
     /previewImageUrl: framingPreviewUrl\(center, previewField, visualMode\)/,
   );
-  // The library card shows what the framing saved.
+  // The library card shows what the framing saved (an older CDS address
+  // through the portal's own cutout of the same field).
   assert.match(
     page,
-    /const image = target\?\.featured\?\.imageUrl \|\| target\?\.framing\?\.previewImageUrl;/,
+    /const image = legacySkyCutoutAddress\(\s*target\?\.featured\?\.imageUrl \|\| target\?\.framing\?\.previewImageUrl,\s*\);/,
   );
 });

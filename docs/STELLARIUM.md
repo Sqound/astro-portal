@@ -65,6 +65,46 @@ Stellarium engine source or the distributed assets.
 The complete corresponding source of the bundled engine is available at the
 pinned [upstream revision](https://github.com/Stellarium/stellarium-web-engine/tree/e7201246bdf7289c50a3ec59e98f69f0f9383b05).
 
+## Sky-map name dictionaries
+
+`public/vendor/stellarium/i18n/` holds, for the nine languages the engine
+translates, the names the sky map shows (Solar System bodies and moons, named
+stars, deep-sky objects, constellations). They are extracted from the gettext
+catalogues (`po/stellarium-sky/` and `po/stellarium-skycultures/`) of the
+[Stellarium desktop application](https://github.com/Stellarium/stellarium)
+(read on 2026-11-20, revision `7161aebe7f2ecbdb0a66b7a489076d36e52851a8`),
+which its authors license under the GNU General Public License, version 2 or
+(at your option) any later version (`CREDITS.md`, source headers). That is
+compatible with the AGPL v3 of this repository, and the files are
+redistributed here with the translators' work credited as the catalogues
+list it. English needs no file: it is the engine's own language.
+
+`scripts/build-stellarium-i18n.mjs` regenerates them from a checkout of that
+repository; the portal never fetches them when it runs. The names of the Sun,
+the Moon, the planets and the main moons of Jupiter and Saturn come from the
+mobile application's own strings (`skyMapBody*`), so the web and the
+application spell them alike.
+
+### Japanese and Chinese faces
+
+The engine ships Noto Sans (Latin, Greek, Cyrillic) only, draws with one font
+per slot (`regular`, `bold`) and falls back from none to another: a name in
+Japanese or Chinese would be drawn as empty boxes. For these three languages
+the sky map therefore loads, through the engine's `core_add_font`, the
+regional face of [Noto Sans CJK](https://github.com/notofonts/noto-cjk)
+(JP for Japanese, SC for Simplified, TC for Traditional Chinese: the same
+ideograph is drawn differently in each) cut to the characters of that
+language's dictionary plus ASCII, Latin-1, Latin Extended-A, Greek and the
+common punctuation. Only the face of the displayed language is requested
+(`public/vendor/stellarium/fonts/NotoSansCJK{jp,sc,tc}-{Regular,Bold}.subset.otf`,
+115 to 282 KiB each). Noto Sans CJK is copyright 2014-2021 Adobe, under the SIL
+Open Font License 1.1 (`public/vendor/stellarium/fonts/OFL-NotoSansCJK.txt`);
+no Reserved Font Name is declared, the cut faces keep their name table and
+notice, and are never sold by themselves. `scripts/build-stellarium-fonts.mjs`
+cuts them from the `Sans/OTF` files of the upstream repository (revision
+`f8d157532fbfaeda587e826d4cd5b21a49186f7c`) and, without arguments, fails
+when a character of a dictionary has no glyph in the face of its language.
+
 ## Outbound target links
 
 Planner and target-page links open the public Stellarium Web target route with

@@ -8,6 +8,11 @@ import {
 import { targetFavoriteRepository } from "../../../../lib/target-favorite-repository.server.js";
 import { negotiatedJsonResponse } from "../../../../lib/content-coding.server.js";
 import {
+  poolSnapshotOf,
+  startRouteTrace,
+} from "../../../../lib/slow-route-log.server.js";
+import { databaseDriver } from "portal/persistence/database.js";
+import {
   favoriteFilterIds,
   invalidRequest,
   targetSelectionFrom,
@@ -51,10 +56,52 @@ function requestedInclude(value) {
  * that route allows.
  */
 export async function GET(request) {
+  // Measurement only: a line in the log when the call is slow
+  // (`slow-route-log.server.js`); no effect on the response.
+  const trace = startRouteTrace("target-index");
+  try {
+    const response = await answer(request, trace);
+    trace.set("status", response.status);
+    return response;
+  } finally {
+    trace.finish();
+  }
+}
+
+/** The counters and request shape a slow-call line may carry: no place, no
+ * account, no address. */
+function describeRequest(trace, url) {
+  if (!trace.enabled) return;
+  if (process.env.ASTRO_PORTAL_DATABASE_URL) {
+    try {
+      const pool = poolSnapshotOf(databaseDriver());
+      if (pool) trace.set("pool", pool);
+    } catch {
+      // Measurement only.
+    }
+  }
+  const offset = Number(url.searchParams.get("offset") || 0);
+  const limit = Number(
+    url.searchParams.get("limit") || targetIndexMaximumPageSize,
+  );
+  if (Number.isFinite(offset) && Number.isFinite(limit) && limit > 0)
+    trace.set("page", Math.floor(Math.max(0, offset) / limit));
+  const mode = url.searchParams.get("mode") || "";
+  if (/^[a-z_-]{0,24}$/i.test(mode)) trace.set("mode", mode);
+  const include = url.searchParams.get("include") || "";
+  if (/^[a-z_-]{0,24}$/i.test(include)) trace.set("include", include);
+  const locale = url.searchParams.get("locale") || "";
+  if (/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(locale))
+    trace.set("locale", locale);
+}
+
+async function answer(request, trace) {
   // Reading the shared catalogue is not plan synchronization.
   const access = await optionalDeviceV1Access(request, { synchronize: false });
+  trace.mark("access");
   if (access.response) return access.response;
   const url = new URL(request.url);
+  describeRequest(trace, url);
   const favoritesOnly = url.searchParams.get("favorites") === "1";
   const favoriteMode = url.searchParams.get("favoriteMode") || "";
   try {
@@ -78,15 +125,18 @@ export async function GET(request) {
         });
       favorites = await repository.favoriteTargetIdsByMode(access.userId);
     }
-    const document = await targetIndexDocument({
-      ...targetSelectionFrom(url),
-      offset: url.searchParams.get("offset") || 0,
-      limit: url.searchParams.get("limit") || targetIndexMaximumPageSize,
-      include: requestedInclude(url.searchParams.get("include")),
-      targetIds: favoritesOnly
-        ? favoriteFilterIds(favorites, favoriteMode)
-        : null,
-    });
+    const document = await targetIndexDocument(
+      {
+        ...targetSelectionFrom(url),
+        offset: url.searchParams.get("offset") || 0,
+        limit: url.searchParams.get("limit") || targetIndexMaximumPageSize,
+        include: requestedInclude(url.searchParams.get("include")),
+        targetIds: favoritesOnly
+          ? favoriteFilterIds(favorites, favoriteMode)
+          : null,
+      },
+      trace,
+    );
     // The index is a pure function of the catalogue revision and the query,
     // so a revalidation is worth far more here than anywhere else on this
     // API: 720 rows the client already holds cost one `304` and no decoding
@@ -101,9 +151,12 @@ export async function GET(request) {
     // its own ETag; see `negotiatedJsonResponse`.
     const cacheControl =
       favoritesOnly || favoriteMode ? "no-store" : "public, max-age=300";
-    return await negotiatedJsonResponse(request, document, {
-      "Cache-Control": cacheControl,
-    });
+    return await negotiatedJsonResponse(
+      request,
+      document,
+      { "Cache-Control": cacheControl },
+      trace,
+    );
   } catch (error) {
     return libraryFailure(error);
   }

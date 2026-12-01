@@ -70,11 +70,15 @@ export function mosaicDisplayField(surface, field) {
 export const framingPreviewAspectRange = Object.freeze({ min: 0.75, max: 2.5 });
 
 // What a preview address covers, in degrees: `fov` across its width, and the
-// same scale down its height. `null` for an address that does not say.
+// same scale down its height. `null` for an address that does not say. The
+// address is the portal's cutout, without a host, or a hips2fits address of
+// the CDS for a framing saved before: both say it the same way.
 export function framingPreviewCoverage(imageUrl) {
+  if (imageUrl == null || imageUrl === "") return null;
   let parameters;
   try {
-    parameters = new URL(String(imageUrl)).searchParams;
+    parameters = new URL(String(imageUrl), "https://portal.invalid/")
+      .searchParams;
   } catch {
     return null;
   }

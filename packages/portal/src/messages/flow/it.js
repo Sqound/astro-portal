@@ -48,6 +48,9 @@ export const flowMessagesIt = {
   review_zenith: "limite di sicurezza vicino allo zenit",
   review_meridian: "limite di sicurezza al meridiano",
   review_cables: "limite di azimut della montatura",
+  review_limitZone: "zona limite misurata della montatura",
+  review_limitsPending:
+    "limiti misurati non ancora ricevuti: applicati zenit e settore dei cavi",
   "review_wind-over-tolerance":
     "raffiche oltre la tolleranza della tua montatura",
   "review_wind-near-tolerance": "raffiche vicine al limite della tua montatura",
@@ -136,6 +139,7 @@ export const flowMessagesIt = {
   horizonSurveyed: "Rilevato",
   horizonToSurvey: "Da rilevare",
   horizonSurveyedOn: "Rilevato il {date}",
+  horizonUncertain: "Incerto",
   horizonSectorsLegend: "Settori dell’orizzonte",
   oldMasks: "Associare una maschera precedente",
   oldMasksHelp:

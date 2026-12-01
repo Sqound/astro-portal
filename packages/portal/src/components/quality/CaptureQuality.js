@@ -270,6 +270,130 @@ function formatSignedArcseconds(value, locale) {
   return `${sign}${formatArcseconds(Math.abs(number), locale)}`;
 }
 
+/** The dithers are drawn one by one up to this many, grouped beyond. */
+const DITHERS_DRAWN_ONE_BY_ONE = 40;
+
+/**
+ * The markers of a gallery's night on its guiding trace, with the Journal's
+ * shapes: the dithers as triangles (grouped in a wider triangle past 40),
+ * the focus runs as rings and the star losses as crosses in a row above the
+ * trace, the settles that expired as pale bands and the pauses as hatches
+ * across it. The events are in minutes since the night's first measure, as
+ * the meridian flips are; the catalogue's events carry none.
+ */
+export function guidingMarks(points, events) {
+  if (!relative(points)) return null;
+  const start = Math.min(...points.map((point) => Number(point.fromMinute)));
+  const end = Math.max(...points.map((point) => Number(point.toMinute)));
+  if (!(end > start)) return null;
+  const at = (minute) => ((Number(minute) - start) / (end - start)) * 100;
+  const inside = (value) =>
+    Number.isFinite(value) && value >= -0.01 && value <= 100.01;
+  const list = Array.isArray(events) ? events : [];
+  const of = (type) => list.filter((event) => event?.type === type);
+  const spans = (type) =>
+    of(type)
+      .map((event) => {
+        const from = Math.max(0, at(event.minute));
+        const to = Math.min(100, at(event.endMinute ?? event.minute));
+        return { from, width: Math.max(to - from, 0.4) };
+      })
+      .filter((span) => Number.isFinite(span.from) && span.from <= 100);
+  const dithers = of("dither")
+    .map((event) => at(event.minute))
+    .filter(inside);
+  const grouped = [];
+  if (dithers.length <= DITHERS_DRAWN_ONE_BY_ONE)
+    dithers.forEach((x) => grouped.push({ x, count: 1 }));
+  else {
+    const slot = 100 / DITHERS_DRAWN_ONE_BY_ONE;
+    const slots = new Map();
+    for (const x of dithers) {
+      const key = Math.min(DITHERS_DRAWN_ONE_BY_ONE - 1, Math.floor(x / slot));
+      slots.set(key, [...(slots.get(key) ?? []), x]);
+    }
+    for (const [, group] of [...slots.entries()].sort((a, b) => a[0] - b[0]))
+      grouped.push({
+        x: group.reduce((sum, x) => sum + x, 0) / group.length,
+        count: group.length,
+      });
+  }
+  const instants = (type) =>
+    of(type)
+      .map((event) => at(event.minute))
+      .filter(inside);
+  const marks = {
+    dithers: grouped,
+    settles: spans("settle-timeout"),
+    pauses: spans("pause"),
+    focus: instants("autofocus"),
+    lost: instants("star-lost"),
+  };
+  return Object.values(marks).some((list) => list.length) ? marks : null;
+}
+
+function GuidingMarkLayer({ marks }) {
+  return (
+    <div className="guiding-marks" aria-hidden="true">
+      {marks.settles.map((span, index) => (
+        <i
+          key={`settle-${index}`}
+          className="guiding-mark-settle"
+          style={{ left: `${span.from}%`, width: `${span.width}%` }}
+        />
+      ))}
+      {marks.pauses.map((span, index) => (
+        <i
+          key={`pause-${index}`}
+          className="guiding-mark-pause"
+          style={{ left: `${span.from}%`, width: `${span.width}%` }}
+        />
+      ))}
+      {marks.dithers.map((dither, index) => (
+        <i
+          key={`dither-${index}`}
+          className={`guiding-mark-dither${dither.count > 1 ? " is-group" : ""}`}
+          style={{
+            left: `${dither.x}%`,
+            "--group": Math.min(dither.count, 4),
+          }}
+        />
+      ))}
+      {marks.focus.map((x, index) => (
+        <i
+          key={`focus-${index}`}
+          className="guiding-mark-focus"
+          style={{ left: `${x}%` }}
+        />
+      ))}
+      {marks.lost.map((x, index) => (
+        <i
+          key={`lost-${index}`}
+          className="guiding-mark-lost"
+          style={{ left: `${x}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The legend entries of the markers a night drew. */
+function GuidingMarksLegend({ marks, locale }) {
+  const entries = [
+    [marks.dithers.length, "is-dither", "sessionGuidingLegendDither"],
+    [marks.settles.length, "is-settle", "guidingLegendSettleTimeout"],
+    [marks.lost.length, "is-lost", "sessionGuidingLegendStarLost"],
+    [marks.pauses.length, "is-pause", "sessionGuidingLegendPause"],
+    [marks.focus.length, "is-focus", "sessionGuidingLegendFocus"],
+  ].filter(([count]) => count > 0);
+  return entries.map(([, className, key]) => (
+    <span key={key} className={`guiding-mark-legend ${className}`}>
+      <i aria-hidden="true" />
+      {message(locale, key)}
+    </span>
+  ));
+}
+
 function GuidingTrace({
   points,
   selectedIndex,
@@ -277,6 +401,7 @@ function GuidingTrace({
   onClear,
   locale,
   meridianEvents = [],
+  marks = null,
 }) {
   const maximum = Math.max(
     2.25,
@@ -351,7 +476,7 @@ function GuidingTrace({
   };
   return (
     <div
-      className="guiding-trace-wrap"
+      className={`guiding-trace-wrap${marks ? " has-marks" : ""}`}
       role="button"
       tabIndex={0}
       aria-label={message(locale, "qualityInteractiveChart")}
@@ -364,6 +489,7 @@ function GuidingTrace({
         if (event.pointerType === "mouse") onClear();
       }}
     >
+      {marks ? <GuidingMarkLayer marks={marks} /> : null}
       <svg
         className="guiding-trace"
         viewBox="0 0 100 60"
@@ -459,6 +585,7 @@ export function SessionTelemetry({
   const meridianEvents = (session.events || []).filter(
     (event) => event.type === "meridian-flip",
   );
+  const marks = guidingMarks(guidePoints, session.events);
   return (
     <section className="session-telemetry">
       {title || sessions.length > 1 ? (
@@ -530,6 +657,9 @@ export function SessionTelemetry({
                 </strong>
               </span>
               {meridianEvents.length > 0 && <MeridianLegend locale={locale} />}
+              {marks ? (
+                <GuidingMarksLegend marks={marks} locale={locale} />
+              ) : null}
             </div>
             <GuidingTrace
               points={guidePoints}
@@ -540,6 +670,7 @@ export function SessionTelemetry({
               }
               onClear={() => setActivePoint(null)}
               meridianEvents={meridianEvents}
+              marks={marks}
             />
           </div>
           {activePoint && (

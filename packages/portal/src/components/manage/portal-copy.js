@@ -1,5 +1,6 @@
 import { copyFor } from "astro-contracts/locales";
 import { hostedCopy } from "./hosted-copy.js";
+import { tableWithProductName } from "portal/i18n.js";
 
 /**
  * The words of the tab « Galerie privée » of « Mon espace ». The French
@@ -22,7 +23,7 @@ const fr = {
   optional: "· facultatif",
   publicNameLabel: "Nom public",
   publicNameHelp:
-    "Signe vos captures publiques. Vide : « Un utilisateur d’Astro Portal ».",
+    "Signe vos captures publiques. Vide : « Un utilisateur d’{productName} ».",
   portalNameLabel: "Nom de votre galerie privée",
   portalNameHelp: "Le titre de votre galerie. Vide : « Galerie privée ».",
   saveNames: "Enregistrer les noms",
@@ -30,10 +31,12 @@ const fr = {
   modes: {
     none: "Partagée avec personne",
     link: "Accessible à tous par son adresse",
+    open: "Ouverte sur ma page",
   },
   modeHelp: {
     none: "Vous seul la voyez, connecté à votre espace.",
     link: "Toute personne qui a l’adresse voit vos captures, privées et publiques.",
+    open: "Toute personne qui a l’adresse voit les captures publiques de cette galerie. Une capture privée n’y apparaît jamais.",
   },
   noIndex: "Les moteurs de recherche n’indexent jamais cette galerie.",
   linkTitle: "Rendre cette galerie accessible à tous ?",
@@ -61,7 +64,7 @@ const en = {
   regenerate: "Generate a new address",
   optional: "· optional",
   publicNameLabel: "Public name",
-  publicNameHelp: "Signs your public captures. Empty: “An Astro Portal user”.",
+  publicNameHelp: "Signs your public captures. Empty: “An {productName} user”.",
   portalNameLabel: "Name of your private gallery",
   portalNameHelp: "The title of your gallery. Empty: “Private gallery”.",
   saveNames: "Save the names",
@@ -69,10 +72,12 @@ const en = {
   modes: {
     none: "Shared with nobody",
     link: "Open to anyone with its address",
+    open: "Open on my page",
   },
   modeHelp: {
     none: "Only you see it, signed in to your space.",
     link: "Anyone who has the address sees your captures, private and public.",
+    open: "Anyone who has the address sees the public captures of this gallery. A private capture never appears there.",
   },
   noIndex: "Search engines never index this gallery.",
   linkTitle: "Open this gallery to anyone?",
@@ -101,7 +106,7 @@ const ja = {
   optional: "・任意",
   publicNameLabel: "公開名",
   publicNameHelp:
-    "公開キャプチャの署名になります。空欄の場合：「Astro Portal のユーザー」。",
+    "公開キャプチャの署名になります。空欄の場合：「{productName} のユーザー」。",
   portalNameLabel: "プライベートギャラリーの名前",
   portalNameHelp:
     "ギャラリーのタイトルです。空欄の場合：「プライベートギャラリー」。",
@@ -110,10 +115,12 @@ const ja = {
   modes: {
     none: "誰とも共有しない",
     link: "アドレスを知っている人なら誰でも",
+    open: "自分のページで公開",
   },
   modeHelp: {
     none: "自分のスペースにサインインしたときだけ見られます。",
     link: "アドレスを知っている人は誰でも、非公開と公開のキャプチャを見られます。",
+    open: "アドレスを知っている人は誰でも、このギャラリーの公開キャプチャを見られます。非公開のキャプチャは表示されません。",
   },
   noIndex: "このギャラリーが検索エンジンに登録されることはありません。",
   linkTitle: "このギャラリーを誰でも見られるようにしますか？",
@@ -144,7 +151,7 @@ const de = {
   optional: "· optional",
   publicNameLabel: "Öffentlicher Name",
   publicNameHelp:
-    "Signiert deine öffentlichen Aufnahmen. Leer: „Ein Nutzer von Astro Portal“.",
+    "Signiert deine öffentlichen Aufnahmen. Leer: „Ein Nutzer von {productName}“.",
   portalNameLabel: "Name deiner privaten Galerie",
   portalNameHelp: "Der Titel deiner Galerie. Leer: „Private Galerie“.",
   saveNames: "Namen speichern",
@@ -152,10 +159,12 @@ const de = {
   modes: {
     none: "Mit niemandem geteilt",
     link: "Für alle mit der Adresse zugänglich",
+    open: "Auf meiner Seite geöffnet",
   },
   modeHelp: {
     none: "Nur du siehst sie, angemeldet in deinem Bereich.",
     link: "Wer die Adresse hat, sieht deine Aufnahmen, private und öffentliche.",
+    open: "Wer die Adresse hat, sieht die öffentlichen Aufnahmen dieser Galerie. Eine private Aufnahme erscheint dort nie.",
   },
   noIndex: "Suchmaschinen indexieren diese Galerie nie.",
   linkTitle: "Diese Galerie für alle zugänglich machen?",
@@ -186,7 +195,7 @@ const es = {
   optional: "· opcional",
   publicNameLabel: "Nombre público",
   publicNameHelp:
-    "Firma tus capturas públicas. Vacío: «Un usuario de Astro Portal».",
+    "Firma tus capturas públicas. Vacío: «Un usuario de {productName}».",
   portalNameLabel: "Nombre de tu galería privada",
   portalNameHelp: "El título de tu galería. Vacío: «Galería privada».",
   saveNames: "Guardar los nombres",
@@ -194,10 +203,12 @@ const es = {
   modes: {
     none: "Compartida con nadie",
     link: "Accesible a todos con su dirección",
+    open: "Abierta en mi página",
   },
   modeHelp: {
     none: "Solo tú la ves, con la sesión iniciada en tu espacio.",
     link: "Cualquier persona que tenga la dirección ve tus capturas, privadas y públicas.",
+    open: "Cualquier persona que tenga la dirección ve las capturas públicas de esta galería. Una captura privada nunca aparece en ella.",
   },
   noIndex: "Los motores de búsqueda nunca indexan esta galería.",
   linkTitle: "¿Hacer esta galería accesible a todos?",
@@ -228,7 +239,7 @@ const it = {
   optional: "· facoltativo",
   publicNameLabel: "Nome pubblico",
   publicNameHelp:
-    "Firma le tue riprese pubbliche. Vuoto: «Un utente di Astro Portal».",
+    "Firma le tue riprese pubbliche. Vuoto: «Un utente di {productName}».",
   portalNameLabel: "Nome della tua galleria privata",
   portalNameHelp: "Il titolo della tua galleria. Vuoto: «Galleria privata».",
   saveNames: "Salvare i nomi",
@@ -236,10 +247,12 @@ const it = {
   modes: {
     none: "Condivisa con nessuno",
     link: "Accessibile a tutti con il suo indirizzo",
+    open: "Aperta sulla mia pagina",
   },
   modeHelp: {
     none: "Solo tu la vedi, con l’accesso al tuo spazio.",
     link: "Chiunque abbia l’indirizzo vede le tue riprese, private e pubbliche.",
+    open: "Chiunque abbia l’indirizzo vede le riprese pubbliche di questa galleria. Una ripresa privata non vi appare mai.",
   },
   noIndex: "I motori di ricerca non indicizzano mai questa galleria.",
   linkTitle: "Rendere questa galleria accessibile a tutti?",
@@ -270,7 +283,7 @@ const ptBR = {
   optional: "· opcional",
   publicNameLabel: "Nome público",
   publicNameHelp:
-    "Assina suas capturas públicas. Vazio: “Um usuário do Astro Portal”.",
+    "Assina suas capturas públicas. Vazio: “Um usuário do {productName}”.",
   portalNameLabel: "Nome da sua galeria privada",
   portalNameHelp: "O título da sua galeria. Vazio: “Galeria privada”.",
   saveNames: "Salvar os nomes",
@@ -278,10 +291,12 @@ const ptBR = {
   modes: {
     none: "Compartilhada com ninguém",
     link: "Acessível a todos pelo endereço",
+    open: "Aberta na minha página",
   },
   modeHelp: {
     none: "Só você a vê, conectado ao seu espaço.",
     link: "Qualquer pessoa que tenha o endereço vê suas capturas, privadas e públicas.",
+    open: "Qualquer pessoa que tenha o endereço vê as capturas públicas desta galeria. Uma captura privada nunca aparece nela.",
   },
   noIndex: "Os mecanismos de busca nunca indexam esta galeria.",
   linkTitle: "Tornar esta galeria acessível a todos?",
@@ -310,7 +325,7 @@ const zhHans = {
   regenerate: "生成新地址",
   optional: "· 可选",
   publicNameLabel: "公开名称",
-  publicNameHelp: "为你的公开作品署名。留空：“一位 Astro Portal 用户”。",
+  publicNameHelp: "为你的公开作品署名。留空：“一位 {productName} 用户”。",
   portalNameLabel: "你的私人图库名称",
   portalNameHelp: "你的图库标题。留空：“私人图库”。",
   saveNames: "保存名称",
@@ -318,10 +333,12 @@ const zhHans = {
   modes: {
     none: "不与任何人共享",
     link: "凭地址所有人可见",
+    open: "在我的页面上公开",
   },
   modeHelp: {
     none: "只有你在登录自己的空间后可以查看。",
     link: "任何拥有地址的人都能看到你的私密和公开作品。",
+    open: "任何拥有地址的人都能看到此图库的公开作品。私密作品永远不会出现在其中。",
   },
   noIndex: "搜索引擎永远不会收录此图库。",
   linkTitle: "让所有人都能访问此图库？",
@@ -348,7 +365,7 @@ const zhHant = {
   regenerate: "產生新地址",
   optional: "· 選填",
   publicNameLabel: "公開名稱",
-  publicNameHelp: "為你的公開影像署名。留空：「一位 Astro Portal 使用者」。",
+  publicNameHelp: "為你的公開影像署名。留空：「一位 {productName} 使用者」。",
   portalNameLabel: "你的私人圖庫名稱",
   portalNameHelp: "你的圖庫標題。留空：「私人圖庫」。",
   saveNames: "儲存名稱",
@@ -356,10 +373,12 @@ const zhHant = {
   modes: {
     none: "不與任何人分享",
     link: "憑地址所有人可見",
+    open: "在我的頁面上公開",
   },
   modeHelp: {
     none: "只有你在登入自己的空間後可以查看。",
     link: "任何擁有地址的人都能看到你的私密與公開影像。",
+    open: "任何擁有地址的人都能看到此圖庫的公開影像。私密影像永遠不會出現在其中。",
   },
   noIndex: "搜尋引擎永遠不會收錄此圖庫。",
   linkTitle: "讓所有人都能存取此圖庫？",
@@ -387,7 +406,7 @@ const ru = {
   optional: "· необязательно",
   publicNameLabel: "Публичное имя",
   publicNameHelp:
-    "Подписывает ваши публичные снимки. Пусто: «Пользователь Astro Portal».",
+    "Подписывает ваши публичные снимки. Пусто: «Пользователь {productName}».",
   portalNameLabel: "Название вашей закрытой галереи",
   portalNameHelp: "Заголовок вашей галереи. Пусто: «Закрытая галерея».",
   saveNames: "Сохранить имена",
@@ -395,10 +414,12 @@ const ru = {
   modes: {
     none: "Не открыта никому",
     link: "Доступна всем по адресу",
+    open: "Открыта на моей странице",
   },
   modeHelp: {
     none: "Её видите только вы, войдя в своё пространство.",
     link: "Любой, у кого есть адрес, видит ваши снимки, закрытые и публичные.",
+    open: "Любой, у кого есть адрес, видит публичные снимки этой галереи. Закрытый снимок там никогда не появляется.",
   },
   noIndex: "Поисковые системы никогда не индексируют эту галерею.",
   linkTitle: "Открыть эту галерею для всех?",
@@ -434,7 +455,11 @@ export const portalCopy = {
  * The tab's words in `locale` (English where a language lacks them), with
  * those a service's composition registered (`hosted-copy.js`).
  */
-export const portalCopyFor = (locale) => ({
-  ...copyFor(portalCopy, locale, "portal-copy"),
-  ...hostedCopy("portal", locale),
-});
+export const portalCopyFor = (locale) =>
+  tableWithProductName(
+    {
+      ...copyFor(portalCopy, locale, "portal-copy"),
+      ...hostedCopy("portal", locale),
+    },
+    locale,
+  );

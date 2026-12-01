@@ -16,6 +16,7 @@
   --success: #77bd91;
   --warning: #e1b868;
   --error: #9b574a;
+  --visual-accent: #c58bef;
   /* The state palette of a plan and a session:
      packages/astro-theme/tokens.json `status` and `debriefButton`. */
   --status-planned-edge: #e0a85e;
@@ -4774,6 +4775,118 @@ main {
   box-shadow: 0 0 0.4rem #e9aa5788;
   pointer-events: none;
   transform: translateX(-50%);
+}
+/* The Journal's markers on a gallery's guiding trace: the dithers as
+   triangles, the focus runs as rings and the star losses as crosses in a row
+   above it, the settles that expired as pale bands and the pauses as hatches
+   across it. */
+.guiding-trace-wrap.has-marks {
+  margin-top: 0.95rem;
+}
+.guiding-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.guiding-marks i {
+  position: absolute;
+  display: block;
+}
+.guiding-mark-settle {
+  top: 0;
+  bottom: 0;
+  background: rgba(255, 143, 163, 0.22);
+}
+.guiding-mark-pause {
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(224, 168, 94, 0.55) 0 2px,
+    transparent 2px 4px
+  );
+}
+.guiding-mark-dither {
+  top: -0.55rem;
+  width: 0;
+  height: 0;
+  border-top: 0.5rem solid #ff8fa3;
+  border-right: calc(0.18rem * var(--group, 1)) solid transparent;
+  border-left: calc(0.18rem * var(--group, 1)) solid transparent;
+  transform: translateX(-50%);
+}
+.guiding-mark-focus {
+  top: -0.6rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid var(--accent);
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+.guiding-mark-lost {
+  top: -0.6rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  background:
+    linear-gradient(45deg, transparent 42%, #ff6b6b 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, #ff6b6b 42% 58%, transparent 58%);
+  transform: translateX(-50%);
+}
+.guiding-legend .guiding-mark-legend i {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.guiding-legend .is-dither i {
+  width: 0;
+  height: 0;
+  border-top: 0.5rem solid #ff8fa3;
+  border-right: 0.3rem solid transparent;
+  border-left: 0.3rem solid transparent;
+}
+.guiding-legend .is-settle i {
+  width: 0.6rem;
+  background: rgba(255, 143, 163, 0.35);
+}
+.guiding-legend .is-lost i {
+  width: 0.6rem;
+  height: 0.6rem;
+  background:
+    linear-gradient(45deg, transparent 42%, #ff6b6b 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, #ff6b6b 42% 58%, transparent 58%);
+}
+.guiding-legend .is-pause i {
+  width: 0.6rem;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(224, 168, 94, 0.7) 0 2px,
+    transparent 2px 4px
+  );
+}
+.guiding-legend .is-focus i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid var(--accent);
+  border-radius: 999px;
+}
+/* Red mode removes the hue: Dec is dashed, RA solid, in the galleries' trace,
+   the Journal's and the night page's. */
+html[data-night-mode="on"] .guiding-trace-dec,
+html[data-night-mode="on"] .session-guiding-line.is-dec,
+html[data-night-mode="on"] .night-chart-series.is-rms-dec {
+  stroke-dasharray: 5 3;
+}
+html[data-night-mode="on"] .guiding-legend span.is-dec i,
+html[data-night-mode="on"] .session-guiding-legend li.is-dec i,
+html[data-night-mode="on"] .night-chart-legend li.is-rms-dec i {
+  width: 0.9rem;
+  height: 0.16rem;
+  border-radius: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    currentColor 0 4px,
+    transparent 4px 6px
+  );
 }
 .session-telemetry-events {
   display: grid;
@@ -11331,7 +11444,11 @@ h1 {
 }
 .planner-date-picker > button strong {
   overflow: hidden;
+  /* Same weight as the place field beside it: the browser's bolder-than-the-
+     button default is the Black cut (900), which the rounded system face has
+     no Cyrillic for, so a Russian date fell back to a spaced-out stand-in. */
   font-size: 0.79rem;
+  font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -12965,8 +13082,7 @@ html[data-night-mode="on"] .planner-calendar-day.is-today {
   font-size: 0.68rem;
   line-height: 1.35;
 }
-.planner-hourly-forecast-uncertain,
-.tonight-verdict-uncertain {
+.planner-hourly-forecast-uncertain {
   color: var(--warning);
   font-size: 0.6rem;
   line-height: 1.2;
@@ -12975,10 +13091,6 @@ html[data-night-mode="on"] .planner-calendar-day.is-today {
 /* FIX-FIN-AG: the strip's slot keeps its line when empty. */
 .planner-hourly-forecast-cell .planner-hourly-forecast-uncertain {
   min-height: 1.2em;
-}
-.tonight-verdict-uncertain {
-  margin: 0;
-  font-size: 0.75rem;
 }
 /* A column of the strip and a row of « Heure par heure » open the hour's
    detail; the models, the range and the « incertaine » tag live there. */
@@ -12994,11 +13106,121 @@ html[data-night-mode="on"] .planner-calendar-day.is-today {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.tonight-score-uncertain {
-  margin: 0.4rem 0 0;
+/* The small ≈ after the title of the night's note, shown when the weather
+   models split: a text character in a thin ring in the colour of warnings,
+   at the title's own size; the box is 44 px wide and a line high, the zone
+   that answers a touch is 44 x 44 (the extra height is a negative margin
+   that keeps the title's line where it was). It wins the touch against the
+   card laid under it. */
+.tonight-sigil {
+  --sigil-ring: 1.2em;
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: -12px 0 -12px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--warning);
-  font-size: 0.85rem;
-  line-height: 1.4;
+  font: inherit;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.tonight-sigil > span {
+  display: grid;
+  place-items: center;
+  width: var(--sigil-ring);
+  height: var(--sigil-ring);
+  box-sizing: border-box;
+  border: 1px solid var(--warning);
+  border-radius: 50%;
+  font-size: 0.8em;
+  font-weight: 700;
+}
+.tonight-sigil:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: 12px;
+}
+/* The header of the card's title: the sigil follows the last word. */
+.tonight-verdict-word .tonight-sigil {
+  font-size: 17px;
+}
+.tonight-score-title .tonight-sigil {
+  font-size: 17px;
+  margin-left: -12px;
+}
+/* The sheet of the small ≈. */
+.tonight-sigil-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.tonight-sigil-glyph {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--warning);
+  border-radius: 50%;
+  color: var(--warning);
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1;
+}
+.tonight-sigil-sheet {
+  display: grid;
+  gap: 1rem;
+}
+.tonight-sigil-sheet p,
+.tonight-sigil-sheet h3 {
+  margin: 0;
+}
+.tonight-sigil-sheet section {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.tonight-sigil-sheet h3 {
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.tonight-sigil-phrase {
+  color: var(--warning);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.tonight-sigil-dots {
+  display: flex;
+  gap: 8px;
+}
+.tonight-sigil-dots span {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+.tonight-sigil-dots span.is-usable {
+  border-color: var(--success);
+  background: var(--success);
+}
+.tonight-sigil-footer {
+  flex-direction: column;
+  align-items: stretch;
 }
 .tonight-score-updated {
   margin: 0 0 0.4rem;
@@ -15630,29 +15852,95 @@ table.planner-merge-compare td:first-child {
     0 0 0 1px #d9b46a55,
     0 0.4rem 1.2rem #0005;
 }
-.planner-captured-marker {
+/* ALREADY-CAPTURED-FILTER-01: the bookmark of a target already done, in the
+   corner of the picture: gold photographed, violet observed, both in bands.
+   In the red mode the hues are gone, the shape says it: solid photographed,
+   hatched observed, half and half both. */
+.target-done-mark {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  pointer-events: none;
+}
+.target-done-mark-shape {
+  fill: var(--accent);
+}
+.target-done-mark.is-visual .target-done-mark-shape {
+  fill: var(--visual-accent);
+}
+.target-done-mark-bands {
+  display: none;
+  fill: var(--visual-accent);
+}
+.target-done-mark.is-both .target-done-mark-bands {
+  display: inline;
+}
+.target-done-mark-half,
+.target-done-mark-outline {
+  display: none;
+}
+.target-done-mark-half {
+  fill: var(--accent);
+}
+.target-done-mark-outline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+html[data-night-mode="on"] .target-done-mark.is-visual .target-done-mark-shape,
+html[data-night-mode="on"] .target-done-mark.is-both .target-done-mark-shape {
+  display: none;
+}
+html[data-night-mode="on"] .target-done-mark.is-visual .target-done-mark-bands,
+html[data-night-mode="on"] .target-done-mark.is-both .target-done-mark-bands {
+  display: inline;
+  fill: var(--accent);
+}
+html[data-night-mode="on"]
+  .target-done-mark.is-visual
+  .target-done-mark-outline,
+html[data-night-mode="on"] .target-done-mark.is-both .target-done-mark-outline,
+html[data-night-mode="on"] .target-done-mark.is-both .target-done-mark-half {
+  display: inline;
+}
+.planner-target-done-mark {
   position: absolute;
   z-index: 2;
   top: 0.55rem;
   left: 0.55rem;
-  display: grid;
-  width: 1.8rem;
-  height: 1.8rem;
-  place-items: center;
-  border: 1px solid #537d71;
-  border-radius: 0.48rem;
-  color: #c7eadb;
-  background: #10241de8;
-  box-shadow: 0 2px 10px #0008;
-  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #000a);
 }
-.planner-captured-marker svg {
-  width: 0.95rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
+.planner-target-catalogue-done-mark {
+  position: absolute;
+  z-index: 2;
+  top: 0.35rem;
+  right: 0.35rem;
+  filter: drop-shadow(0 1px 2px #000a);
+}
+.planner-target-catalogue-done-mark.is-inline {
+  position: static;
+  margin-bottom: 0.25rem;
+}
+.target-done-legend {
+  margin-top: 0.9rem;
+}
+.target-done-legend h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+.target-done-legend ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.target-done-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
 }
 .planner-availability {
   position: absolute;
@@ -16585,6 +16873,9 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
 }
 
 .planner-night-map-layout {
+  /* The legend of the targets is positioned against it: over the sky at the
+     bottom right on a wide map, under the sky on a narrow one. */
+  position: relative;
   display: block;
 }
 
@@ -17021,11 +17312,20 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   top: 0.7rem;
   right: 0.7rem;
   display: grid;
+  box-sizing: border-box;
+  /* Folded, the bar is its handle alone; open, every cell carries its name
+     and its state. */
+  width: 2.1rem;
+  --planner-map-row-height: 2.45rem;
   overflow: visible;
   border: 1px solid #dceccc88;
   border-radius: 0.6rem;
-  background: #07120de6;
+  background: #07120df7;
   box-shadow: 0 0.3rem 1rem #02060388;
+  transition: width 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.planner-night-map-controls.is-expanded {
+  width: 11.4rem;
 }
 
 /* The bar folds into its field-of-view readout after a few seconds of
@@ -17035,13 +17335,17 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
    the portal ships to, not only the newest. */
 .planner-night-map-controls-group {
   display: grid;
-  max-height: 22rem;
+  max-height: 28rem;
   overflow: hidden;
   border-radius: 0.6rem 0.6rem 0 0;
   opacity: 1;
   transition:
     max-height 280ms cubic-bezier(0.4, 0, 0.2, 1),
     opacity 180ms ease;
+}
+/* One hairline between two cells, whatever the cell is made of. */
+.planner-night-map-controls .planner-night-map-controls-group > * + * {
+  border-top: 1px solid #dceccc40;
 }
 /* The Bortle picker's own dropdown (`.planner-night-map-bortle-menu`) is an
    absolutely-positioned descendant that deliberately overflows this group's narrow
@@ -17071,7 +17375,7 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
 }
 .planner-night-map-controls-handle {
   display: grid;
-  width: 2rem;
+  width: 100%;
   min-height: 1.9rem;
   align-content: center;
   justify-items: center;
@@ -17085,8 +17389,14 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   cursor: pointer;
 }
 .planner-night-map-controls.is-expanded .planner-night-map-controls-handle {
-  border-top: 1px solid #dceccc55;
-  border-radius: 0;
+  display: flex;
+  height: var(--planner-map-row-height);
+  align-items: center;
+  gap: 0.45rem;
+  border-top: 1px solid #dceccc40;
+  border-radius: 0 0 0.6rem 0.6rem;
+  padding: 0 0.6rem;
+  color: #f5f9f0;
 }
 .planner-night-map-controls-handle output {
   color: inherit;
@@ -17094,6 +17404,23 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   font-variant-numeric: tabular-nums;
   font-weight: 800;
   line-height: 1.1;
+}
+.planner-night-map-controls.is-expanded
+  .planner-night-map-controls-handle
+  output {
+  min-width: 2.1rem;
+  font-size: 0.7rem;
+  text-align: left;
+}
+.planner-night-map-controls-handle-label {
+  display: none;
+  font-size: 0.8rem;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.planner-night-map-controls.is-expanded
+  .planner-night-map-controls-handle-label {
+  display: inline;
 }
 .planner-night-map-controls-handle svg {
   width: 0.8rem;
@@ -17107,6 +17434,7 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .planner-night-map-controls.is-expanded .planner-night-map-controls-handle svg {
+  margin-left: auto;
   transform: rotate(-90deg);
 }
 .planner-night-map-controls-handle:hover,
@@ -17116,121 +17444,167 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
 }
 
 .planner-night-map-controls button {
-  width: 2rem;
-  height: 2rem;
   border: 0;
-  border-bottom: 1px solid #dceccc55;
   background: transparent;
   color: #f5f9f0;
   font: inherit;
-  font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
 }
 
-.planner-night-map-controls button:last-child {
-  border-bottom: 0;
+/* The two zoom cells share a row and carry no name. */
+.planner-night-map-zoom-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.planner-night-map-zoom-row button {
+  height: var(--planner-map-row-height);
+  font-size: 1.25rem;
+}
+.planner-night-map-zoom-row button + button {
+  border-left: 1px solid #dceccc40;
 }
 
-.planner-night-map-controls button.is-constellation-toggle {
-  border-top: 1px solid #dceccc55;
-  color: #8ed1ed;
+/* A cell of the open bar: its glyph in a square, then its name and, under it,
+   its state in words. The tint of a switched-on cell is the square's. */
+.planner-night-map-row {
+  display: flex;
+  width: 100%;
+  /* A name that does not fit on one line (Russian, German) wraps and the cell
+     grows with it, rather than running out of the bar. */
+  min-height: var(--planner-map-row-height);
+  align-items: stretch;
+  padding: 0;
+  text-align: left;
 }
-
-.planner-night-map-controls button.is-constellation-toggle.is-art {
-  color: #edfaff;
-  background: #28677d;
-  box-shadow: inset 0 0 0 1px #9ee4fa88;
-}
-
-.planner-night-map-controls button.is-constellation-toggle.is-off {
-  color: #81918a;
-}
-
-.planner-night-map-controls button.is-marker-toggle {
-  color: #efbd67;
-}
-
-.planner-night-map-controls button.is-marker-toggle.is-active {
-  color: #fff1cf;
-  background: #66471d;
-  box-shadow: inset 0 0 0 1px #f5cc7e88;
-}
-
-.planner-night-map-controls button.is-reset {
+.planner-night-map-row-icon {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: var(--planner-map-row-height);
+  place-items: center;
   color: #b5deeb;
 }
-
-.planner-night-map-controls button.is-coordinates {
-  color: #b5deeb;
-}
-
-.planner-night-map-controls button.is-coordinates.is-active {
-  color: #edfaff;
-  background: #28677d;
-  box-shadow: inset 0 0 0 1px #9ee4fa88;
-}
-
-.planner-night-map-controls button svg {
-  width: 1rem;
-  height: 1rem;
+.planner-night-map-row-icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.8;
 }
-
-.planner-night-map-controls button.is-constellation-toggle circle {
-  fill: currentColor;
-  stroke: none;
-}
-
-.planner-night-map-controls button:hover,
-.planner-night-map-controls button:focus-visible {
-  background: var(--accent);
-  color: #182318;
-}
-
-/* The Bortle picker on the map's own action bar. The trigger is one more cell of the bar --
-   the same 2rem square, the same hairline divider -- and carries the live
-   class as a number under its glyph, because the class *is* the value this
-   control holds. */
-.planner-night-map-bortle {
-  position: relative;
-  display: grid;
-}
-.planner-night-map-controls .planner-night-map-bortle button.is-bortle {
-  display: grid;
-  height: auto;
-  min-height: 2rem;
-  padding: 0.12rem 0;
-  gap: 0;
-  place-items: center;
-  color: #b5deeb;
-}
-.planner-night-map-controls .planner-night-map-bortle button.is-bortle small {
-  color: #dceccc;
+.planner-night-map-row-icon small {
+  position: absolute;
+  right: 0;
+  bottom: 0.12rem;
+  left: 0;
+  color: #f5f9f0;
   font-size: 0.55rem;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 800;
   line-height: 1.1;
+  text-align: center;
 }
-.planner-night-map-controls
-  .planner-night-map-bortle
-  button.is-bortle:hover
-  small,
-.planner-night-map-controls
-  .planner-night-map-bortle
-  button.is-bortle:focus-visible
-  small {
-  color: inherit;
+.planner-night-map-row-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.2rem 0.5rem 0.2rem 0.45rem;
 }
-.planner-night-map-controls .planner-night-map-bortle.is-open button.is-bortle {
+.planner-night-map-row-name {
+  color: #f5f9f0;
+  font-size: 0.8rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.planner-night-map-row-state {
+  color: #b5deeb;
+  font-size: 0.66rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.planner-night-map-row.is-constellation-toggle .planner-night-map-row-icon {
+  color: #8ed1ed;
+}
+.planner-night-map-row.is-marker-toggle .planner-night-map-row-icon {
+  color: #efbd67;
+}
+.planner-night-map-row.is-constellation-toggle.is-active
+  .planner-night-map-row-icon,
+.planner-night-map-row.is-star-names-toggle.is-active
+  .planner-night-map-row-icon,
+.planner-night-map-row.is-solar-system-toggle.is-active
+  .planner-night-map-row-icon,
+.planner-night-map-row.is-coordinates.is-active .planner-night-map-row-icon,
+.planner-night-map-row.is-mosaic-guides.is-active .planner-night-map-row-icon,
+.planner-night-map-row.is-search.is-active .planner-night-map-row-icon,
+.planner-night-map-bortle.is-open .planner-night-map-row-icon {
   color: #edfaff;
   background: #28677d;
   box-shadow: inset 0 0 0 1px #9ee4fa88;
 }
+.planner-night-map-row.is-marker-toggle.is-active .planner-night-map-row-icon {
+  color: #fff1cf;
+  background: #66471d;
+  box-shadow: inset 0 0 0 1px #f5cc7e88;
+}
+.planner-night-map-row.is-constellation-toggle.is-off
+  .planner-night-map-row-icon {
+  color: #81918a;
+}
+.planner-night-map-row.is-marker-toggle.is-off .planner-night-map-row-icon {
+  color: #a8956e;
+}
+
+.planner-night-map-controls .planner-night-map-row:hover,
+.planner-night-map-controls .planner-night-map-row:focus-visible {
+  background: var(--accent);
+  color: #182318;
+}
+.planner-night-map-row:hover .planner-night-map-row-icon,
+.planner-night-map-row:focus-visible .planner-night-map-row-icon,
+.planner-night-map-row:hover .planner-night-map-row-name,
+.planner-night-map-row:focus-visible .planner-night-map-row-name,
+.planner-night-map-row:hover .planner-night-map-row-state,
+.planner-night-map-row:focus-visible .planner-night-map-row-state,
+.planner-night-map-row:hover .planner-night-map-row-icon small,
+.planner-night-map-row:focus-visible .planner-night-map-row-icon small {
+  color: inherit;
+}
+.planner-night-map-row:hover .planner-night-map-row-icon,
+.planner-night-map-row:focus-visible .planner-night-map-row-icon {
+  background: transparent;
+  box-shadow: none;
+}
+.planner-night-map-zoom-row button:hover,
+.planner-night-map-zoom-row button:focus-visible {
+  background: var(--accent);
+  color: #182318;
+}
+
+.planner-night-map-controls .planner-night-map-row.is-search:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.planner-night-map-controls .planner-night-map-row.is-search:disabled:hover {
+  background: transparent;
+  color: #f5f9f0;
+}
+
+/* The Bortle picker on the map's own action bar. Its trigger is one more cell
+   of the bar and carries the live class as a number under its glyph, because
+   the class *is* the value this control holds. */
+.planner-night-map-bortle {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  min-height: var(--planner-map-row-height);
+}
+
 .planner-night-map-bortle-menu {
   position: absolute;
   z-index: 6;
@@ -17269,6 +17643,13 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   white-space: nowrap;
+}
+.planner-night-map-controls .planner-night-map-bortle-menu button:hover,
+.planner-night-map-controls
+  .planner-night-map-bortle-menu
+  button:focus-visible {
+  background: var(--accent);
+  color: #182318;
 }
 .planner-night-map-controls .planner-night-map-bortle-menu button.is-selected {
   color: #fff1cf;
@@ -18200,27 +18581,44 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
     padding: 0.62rem;
     border-radius: 10px;
   }
+  /* On a narrow map the open bar is as tall as the map, so the legend leaves
+     the sky: one line under it, for as long as the bar is open. Its place is
+     kept while the bar is folded, so the page below never moves. */
   .planner-night-map-legend {
-    right: 0.5rem;
-    bottom: 0.5rem;
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
-    justify-content: end;
-    gap: 0.22rem 0.42rem;
-    max-width: calc(100% - 8.2rem);
-    padding: 0.3rem 0.4rem;
-    overflow: hidden;
-    font-size: 0.54rem;
+    position: static;
+    display: flex;
+    justify-content: space-between;
+    gap: 0.12rem;
+    min-height: 1.5rem;
+    max-width: none;
+    margin-top: 0.35rem;
+    padding: 0.3rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    font-size: 0.48rem;
     line-height: 1.15;
   }
   .planner-night-map-legend span::before {
-    width: 0.5rem;
-    height: 0.5rem;
-    margin-right: 0.18rem;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-right: 0.15rem;
     border-width: 1.5px;
   }
   .planner-night-map-legend .is-in-plan::before {
-    width: 0.62rem;
+    width: 0.55rem;
+  }
+  .planner-night-map-controls {
+    --planner-map-row-height: 2.25rem;
+  }
+  .planner-night-map-controls.is-expanded {
+    width: 10.9rem;
+  }
+  /* The Bortle cell sits halfway down the open bar: its list opens upwards
+     from the cell's foot so it stays inside the map. */
+  .planner-night-map-bortle-menu {
+    top: auto;
+    bottom: 0;
+    max-height: 14rem;
   }
   .planner-night-map-survey-credit {
     bottom: 0.55rem;
@@ -18231,7 +18629,14 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .planner-night-map-shell:has(.planner-night-map-target-preview)
+  /* The open bar is as tall as the map: the card of the selected target waits
+     under it and comes back when the bar folds. */
+  .planner-night-map-shell:has(.planner-night-map-controls.is-expanded)
+    .planner-night-map-target-preview {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .planner-night-map-layout:has(.planner-night-map-target-preview)
     .planner-night-map-legend,
   .planner-night-map-shell:has(.planner-night-map-target-preview)
     .planner-night-map-survey-credit {
@@ -19459,6 +19864,7 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   }
   /* The bar and its legend still fold, they just stop sliding and fading on
      the way -- the state change is what carries the meaning. */
+  .planner-night-map-controls,
   .planner-night-map-controls-group,
   .planner-night-map-controls:not(.is-expanded)
     .planner-night-map-controls-group,
@@ -19733,6 +20139,13 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   color: var(--muted);
   font-size: 0.9rem;
 }
+/* The plan of a night that holds several, under its date. */
+.journal-session-plan-line {
+  margin: 0.15rem 0 0.1rem;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
 .journal-session-chips {
   display: flex;
   flex-wrap: wrap;
@@ -19788,16 +20201,36 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
 .journal-targets {
   border-top: 1px solid var(--line);
 }
+/* The detail link sits beside the text while the text keeps a readable width
+   (14rem), and drops under it when it would not: a long name in a long
+   language never leaves the text one character wide. */
 .journal-targets .session-target-header {
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
 }
-.journal-targets .session-target-open-detail {
-  align-self: center;
-  margin: 0 0.4rem 0 0;
+.journal-targets .session-target-toggle {
+  flex: 1 1 14rem;
+  width: auto;
 }
-.journal-targets .session-target-summary small {
+.journal-targets .session-target-open-detail {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin: 0 0.4rem 0.25rem 0.35rem;
   white-space: normal;
+  text-align: left;
+}
+.journal-targets .session-target-summary strong,
+.journal-targets .session-target-summary small {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.journal-targets .session-target-summary strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 .journal-promise {
   display: flex;
@@ -21858,6 +22291,29 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   margin: 0.2rem 0 0;
   font-size: 0.78rem;
 }
+/* The captures of a target that has several (one per series of poses). */
+.session-card-captures {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.session-card-capture {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line, #2c332e);
+  border-radius: 0.5rem;
+}
+.session-card-capture-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  margin: 0;
+}
+.session-card-capture-title {
+  font-size: 0.9rem;
+}
 .session-card-photo-label {
   color: var(--meridian);
   font-weight: 650;
@@ -22844,6 +23300,13 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
 .planner-framing-editor-overlay .planner-night-map-controls {
   top: 3.35rem;
 }
+/* The search panel sits beside the bar: further left while the bar is open,
+   so it never covers a cell of it. */
+.planner-framing-editor-overlay:has(.planner-night-map-controls.is-expanded)
+  .planner-framing-search {
+  right: 12.4rem;
+  width: min(25rem, calc(100% - 13.1rem));
+}
 .planner-framing-editor-topbar button {
   display: grid;
   width: 2.3rem;
@@ -22978,22 +23441,6 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
    to not show the targets. The magnifier is the
    map bar's first control; the panel it opens sits beside the bar, over the
    sky, and the chip below names the target the sky is showing. */
-.planner-night-map-controls button.is-search {
-  color: #b5deeb;
-}
-.planner-night-map-controls button.is-search.is-active {
-  color: #edfaff;
-  background: #28677d;
-  box-shadow: inset 0 0 0 1px #9ee4fa88;
-}
-.planner-night-map-controls button.is-search:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.planner-night-map-controls button.is-search:disabled:hover {
-  background: transparent;
-  color: #b5deeb;
-}
 
 .planner-framing-search {
   position: absolute;
@@ -23128,10 +23575,21 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   opacity: 0.6;
 }
 .planner-framing-search-result {
+  position: relative;
+  isolation: isolate;
   display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.08rem;
   width: 100%;
-  min-height: 3.6rem;
-  gap: 0.08rem;
+  /* The same height for every card of the list: the name on two lines, the
+     type on one, the facts on one, whatever the words. */
+  height: 6.4rem;
+  box-sizing: border-box;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   padding: 0.55rem 0.75rem;
@@ -23141,17 +23599,134 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   text-align: left;
   cursor: pointer;
 }
+/* The target's night of altitude in filigree behind the whole card
+   (`.planner-availability`), under the same translucent wash as the rows of
+   « À voir ce soir », so the words stay legible. */
+.planner-framing-search-result::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(21 25 22 / 82%);
+  pointer-events: none;
+}
+/* The dot of the present, in the curve's own box; the dot itself is the one
+   of the « Cette nuit » tiles (`.tonight-tile-now`). */
+.planner-framing-search-now-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.planner-framing-search-tile {
+  position: relative;
+  z-index: 1;
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+/* The words are the card's own grid items: the name takes the card's whole
+   width after the tile, the type and the facts stand under it, and the
+   position at the end of those two lines (never beside the name). */
+.planner-framing-search-text {
+  display: contents;
+}
+.planner-framing-search-text > * {
+  position: relative;
+  z-index: 1;
+  grid-column: 2;
+  min-width: 0;
+}
+.planner-framing-search-text > strong {
+  grid-column: 2 / -1;
+}
 .planner-framing-search-result strong {
   font-size: 0.95rem;
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.planner-framing-search-result > span,
-.planner-framing-search-result > small {
+.planner-framing-search-text > span,
+.planner-framing-search-text > small {
   color: var(--muted);
   font-size: 0.8rem;
   line-height: 1.35;
+}
+.planner-framing-search-result[data-has-position="true"] {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+/* The height of the target now and its side, at the card's end; its two
+   halves stand on two lines so that the name keeps its room. */
+.planner-framing-search-position {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-column: 3;
+  grid-row: 2 / span 2;
+  max-width: 5.6rem;
+  justify-items: end;
+  color: var(--ink);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-align: right;
+}
+.planner-framing-search-position > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  position: relative;
+  z-index: 1;
+}
+/* A zone of text: two lines at most for the name, one for the type, one for
+   the facts, an ellipsis beyond. */
+.planner-framing-search-text > strong {
+  display: block;
+  max-height: 2.6em;
+  overflow: hidden;
+}
+.planner-framing-search-text > span {
+  display: block;
+  max-height: 1.35em;
+  overflow: hidden;
+}
+.planner-framing-search-text > small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* « first · second »: the second goes whole to the next line, or is left out,
+   and the separator with it. */
+.planner-framing-search-pair {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.25em;
+}
+.planner-framing-search-first {
+  min-width: 0;
+  max-width: 100%;
+}
+.planner-framing-search-second {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.planner-framing-search-pair[data-apart="true"]
+  .planner-framing-search-separator {
+  display: none;
+}
+.planner-framing-search-pair[data-wrap="false"][data-apart="true"]
+  .planner-framing-search-second {
+  visibility: hidden;
+}
+.planner-framing-search-kind .planner-framing-search-first {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .planner-framing-search-result mark {
   border-radius: 0.15rem;
@@ -23901,6 +24476,11 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   font-weight: 600;
   line-height: 1.3;
 }
+/* VISUAL-SUGGEST-VERDICT-03: the title of a hard visual suggestion, in the
+   tone of its line's mention. */
+.planner-target-score-verdict.is-hard {
+  color: var(--warning);
+}
 /* TONIGHT-SCORE-WINDOW-01: « Fenêtre courte : 31 min … plafonnée à 49. » */
 .planner-target-score-short {
   margin: 0.25rem 0 0;
@@ -24182,7 +24762,7 @@ html[data-night-mode="on"] .object-pictogram [data-light-fill] {
   height: 2.75rem;
   min-width: 0;
   min-height: 0;
-  margin: -0.5rem -0.6rem -0.5rem 0;
+  margin: -0.5rem 0;
   border: 0;
   border-radius: 10px;
   padding: 0;
@@ -25718,6 +26298,10 @@ html[data-night-mode="on"] .planner-map-chip.is-open {
   background: var(--panel);
 }
 .manage-tabs a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
   flex: 1 1 auto;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
@@ -25728,6 +26312,13 @@ html[data-night-mode="on"] .planner-map-chip.is-open {
   text-align: center;
   text-decoration: none;
   white-space: nowrap;
+}
+/* The star of the brand before a label (« Abonnement »): a little taller than
+   the capitals so that the ring reads, gold in every state. */
+.manage-tabs .brand-star {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
 }
 /* A tablet's width: the seven tabs of the space keep one row, instead of
    six and « Réglages » stretched alone on a second. */
@@ -26167,6 +26758,145 @@ html[data-night-mode="on"] .planner-map-chip.is-open {
   margin-top: 0.1rem;
 }
 
+/* « Galeries privées » (planches PA1 to PA3): the list of a space's
+   galleries — each row its mode in gold, its name and its line, the count,
+   then « Copier l’adresse » and « Modifier », « Modifier » always in the
+   last column, the buttons 0.6 rem apart, under the text on a phone;
+   « Nouvelle galerie » with its padlock and badge where it opens a
+   purchase; a gallery's screen, its actions at its foot (« Supprimer la
+   galerie » left, « Enregistrer » right); the choice of a selection's
+   captures over the list « Captures »; the zone « Galeries » of a
+   capture and « Ajouter à une galerie ». */
+.gallery-list .gallery-row {
+  grid-template-columns: minmax(0, 1fr) 8rem minmax(0, 20rem);
+  gap: 0.5rem 1rem;
+  padding: 0.9rem 1rem;
+}
+.gallery-row .space-list-main {
+  gap: 0.15rem;
+}
+.gallery-row .space-list-line {
+  overflow-wrap: anywhere;
+}
+.gallery-row-suspended {
+  color: var(--warning);
+}
+.gallery-list .gallery-row-actions {
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: flex-end;
+}
+.gallery-row-actions .btn-tertiary,
+.gallery-row-actions .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.gallery-new {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+.gallery-new .btn-secondary,
+.gallery-new .btn-tertiary,
+.gallery-picker-new > .btn-tertiary,
+.capture-galleries-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: fit-content;
+}
+.gallery-limit-line {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.manage-gallery .portal-modes + .portal-modes {
+  margin-top: 0.4rem;
+}
+.portal-mode-lock {
+  flex: none;
+  margin-right: 0.4rem;
+  vertical-align: -3px;
+}
+.manage-gallery .gallery-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+}
+.gallery-choose {
+  margin-top: 0.4rem;
+}
+.gallery-choose-button {
+  width: fit-content;
+}
+.gallery-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.gallery-delete {
+  display: grid;
+  gap: 0.25rem;
+}
+.gallery-delete .btn-link {
+  width: fit-content;
+}
+.gallery-choose-intro {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.9rem;
+}
+.gallery-choose-intro h2 {
+  margin: 0.2rem 0 0;
+}
+.gallery-choose-intro p {
+  margin: 0;
+}
+.capture-zone-note {
+  margin: 0.3rem 0 0;
+  font-size: 0.86rem;
+}
+.gallery-picker {
+  display: grid;
+  gap: 0.7rem;
+}
+.gallery-picker > p {
+  margin: 0;
+}
+.gallery-picker-rows {
+  display: grid;
+  gap: 0.35rem;
+}
+.gallery-picker-rows .gallery-picker-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+@media (max-width: 760px) {
+  .gallery-list .gallery-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+  }
+  .gallery-list .gallery-row > * {
+    grid-area: auto;
+    grid-column: 1;
+  }
+  .gallery-list .gallery-row .space-list-meta {
+    justify-items: start;
+    text-align: left;
+  }
+  .gallery-list .gallery-row-actions {
+    justify-content: flex-start;
+  }
+  .manage-galleries .captures-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 .capture-notice.is-good {
   border-color: #3c5f49;
   background: #101411;
@@ -26194,6 +26924,54 @@ html[data-night-mode="on"] .planner-map-chip.is-open {
   color: var(--muted);
   font-size: 1.05rem;
   font-weight: 700;
+}
+/* The header of a gallery whose viewer is known (`has-audience`): a small
+   level-one title, the mode in bold with who sees it, and the discreet link
+   to where the owner changes it. A visitor reads « Partagée avec vous » above
+   the title instead. */
+.private-gallery-header.has-audience {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+.private-gallery-header.has-audience h1 {
+  font-size: clamp(1.6rem, 5vw, 1.9rem);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.private-gallery-header.has-audience .private-gallery-signature {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.private-gallery-kicker {
+  margin: 0;
+  color: var(--active-gold-text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.private-gallery-header.has-audience > .private-gallery-audience {
+  max-width: 43rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.private-gallery-audience strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.private-gallery-header.has-audience > .private-gallery-change {
+  margin: 0;
+  line-height: 1.5;
+}
+.private-gallery-change .btn-link {
+  --btn-pad-x: 0;
+  --btn-pad-y: 0;
+  --btn-min-height: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
 }
 /* The list of the private gallery is the public gallery's
    (`GalleryList.js`): its bar, its counter line and its cards keep the
@@ -26710,6 +27488,335 @@ html[data-night-mode="on"] .planner-map-chip.is-open {
 .capture-card-team.is-muted {
   color: var(--muted);
 }
+/* « Composer une planche » (CAPTURE-COMPOSITE-01): the list selects. The
+   button sits in the band beside the order; the bar says how many are chosen
+   and holds « Tout sélectionner », « Composer », « Annuler »; on a phone's
+   width it stays at the bottom of the screen, as the foot of the list does. */
+.captures-compose-start {
+  --btn-min-height: 36px;
+  --btn-pad-y: 0.2rem;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.captures-select-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0.55rem 0.6rem 0.55rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: #0d110e;
+}
+.captures-select-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.captures-select-count strong {
+  margin-right: 0.5rem;
+  color: var(--accent);
+  font-size: 1.05rem;
+}
+.captures-select-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.captures-select-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--line);
+}
+.capture-card-link.is-selectable {
+  position: relative;
+  cursor: pointer;
+}
+.capture-card-link.is-selectable.is-disabled {
+  cursor: not-allowed;
+}
+.capture-card-link.is-selectable.is-disabled .capture-card-image {
+  opacity: 0.45;
+}
+.capture-card-check {
+  position: absolute;
+  top: 0.7rem;
+  left: 0.7rem;
+  z-index: 1;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+.capture-card:has(.capture-card-link.is-selected) {
+  border-color: var(--accent);
+}
+.capture-card-reason {
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+@media (max-width: 540px) {
+  .captures-band {
+    flex-wrap: wrap;
+  }
+  .captures-compose-start {
+    order: 3;
+    margin-left: auto;
+  }
+  .captures-select-bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding: 0.7rem 1rem calc(0.8rem + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--panel);
+  }
+  /* The last cards stay reachable above the bar. */
+  .manage-captures:has(.captures-select-bar) {
+    padding-bottom: 8rem;
+  }
+  .captures-select-choice {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .captures-select-count span,
+  .captures-select-bar .captures-select-all {
+    display: none;
+  }
+  .captures-select-actions {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .captures-compose {
+    justify-content: center;
+  }
+}
+/* The sheet: the preview on black at the left, the settings at the right;
+   on a phone's width the whole screen, the actions fixed at the bottom. */
+.capture-composite-dialog.web-dialog-panel {
+  width: min(66rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+.composite-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(16rem, 1fr);
+  gap: 1.25rem 1.5rem;
+  align-items: start;
+}
+.composite-sheet:not(.is-edit) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.composite-preview-frame {
+  display: grid;
+  gap: 0.5rem;
+}
+.composite-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 62dvh;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: #000;
+}
+.composite-sheet:not(.is-edit) .composite-preview {
+  max-height: 40dvh;
+}
+.composite-preview.is-dimmed {
+  opacity: 0.45;
+}
+.composite-preview-line,
+.composite-note,
+.composite-estimate,
+.composite-private {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.composite-estimate {
+  color: var(--ink);
+}
+.composite-side {
+  display: grid;
+  gap: 0.9rem;
+}
+.composite-choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.composite-choice legend,
+.composite-title-field span {
+  display: block;
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.composite-segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.composite-segments button {
+  min-height: 2.2rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.composite-segments button.is-active {
+  border-color: var(--accent);
+  color: #ffe0ae;
+  background: #2a2114;
+  font-weight: 700;
+}
+.composite-title-field {
+  display: block;
+}
+.composite-title-field input {
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  color: var(--ink);
+  background: #0d110e;
+  font: inherit;
+}
+.composite-title-field input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.composite-status {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.composite-progress,
+.composite-ready {
+  display: grid;
+  gap: 0.5rem;
+}
+.composite-progress-bar {
+  display: block;
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg, transparent, var(--accent) 40%, transparent 80%) 0
+      0 / 50% 100% no-repeat,
+    #2a2f2b;
+  animation: composite-progress 1.4s linear infinite;
+}
+@keyframes composite-progress {
+  from {
+    background-position:
+      -50% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      150% 0,
+      0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composite-progress-bar {
+    animation: none;
+  }
+}
+.composite-notice {
+  margin: 0;
+  color: #f0b9a8;
+  font-size: 0.88rem;
+}
+.capture-composite-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+.composite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+@media (max-width: 540px) {
+  .capture-composite-dialog.web-dialog-panel {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .web-dialog:has(.capture-composite-dialog) {
+    padding: 0;
+  }
+  .capture-composite-dialog .web-dialog-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+  }
+  .composite-sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .composite-private {
+    display: none;
+  }
+  .composite-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+  }
+  .composite-actions .btn-primary,
+  .composite-actions .btn-secondary {
+    justify-content: center;
+    text-align: center;
+  }
+  .capture-composite-dialog:has(.composite-ready) .composite-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .capture-composite-dialog:has(.composite-ready) .composite-actions > * {
+    order: 0;
+  }
+  .capture-composite-dialog:has(.composite-ready) .composite-download {
+    order: -1;
+  }
+  .capture-composite-dialog:has(.composite-ready) .composite-actions .btn-link {
+    order: 2;
+  }
+}
 .capture-pills {
   display: inline-flex;
   flex-wrap: wrap;
@@ -26747,6 +27854,59 @@ html[data-night-mode="on"] .planner-map-chip.is-open {
 .capture-pill.is-archived {
   color: #c9d4e6;
   background: #1f2633;
+}
+/* « Principale de la cible » / « Série secondaire » (CAPTURES-SERIES-2):
+   an outlined pill at the end of the title's row, on the cards of a session
+   beside the title of the capture. */
+.capture-series-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.35rem;
+  padding: 0 0.55rem;
+  border: 1px solid #e0a64f;
+  border-radius: 999px;
+  color: #ffd79a;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.capture-series-pill.is-secondary {
+  border-color: #6b5a3c;
+  color: #e3cfa6;
+}
+.capture-title-badge {
+  margin-left: auto;
+  flex: none;
+}
+.capture-card-series {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.capture-series-main-row {
+  margin-top: 0.2rem;
+}
+/* « 2 séries de poses dans cette capture » + « Séparer par série » in
+   « Variantes » (planche 5, variant B). */
+.capture-series-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.8rem;
+  margin: 0.4rem 0 0.6rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid #6b5a3c;
+  border-radius: 0.5rem;
+}
+.capture-series-row-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.capture-dialog-body .capture-dialog-muted {
+  color: var(--muted);
 }
 .capture-detail > .capture-pills {
   margin-top: 0.1rem;
@@ -26869,6 +28029,38 @@ html[data-night-mode="on"] .planner-map-chip.is-open {
   gap: 0.3rem;
   border-top: 1px solid var(--line);
   padding-top: 0.75rem;
+}
+/* The line « Orientation » of the zone « Fichier »: its title, one line of
+   help, the two tertiaries « Pivoter à gauche » / « Pivoter à droite » (each
+   with its rotation icon) and, once the capture is turned, its state with the
+   link « Revenir à l'orientation d'origine ». */
+.capture-zone-subtitle {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.capture-zone-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.capture-orientation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.6rem;
+}
+.capture-orientation-actions .btn-tertiary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.capture-orientation-state {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.capture-orientation-state .btn-link {
+  font-size: inherit;
 }
 /* The zone « Cible » of the owner's detail — one row per target, its
    « Changer » and « Retirer » links on the right, the planner's search
@@ -27799,6 +28991,47 @@ textarea.capture-tags-input {
   margin: 0.6rem 0 0;
   font-size: 0.84rem;
 }
+.capture-astro-sync-invite {
+  position: relative;
+  box-sizing: border-box;
+  margin: 0.9rem 0 0;
+  padding: 0.8rem 3rem 0.55rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: #0d110e;
+}
+.capture-astro-sync-invite h3 {
+  margin: 0 0 0.3rem;
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+.capture-astro-sync-invite p {
+  margin: 0 0 0.15rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.capture-astro-sync-invite .btn-link {
+  --btn-pad-x-default: 0;
+  min-height: 2.5rem;
+}
+.capture-astro-sync-invite .capture-astro-sync-invite-close {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.15rem;
+  --btn-pad-x-default: 0.5rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+.capture-astro-sync-invite .capture-astro-sync-invite-close svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
 .capture-add-file {
   margin: 0 0 0.6rem;
   color: var(--ink);
@@ -28006,6 +29239,27 @@ textarea.capture-tags-input {
   height: 100%;
   color: #5c675e;
   background: #0b0f0c;
+}
+/* A thumbnail the processing has not written yet (`PendingThumbnail.js`):
+   a grey frame with its words, in place of the browser's broken image. */
+.thumbnail-pending {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 3rem;
+  padding: 0.25rem;
+  box-sizing: border-box;
+  color: var(--muted);
+  background: #1c211d;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  text-align: center;
+}
+.journal-stat-captures .thumbnail-pending {
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 .capture-open {
   display: grid;
@@ -28762,6 +30016,18 @@ textarea.capture-tags-input {
 :is(button, a):is(.btn-link, .btn-tertiary, .btn-secondary, .btn-primary):not(
     :disabled
   ):not([aria-disabled="true"]):active {
+  border-color: var(--btn-edge-hover);
+  color: var(--btn-text-hover);
+  background: var(--btn-surface-pressed);
+}
+/* A toggle button that is on (aria-pressed="true") reads as pressed, in its
+   own level's colours. */
+:is(button, a):is(
+    .btn-link,
+    .btn-tertiary,
+    .btn-secondary,
+    .btn-primary
+  )[aria-pressed="true"]:not(:disabled):not([aria-disabled="true"]) {
   border-color: var(--btn-edge-hover);
   color: var(--btn-text-hover);
   background: var(--btn-surface-pressed);
@@ -29551,6 +30817,11 @@ textarea.capture-tags-input {
 }
 .tonight-small {
   font-size: 12px;
+}
+/* VISUAL-SUGGEST-VERDICT-02: « Difficile sous ce ciel » after the facts,
+   in the tone of the line's other warnings. */
+.tonight-verdict-difficult {
+  color: var(--warning);
 }
 .tonight-numbers {
   font-variant-numeric: tabular-nums;
@@ -36222,7 +37493,7 @@ html[data-night-mode="on"] .conditions-calendar-day.is-today {
   height: 2.75rem;
   min-width: 0;
   min-height: 0;
-  margin: -0.5rem -0.6rem -0.5rem 0;
+  margin: -0.5rem 0;
   border: 0;
   border-radius: 10px;
   padding: 0;
@@ -38111,6 +39382,28 @@ button.status-tag.is-openable:focus-visible {
 .session-others {
   margin-top: 1.6rem;
 }
+/* « Exporter cette nuit »: one choice per line, the file kind on the right. */
+.session-export-options {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.session-export-option {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.session-export-extension {
+  color: var(--muted);
+}
+.session-export-hint {
+  margin: 0.8rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 .session-others h2 {
   margin: 0;
   color: var(--muted);
@@ -38247,6 +39540,73 @@ button.status-tag.is-openable:focus-visible {
 }
 .session-card-side {
   flex: 0 0 auto;
+}
+
+/* The ⋯ of a card of the Journal stands in the upper right corner, on the
+   first line of the header, for a night, a night to debrief, a plan (before
+   its chevron) and a night inside a plan. The header of a night is a grid
+   whose last column is the ⋯: the title and the date never run under it, the
+   total sits beside it on a large screen and under the header on a phone.
+   The button is 44 px, its glyph on the content's right edge. */
+.journal-session .session-card-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "main totals menu";
+  align-items: start;
+}
+.journal-session .session-card-heading > div:first-child {
+  grid-area: main;
+}
+.journal-session .session-card-side {
+  display: contents;
+}
+.journal-session .session-totals {
+  grid-area: totals;
+}
+.journal-session .session-card-heading .action-menu {
+  grid-area: menu;
+  justify-self: end;
+}
+.journal-session .session-card-heading .action-menu-trigger {
+  margin: -14px -12px 0 0;
+}
+@media (max-width: 850px) {
+  .journal-session .session-card-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main menu"
+      "totals totals";
+    row-gap: 0.7rem;
+  }
+}
+.journal-group-corner {
+  margin-right: -0.75rem;
+}
+.session-card.journal-group .journal-group-session {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "text menu"
+    "chip chip";
+  align-items: start;
+  gap: 0.4rem 0.5rem;
+  padding-right: 0.75rem;
+}
+.session-card.journal-group .journal-group-session-text {
+  grid-area: text;
+}
+.session-card.journal-group
+  .journal-group-session
+  > :not(.journal-group-session-text):not(.action-menu) {
+  grid-area: chip;
+  justify-self: start;
+}
+.session-card.journal-group .journal-group-session .action-menu {
+  grid-area: menu;
+  justify-self: end;
+}
+.session-card.journal-group .journal-group-session .action-menu-trigger {
+  margin: -8px -12px 0 0;
 }
 
 /* ———— One card per multi-night plan in the Journal: the header gives the whole plan, the nights
@@ -39201,6 +40561,10 @@ button.status-tag.is-openable:focus-visible {
   stroke: var(--muted);
   stroke-width: 1.1;
 }
+.planner-horizon-crown path.is-uncertain {
+  stroke: #c58bef;
+  stroke-width: 1.8;
+}
 .planner-horizon-sectors-band {
   grid-column: 2;
   display: block;
@@ -39209,6 +40573,13 @@ button.status-tag.is-openable:focus-visible {
 }
 .planner-horizon-sectors-band rect.is-surveyed {
   fill: #c58bef;
+}
+.planner-horizon-sectors-band rect.is-uncertain {
+  fill: none;
+  stroke: #c58bef;
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+  vector-effect: non-scaling-stroke;
 }
 .planner-horizon-sectors-band rect.is-to-survey {
   fill: none;
@@ -39239,6 +40610,9 @@ button.status-tag.is-openable:focus-visible {
 .planner-horizon-sectors-swatch.is-surveyed {
   border-top: 4px solid #c58bef;
   border-radius: 2px;
+}
+.planner-horizon-sectors-swatch.is-uncertain {
+  border-top: 3px dotted #c58bef;
 }
 .planner-horizon-sectors-swatch.is-to-survey {
   border-top: 2px dashed var(--muted);
@@ -40282,4 +41656,976 @@ button.session-guiding-window {
   .session-guiding-hint {
     display: none;
   }
+}
+
+/* HORIZONS-04-WEB: the one selector of a place's horizons (planches H, K,
+   L) — chips in a row, the chosen one filled and ringed (it reads in red
+   mode by its shape) — the list of the place's horizons on its sheet (F),
+   the choice of the plan's horizon in « Choisir un lieu » (H) and the
+   plan's horizon beside its place (J). */
+.place-horizon-selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0.5rem 0;
+}
+.place-horizon-selector-label {
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.place-horizon-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.place-horizon-chip {
+  min-height: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.25rem 0.85rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.place-horizon-chip:hover {
+  border-color: #8f6c3a;
+}
+.place-horizon-chip.is-selected {
+  border: 2px solid var(--accent);
+  background: var(--active-surface);
+  color: var(--active-gold-text);
+}
+.place-horizon-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.place-horizon-glyph {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.place-horizon-rename {
+  margin-left: auto;
+}
+.place-horizon-name-input {
+  width: 100%;
+  min-height: 2.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 0.4rem 0.7rem;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+.planner-horizon-profile.is-ghost {
+  stroke: #80908a;
+  stroke-opacity: 0.7;
+  stroke-dasharray: 3 2;
+}
+.places-horizon-list ul {
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+.places-horizon-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-top: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+.places-horizon-row-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.places-horizon-row-text small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.places-horizon-record-another {
+  width: 100%;
+}
+.places-picker-horizon {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0.35rem 0 0.2rem 2.2rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.7rem;
+  padding: 0.55rem 0.7rem;
+}
+.places-picker-horizon-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.2rem;
+}
+.places-picker-horizon-text .place-horizon-selector {
+  margin: 0;
+}
+.places-picker-horizon-text small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.places-picker-horizon-map {
+  flex: 0 0 5.5rem;
+  width: 5.5rem;
+}
+.planner-plan-horizon-line,
+.multi-night-place-horizon {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* The mention « 2 lieux à 12 m » (level 4,
+   gold text and its pictogram) on a card and on a place's sheet, the link
+   « Fusionner… » at the end of a duplicate line (one line per pair), and the
+   dialog « Fusionner ces lieux »: 560 px on a wide page, a sheet from the
+   bottom on a narrow one. */
+.places-duplicate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+.places-merge-mention,
+.places-merge-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-inline: 0;
+  justify-self: start;
+}
+.places-card-actions .places-merge-mention {
+  margin-top: 0.4rem;
+}
+.places-merge-icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.web-dialog-panel.places-merge-dialog {
+  width: min(100%, 35rem);
+}
+.places-merge-dialog .web-dialog-body {
+  display: grid;
+  gap: 0.9rem;
+}
+.places-merge-dialog p {
+  margin: 0;
+}
+.places-merge-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.places-merge-side {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  border: 1px solid var(--border, #2c342f);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+}
+.places-merge-keep {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.places-merge-keep legend,
+.places-merge-section h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--muted, #9ca5a3);
+}
+.places-merge-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+.places-merge-choice span {
+  display: grid;
+}
+.places-merge-choice small,
+.places-merge-horizons small {
+  color: var(--muted, #9ca5a3);
+}
+.places-merge-horizons {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+.places-merge-horizons li {
+  display: grid;
+}
+.places-merge-repoint {
+  display: grid;
+}
+.places-merge-repoint span {
+  color: var(--active-gold-text);
+}
+@media (max-width: 480px) {
+  .web-dialog:has(.places-merge-dialog) {
+    align-items: end;
+    padding-bottom: 0;
+  }
+  .web-dialog-panel.places-merge-dialog {
+    width: 100%;
+    margin-top: auto;
+    border-radius: 0.9rem 0.9rem 0 0;
+  }
+}
+
+/* The home page's welcome block: a visitor's title, hook and one or two
+   buttons above the gallery. Margins of the filter bar below it
+   (`.page-navigation`); the star in filigree leaves a phone's screen; a
+   browser that closed it hides it before the first paint
+   (`data-welcome-dismissed` on <html>, set by `welcomeBootScript`). */
+.welcome-wrap {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1.6rem 2rem 0;
+  box-sizing: border-box;
+}
+html[data-welcome-dismissed] .welcome-wrap {
+  display: none;
+}
+.welcome {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 1.7rem 1.9rem 1.6rem;
+}
+.welcome .empty-state-star {
+  left: auto;
+  right: 28px;
+  top: 50%;
+  width: 200px;
+  height: 200px;
+  transform: translateY(-50%);
+}
+.welcome h1 {
+  margin: 0 0 0.65rem;
+  max-width: 44rem;
+  font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+.welcome-lede {
+  position: relative;
+  max-width: 38rem;
+  margin: 0;
+  color: #d3d9d6;
+  font-size: 1.06rem;
+  line-height: 1.55;
+}
+.welcome-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+.welcome .welcome-actions > a {
+  min-height: 2.75rem;
+}
+.welcome .welcome-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 2;
+  --btn-pad-x-default: 0.5rem;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+.welcome .welcome-close svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+@media (max-width: 760px) {
+  .welcome-wrap {
+    padding: 1.4rem 1rem 0;
+  }
+}
+@media (max-width: 640px) {
+  .welcome {
+    padding: 1.3rem 1.1rem 1.25rem;
+  }
+  .welcome h1 {
+    padding-right: 2.4rem;
+    font-size: 1.75rem;
+  }
+  .welcome-lede {
+    font-size: 1rem;
+  }
+  .welcome .empty-state-star {
+    display: none;
+  }
+  .welcome-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* JOURNAL-COMPLET-CODE-01 (tier 1): the search of the Journal at the left of
+   « Filtres », what a night lived under its card, and the three cards of the
+   page of a session under its figures. */
+.journal-search {
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 28rem;
+  margin: 0;
+}
+.journal-search-input {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 0.9rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.journal-search-input::placeholder {
+  color: var(--muted);
+}
+.journal-search-input:focus-visible {
+  outline: 2px solid var(--button-focus-ring, var(--accent));
+  outline-offset: 2px;
+}
+.journal-digest {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0.2rem 1.2rem 0.8rem;
+}
+.journal-digest-line,
+.journal-digest-note {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.journal-digest-note {
+  font-style: italic;
+}
+.session-night-cards {
+  display: grid;
+  gap: 0.8rem;
+}
+.session-night-note {
+  margin: 0;
+  font-style: italic;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.session-night-line {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+@media (min-width: 900px) {
+  .session-night-cards {
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    align-items: start;
+  }
+}
+
+/* JOURNAL-COMPLET-CODE-02 (B1, B2, B3): « Conditions de la nuit », the note
+   and the « À refaire » mark of a target. Every touch is a large target
+   (48 px at least: gloves) and wraps at 390 px. */
+.condition-fields {
+  display: grid;
+  gap: 0.9rem;
+}
+.condition-block {
+  display: grid;
+  gap: 0.35rem;
+}
+.condition-caption {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.condition-hint {
+  margin: 0 0 0.7rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.condition-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+}
+.condition-choice {
+  min-height: 48px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 0.4rem 0.5rem;
+  background: #0d110f;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.condition-choice.is-selected {
+  border-color: #8f6c3a;
+  background: #2a2115;
+  color: var(--active-gold-text);
+}
+.condition-choice.is-scale {
+  display: grid;
+  gap: 0.1rem;
+  align-content: center;
+  justify-items: center;
+  min-height: 60px;
+  padding: 0.35rem 0.15rem;
+}
+.condition-figure {
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+.condition-word {
+  max-width: 100%;
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.debrief-moment-extra {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.debrief-target-note,
+.debrief-redo-reason {
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  background: #0d110f;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.debrief-target-note {
+  flex: 1 1 100%;
+  min-height: 3.4rem;
+  resize: vertical;
+}
+.debrief-redo {
+  border-radius: 999px;
+  padding: 0.4rem 1.1rem;
+}
+.debrief-redo-reason {
+  flex: 1 1 12rem;
+  min-height: 44px;
+}
+.session-redo-line {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.session-card-badge.is-redo {
+  border-color: #8f6c3a;
+  color: var(--active-gold-text);
+}
+@media (max-width: 480px) {
+  .condition-choice.is-scale .condition-word {
+    font-size: 0.62rem;
+  }
+}
+
+/* JOURNAL-COMPLET-CODE-04 (A2): « Plus à refaire » on a line of the marks. */
+.redo-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+}
+.redo-line > span {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.redo-line.is-retired > span {
+  color: var(--muted);
+}
+.redo-line-text {
+  display: grid;
+  gap: 0.1rem;
+}
+.redo-line-reason {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.redo-line-action {
+  min-height: 44px;
+  padding: 0 0.4rem;
+}
+.redo-line-failed {
+  margin: 0.3rem 0 0;
+  color: var(--danger-text, #e5836f);
+  font-size: 0.9rem;
+}
+.session-redo-plan-link {
+  margin-top: 0.2rem;
+}
+
+/* JOURNAL-COMPLET-CODE-04 (C2): « Comparer deux nuits ». */
+.journal-compare-entry {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 0.6rem;
+}
+.journal-compare-bar {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0 0 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line, #3b3f47);
+  border-radius: 12px;
+  background: var(--panel, rgba(255, 255, 255, 0.03));
+}
+.journal-compare-hint {
+  margin: 0;
+}
+.journal-compare-bar > .btn-primary {
+  justify-self: stretch;
+}
+.journal-compare-bar > .btn-link {
+  justify-self: start;
+}
+.journal-compare-choice {
+  margin: 0 0 0.6rem;
+  min-height: 44px;
+}
+.journal-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.journal-compare-table th,
+.journal-compare-table td {
+  padding: 0.5rem 0.4rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line, #3b3f47);
+}
+.journal-compare-table .is-figure {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.journal-compare-table thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.journal-compare-table tbody th {
+  font-weight: 600;
+}
+.journal-compare-table .journal-compare-group th {
+  padding-top: 0.9rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.journal-compare-unit {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.journal-compare-table td.is-best {
+  font-weight: 700;
+}
+.journal-compare-footnote {
+  margin: 0.8rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* C3: one target on all its nights (cards, a gap of 0.6rem between them). */
+.target-nights {
+  margin-top: 1.2rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.target-nights-title {
+  margin: 0.6rem 0 0;
+  font-size: 1.05rem;
+}
+.target-nights-hint,
+.target-nights-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.target-nights-card {
+  gap: 0.4rem;
+}
+.target-nights-headline {
+  gap: 0.4rem;
+}
+.target-nights-headline .journal-stat-tile-value {
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+.target-nights-headline .journal-stat-tile-value.is-sentence {
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+.target-nights-pill {
+  justify-self: start;
+  border: 1px solid #8f6c3a;
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  color: var(--active-gold-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.target-nights-curve {
+  margin: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.target-nights-curve svg {
+  width: 100%;
+  height: auto;
+}
+.target-nights-curve .tn-line {
+  stroke: var(--accent);
+}
+.target-nights-curve .tn-dot {
+  fill: var(--panel, #0c120e);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.target-nights-curve .tn-dot.is-last {
+  fill: var(--accent);
+}
+.target-nights-curve .tn-value {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.target-nights-curve .tn-axis {
+  fill: var(--muted);
+  font-size: 9px;
+}
+.target-nights-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.target-nights-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1.2fr) 18px;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.target-nights-row.is-head {
+  min-height: 0;
+  padding-bottom: 0.3rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.target-nights-row .is-figure {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.target-nights-row .is-best {
+  font-weight: 700;
+}
+.target-nights-list li + li .target-nights-row {
+  border-top: 1px solid var(--line, #3b3f47);
+}
+.target-nights-row .journal-stat-chevron {
+  position: static;
+  margin: 0;
+}
+.target-nights-bars .target-nights-list {
+  gap: 0.2rem;
+}
+.target-nights-bar-night {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+}
+.target-nights-bar-night + .target-nights-bar-night {
+  border-top: 1px solid var(--line, #3b3f47);
+}
+.target-nights-bar-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+.target-nights-bar-line {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.target-nights-bar-line .is-figure {
+  text-align: right;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.target-nights-bar-line .journal-stat-bar {
+  height: 9px;
+  border-radius: 5px;
+}
+.target-nights-bar-line .journal-stat-bar.is-forecast {
+  background: transparent;
+  border: 1.5px solid var(--accent);
+}
+.target-nights-held {
+  margin-top: 0.4rem;
+}
+.target-nights-held .btn-link {
+  min-height: 48px;
+}
+
+/* Photos and sketches of a night: the card, its strip, its dialogs, the mark
+   of the Journal's card. */
+.night-images-card .night-images-small {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.night-images-card .night-images-interest {
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.night-images-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.night-images-drop {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  border: 1px dashed var(--line);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  text-align: center;
+}
+.night-images-drop p {
+  margin: 0;
+}
+.night-images-drop.is-over {
+  border-color: var(--accent);
+}
+.night-images-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.night-images-strip li {
+  display: grid;
+  gap: 0.3rem;
+  width: 84px;
+}
+.night-images-thumb {
+  display: block;
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0;
+  background: #0d110f;
+  cursor: pointer;
+}
+.night-images-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.night-images-thumb-caption {
+  color: var(--muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.night-images-dialog .info-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+}
+.night-images-preview {
+  max-width: 100%;
+  max-height: 16rem;
+  justify-self: center;
+  border-radius: 0.5rem;
+}
+.night-images-caption {
+  width: 100%;
+  box-sizing: border-box;
+}
+.night-images-kind {
+  justify-self: start;
+}
+.night-images-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.night-images-stage img {
+  /* A flex item: never squeezed to nothing between the two arrows of a narrow
+     window (390 px), and never wider than what the arrows leave. */
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: 0.5rem;
+}
+.night-images-arrow {
+  flex: none;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+.night-images-legend {
+  margin: 0;
+  text-align: center;
+}
+.night-images-caption-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.night-images-caption-edit .night-images-caption {
+  flex: 1 1 14rem;
+}
+.journal-image-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.journal-image-mark-icon {
+  flex: none;
+}
+@media print {
+  .night-images-card .btn-secondary,
+  .night-images-drop {
+    display: none;
+  }
+}
+
+.session-card-list > .night-images-item {
+  grid-column: 1 / -1;
+}
+
+/* The rules above that take the
+   browser's outline away and leave only a change of colour on focus. A
+   keyboard user now also gets the portal's own ring (the one the 49 other
+   rules draw): shown by :focus-visible alone, so a click or a tap never
+   draws it. The titles a dialog focuses for a screen reader keep no frame. */
+.portal-navigation a:focus-visible,
+.gallery-mode-toggle:focus-visible,
+.search-control input:focus-visible,
+.session-instrument button:focus-visible,
+.session-target-toggle:focus-visible,
+.quality-help:focus-visible,
+.sky-atlas-controls button:focus-visible,
+.sky-map-help button:focus-visible,
+.sky-map-sources button:focus-visible,
+.admin-help-tooltip-button:focus-visible,
+.admin-capture-sort select:focus-visible,
+.planner-calendar-month .calendar-day.has-plan:focus-visible,
+.planner-library-action:focus-visible,
+.planner-telescope-search input:focus-visible,
+.planner-equipment-menu select:focus-visible,
+.planner-filters-search:focus-visible,
+.planner-calendar-picker-heading button:focus-visible,
+.planner-known-locations-menu button:focus-visible,
+.planner-map-picker-zoom button:focus-visible,
+.planner-horizon-reset:focus-visible,
+.planner-horizon-profile-name button:focus-visible,
+.planner-horizon-profile-list
+  .planner-horizon-profile
+  > div
+  button:focus-visible,
+.planner-location-results button:focus-visible,
+.planner-source-switch button:focus-visible,
+.planner-plan-edit-name:focus-visible,
+.planner-plan-delete:focus-visible,
+.planner-schedule-block-remove:focus-visible,
+.planner-horizon-trigger:focus-visible,
+.planner-map-equipment-quick-menu button:focus-visible,
+.night-field-input:focus-visible,
+.web-dialog .web-dialog-close:focus-visible,
+.composite-title-field input:focus-visible,
+.capture-add-choice:focus-visible,
+.target-photo-viewer-photo:focus-visible,
+.plan-actions-trigger:focus-visible,
+.plan-actions-menu button:focus-visible,
+.planner-framing-search-field input:focus-visible,
+.feedback-modal:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The search fields whose input has no border of its own: the ring goes round
+   the box, when the input has the keyboard's focus. */
+.captures-search:has(input:focus-visible),
+.acq-input:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

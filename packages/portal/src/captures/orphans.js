@@ -11,7 +11,8 @@ import {
  * report).
  *
  * For each space, the digests the database holds (`capture_variants.sha256`,
- * the main image included, and `captures.sha256`) are crossed with the files
+ * the main image included, `captures.sha256`, and the files attached to the
+ * captures, `capture_attachments.sha256`) are crossed with the files
  * the store lists (`list(tenantId)` of the capture store):
  *
  * - an **orphan file** is a file whose digest no row of the space holds —
@@ -44,7 +45,12 @@ const SHA256 = /^[0-9a-f]{64}$/;
 
 async function databaseSpaces(db) {
   const found = new Set();
-  for (const table of ["capture_variants", "captures"])
+  for (const table of [
+    "capture_variants",
+    "captures",
+    "capture_attachments",
+    "session_images",
+  ])
     for (const row of (
       await db.query(`SELECT DISTINCT tenant_id FROM ${table}`)
     ).rows)
@@ -65,6 +71,32 @@ async function spaceReport({ db, files, tenantId, now, minAgeMs }) {
       held.set(String(row.sha256), {
         captureId: String(row.capture_id),
         imageId: String(row.id),
+      });
+  // A file attached to a capture (the linear file) is held like an image.
+  for (const row of (
+    await db.query(
+      "SELECT id, capture_id, sha256 FROM capture_attachments WHERE tenant_id = ?",
+      [tenantId],
+    )
+  ).rows)
+    if (SHA256.test(String(row.sha256 ?? "")) && !held.has(String(row.sha256)))
+      held.set(String(row.sha256), {
+        captureId: String(row.capture_id),
+        imageId: null,
+        attachmentId: String(row.id),
+      });
+  // The photo or sketch of a night is held like an image, by no capture.
+  for (const row of (
+    await db.query(
+      "SELECT id, session_id, sha256 FROM session_images WHERE tenant_id = ?",
+      [tenantId],
+    )
+  ).rows)
+    if (SHA256.test(String(row.sha256 ?? "")) && !held.has(String(row.sha256)))
+      held.set(String(row.sha256), {
+        captureId: null,
+        imageId: null,
+        sessionImageId: String(row.id),
       });
   for (const row of (
     await db.query("SELECT id, sha256 FROM captures WHERE tenant_id = ?", [

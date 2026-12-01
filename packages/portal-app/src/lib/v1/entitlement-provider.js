@@ -4,6 +4,10 @@ import {
   staticProfile,
 } from "portal/capabilities/provider.js";
 import { OPEN_SOURCE_PROFILE } from "portal/capabilities/profiles.js";
+import {
+  MULTI_NIGHT_ATTACH_CAPABILITY,
+  MULTI_NIGHT_CAPABILITY,
+} from "portal/api/project-integrations.js";
 import { databaseDriver } from "portal/persistence/database.js";
 import { enabledServiceExtension } from "../service-extensions.js";
 
@@ -81,19 +85,21 @@ export function multiNightUnrestricted(env = process.env) {
 }
 
 /**
- * Whether the multi-night plans of Astro Sync —
- * its integrations sent to a plan, and the image of the plan — are active
- * for this person. Where nothing restricts them (`multiNightUnrestricted`): always, for a
- * signed-in person. Otherwise (a projects service and an entitlement
- * provider registered and on): with `analysis.progression` (« Synchronisation avancée+ », no capability
- * of their own; `capability` names another one for a gesture with a right
- * of its own, see `multiNightAttachActiveFor`), outside the read-only
- * window of an ended subscription.
+ * Whether the multi-night plans of Astro Sync --
+ * its integrations sent to a plan, and the final image of the plan (every
+ * night combined) -- are active for this person. Where nothing restricts
+ * them (`multiNightUnrestricted`): always, for a signed-in person.
+ * Otherwise (a projects service and an entitlement provider registered and
+ * on): with `planner.mosaic` (« Planification avancée », bought once or held
+ * by every subscription while it lasts; `MULTI_NIGHT_CAPABILITY`), outside
+ * the read-only window of an ended subscription unless the right is a
+ * one-time purchase still held. The intermediate images (the progression)
+ * are captures under `analysis.progression`, never read here.
  */
 export async function multiNightActiveFor(
   driver,
   userId,
-  capability = "analysis.progression",
+  capability = MULTI_NIGHT_CAPABILITY,
 ) {
   if (!userId) return false;
   if (multiNightUnrestricted()) return true;
@@ -104,7 +110,7 @@ export async function multiNightActiveFor(
   // The read-only window of an ended subscription refuses the write unless
   // the capability behind it is a one-time purchase still held
   // (`isWriteRefused`): « Planification avancée » bought once keeps its
-  // gestures, a subscription's `analysis.progression` does not.
+  // gestures, a subscription's does not.
   return !isWriteRefused(
     await resolveWriteAccess(provider, userId),
     capability,
@@ -112,16 +118,11 @@ export async function multiNightActiveFor(
 }
 
 /**
- * Whether the gestures on a multi-night plan —
- * attaching a night, detaching it, creating a plan with nights — are open to
- * this person: « Planification avancée » (`planner.mosaic`, bought once, or
- * held by either subscription while it lasts), under the same conditions as
- * `multiNightActiveFor` (in the read-only window of an ended subscription
- * only through a one-time purchase, which does not expire; always where
- * nothing restricts them). The integrations
- * and the image of a plan stay under `multiNightActiveFor`'s
- * `analysis.progression`.
+ * Whether the gestures on a multi-night plan --
+ * attaching a night, detaching it, creating a plan with nights -- are open to
+ * this person: the same right as `multiNightActiveFor`, « Planification
+ * avancée » (`planner.mosaic`).
  */
 export function multiNightAttachActiveFor(driver, userId) {
-  return multiNightActiveFor(driver, userId, "planner.mosaic");
+  return multiNightActiveFor(driver, userId, MULTI_NIGHT_ATTACH_CAPABILITY);
 }

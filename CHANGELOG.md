@@ -15,7 +15,7 @@ First public release of the repository: the portal application
   multi-night plans.
 - Sessions: the journal of each night, its captures, the debriefing of a plan
   against what was shot, and statistics over the nights.
-- A private server for the PlanAstro application and for Astro Sync, with
+- A private server for the OmnAstro application and for Astro Sync, with
   sign-in by password or by a code received by e-mail.
 - Self-hosting: a Docker installer (`deploy/install.sh`), a distroless image,
   launchd and systemd examples, backups and restore, updates by releases with

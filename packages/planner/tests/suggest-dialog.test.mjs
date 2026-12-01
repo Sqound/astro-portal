@@ -20,6 +20,22 @@ import {
 } from "../src/previous-night-note.js";
 import { conditionsNightSummary } from "../src/conditions-calendar.js";
 import { base, at } from "./helpers/suggestion-cases.mjs";
+import { suggestionMalus } from "../src/suggestion-ranking.js";
+
+// A target already done is no longer weighed
+// down in the ranking, its `previous.malus` is 0. The malus its line's facts
+// describe (the rule `suggestionMalus`, which still reads tonight's note
+// against that night's) is what these tests weigh.
+const lineMalus = (previous) =>
+  suggestionMalus({
+    row: {
+      date: previous.date,
+      outcome: previous.outcome,
+      ...(previous.noteThen === null ? {} : { noteThen: previous.noteThen }),
+    },
+    date: base.night.start.slice(0, 10),
+    noteNow: previous.noteNow,
+  }).malus;
 const model = (
   proposal,
   selected = new Set(proposal.items.map((item) => item.target.id)),
@@ -415,14 +431,16 @@ test("tonight's note comes from the summary, the chosen slot's hours when there 
       },
       previousNightNote: async () => note,
     });
-    return suggestNight({
+    const previous = suggestNight({
       ...base,
       candidates: base.candidates.slice(0, 6),
       layout: "list",
       count: 10,
       noteNow: 85,
       history,
-    }).items.find((item) => item.target.id === "t00").previous.malus;
+    }).items.find((item) => item.target.id === "t00").previous;
+    assert.equal(previous.malus, 0, "nothing is taken off the ranking");
+    return lineMalus(previous);
   };
   const unknown = await malus(null);
   assert.ok(unknown > 30, `no note, no credit (${unknown})`);
@@ -474,7 +492,7 @@ const historyOf = async (note) =>
     },
     previousNightNote: note,
   });
-const malusOf = (history) =>
+const lastTimeOf = (history) =>
   suggestNight({
     ...base,
     candidates: base.candidates.slice(0, 6),
@@ -482,7 +500,7 @@ const malusOf = (history) =>
     count: 10,
     noteNow: 85,
     history,
-  }).items.find((item) => item.target.id === "t00").previous.malus;
+  }).items.find((item) => item.target.id === "t00").previous;
 
 test("the previous night's note comes from the measured archive: a past night with a known archive gives noteThen", async () => {
   resetPreviousNightNotes();
@@ -513,7 +531,8 @@ test("the previous night's note comes from the measured archive: a past night wi
     previousNightNote(date, place, { history: archive }),
   );
   assert.equal(rows.find((row) => row.id === "t00").noteThen, expected);
-  assert.equal(malusOf(rows), 0);
+  assert.equal(lastTimeOf(rows).malus, 0);
+  assert.equal(lineMalus(lastTimeOf(rows)), 0);
   assert.equal(reads, 1, "the draw does not work the night out again");
 });
 
@@ -545,7 +564,8 @@ test("without the archive the previous night's note is null and the malus stays 
     previousNightNote(date, place, { history: offline }),
   );
   assert.ok(rows.every((row) => !("noteThen" in row)));
-  assert.ok(malusOf(rows) > 30, "no credit: the full malus");
+  assert.equal(lastTimeOf(rows).malus, 0);
+  assert.ok(lineMalus(lastTimeOf(rows)) > 30, "no credit: the full malus");
   // The unknown answer is not kept: the archive is read when it is back.
   assert.ok(
     Number.isFinite(

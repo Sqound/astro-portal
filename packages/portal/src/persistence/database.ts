@@ -8,8 +8,30 @@ export interface DatabaseConfiguration {
   databaseUrl?: string | null;
 }
 
-let sharedDriver: DatabaseDriver | null = null;
-let sharedKey: string | null = null;
+/**
+ * The process's one driver, kept on `globalThis` rather than in this module.
+ * The service's build loads this module more than once in one process (the
+ * server's own copy, and the copies Next bundles into its routes and its
+ * instrumentation): a module-level variable gave each copy its own pool, so a
+ * replica held up to `copies x ASTRO_PORTAL_DATABASE_POOL_MAX` connections
+ * (three copies x 3 on 2026-10-18). Under a `Symbol.for` key every copy finds
+ * the same driver, hence one pool per process. The change bus
+ * (`change-bus.js`) and the ambient transaction (`ambient-transaction.js`)
+ * are shared the same way, so a copy reaches the others' subscribers and
+ * transactions through the one driver.
+ */
+interface SharedDatabase {
+  driver: DatabaseDriver | null;
+  key: string | null;
+}
+const SHARED_DATABASE = Symbol.for("astro-portal.database-driver");
+
+function sharedDatabase(): SharedDatabase {
+  const holder = globalThis as typeof globalThis & {
+    [SHARED_DATABASE]?: SharedDatabase;
+  };
+  return (holder[SHARED_DATABASE] ??= { driver: null, key: null });
+}
 
 export function createDatabaseDriver({
   databasePath = null,
@@ -33,26 +55,30 @@ export function databaseDriver(
   const key = configuration.databaseUrl
     ? `postgres:${configuration.databaseUrl}`
     : `sqlite:${configuration.databasePath || ""}`;
-  if (!sharedDriver || sharedKey !== key) {
-    if (sharedDriver)
+  const shared = sharedDatabase();
+  if (!shared.driver || shared.key !== key) {
+    if (shared.driver)
       throw new Error("Database configuration cannot change during a process.");
-    sharedDriver = createDatabaseDriver(configuration);
-    sharedKey = key;
+    const driver = createDatabaseDriver(configuration);
+    shared.driver = driver;
+    shared.key = key;
     // The reactive change bus relays writes between processes only under
     // PostgreSQL, and only by following this driver's own already-decided
     // dialect — never a guess re-derived from the URL's shape. SQLite is
     // mono-process, so the bridge is never started there.
-    if (sharedDriver.dialect === "postgres" && configuration.databaseUrl) {
+    if (driver.dialect === "postgres" && configuration.databaseUrl) {
       void startPostgresBridge({
         databaseUrl: configuration.databaseUrl,
       });
     }
   }
-  return sharedDriver;
+  return shared.driver;
 }
 
 export async function closeDatabaseDriver(): Promise<void> {
-  if (sharedDriver) await sharedDriver.close();
-  sharedDriver = null;
-  sharedKey = null;
+  const shared = sharedDatabase();
+  const driver = shared.driver;
+  shared.driver = null;
+  shared.key = null;
+  if (driver) await driver.close();
 }

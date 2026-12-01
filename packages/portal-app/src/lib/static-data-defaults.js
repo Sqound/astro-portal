@@ -22,6 +22,21 @@ import {
   telescopeProfiles,
 } from "planner/planner.js";
 
+// Names the application no longer uses. A stored entry that carries one is
+// never kept (static-data-merge.js): it is replaced by the application's
+// current entry. NGC 2392 is the Clown Nebula, not the Eskimo Nebula
+// (06/11/2026): the name is deprecated in every language.
+export const retiredNameFragments = [
+  "Eskimo",
+  "Esquimau",
+  "Esquimal",
+  "Esquimó",
+  "エスキモー",
+  "Эскимос",
+  "爱斯基摩",
+  "愛斯基摩",
+];
+
 const document = (key, title, payload) => ({
   key,
   title,

@@ -259,6 +259,7 @@
       "result": {
         "equipment": { "count": 2 },
         "framings": { "count": 1 },
+        "galleries": { "count": 0 },
         "journal": { "count": 1 },
         "places": { "count": 3, "horizons": 2 },
         "plans": { "count": 3, "multiNight": 1 },
@@ -271,6 +272,7 @@
       "result": {
         "equipment": { "count": 0 },
         "framings": { "count": 0 },
+        "galleries": { "count": 0 },
         "journal": { "count": 0 },
         "places": { "count": 0, "horizons": 0 },
         "plans": { "count": 0, "multiNight": 0 },
@@ -484,10 +486,69 @@
       "result": {
         "equipment": { "count": 0 },
         "framings": { "count": 0 },
+        "galleries": { "count": 0 },
         "journal": { "count": 0 },
         "places": { "count": 3, "horizons": 2 },
         "plans": { "count": 1, "multiNight": 0 },
         "sky-measurements": { "count": 1 }
+      }
+    },
+    {
+      "args": [
+        {
+          "galleries": [
+            {
+              "captures": [],
+              "content": "all",
+              "createdAt": "2026-09-01T20:00:00.000Z",
+              "default": true,
+              "id": "default:space-1",
+              "mode": "link",
+              "name": null,
+              "updatedAt": "2026-09-01T20:00:00.000Z"
+            },
+            {
+              "captures": [
+                {
+                  "addedAt": "2026-10-04T08:15:00.000Z",
+                  "createdAt": "2026-10-03T23:40:00.000Z",
+                  "id": "7e1d2c3b-4a5f-4c6d-8e00-000000000021",
+                  "planId": "plan-col-1",
+                  "sessionId": "local-session-1",
+                  "targetId": "m31",
+                  "title": "M31 au col"
+                },
+                {
+                  "addedAt": "2026-10-04T08:15:00.000Z",
+                  "createdAt": "2026-10-03T23:55:00.000Z",
+                  "id": "7e1d2c3b-4a5f-4c6d-8e00-000000000022",
+                  "planId": null,
+                  "sessionId": null,
+                  "targetId": null,
+                  "title": null
+                }
+              ],
+              "content": "selection",
+              "createdAt": "2026-10-02T21:00:00.000Z",
+              "default": false,
+              "id": "5b2a7c1e-3d4f-4e8a-9b00-000000000010",
+              "mode": "none",
+              "name": "Messier 2026",
+              "updatedAt": "2026-10-04T08:15:00.000Z"
+            },
+            "pas une galerie"
+          ]
+        }
+      ],
+      "id": "galleries-counted",
+      "result": {
+        "equipment": { "count": 0 },
+        "framings": { "count": 0 },
+        "galleries": { "count": 2 },
+        "journal": { "count": 0 },
+        "places": { "count": 0, "horizons": 0 },
+        "plans": { "count": 0, "multiNight": 0 },
+        "sky-measurements": { "count": 0 }
       }
     }
   ],

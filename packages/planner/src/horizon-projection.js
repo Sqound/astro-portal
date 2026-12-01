@@ -1,5 +1,5 @@
 import {
-  horizonAltitude,
+  horizonVisibilityAltitude,
   horizonMaskPointCount,
   horizonMaskStep,
   normaliseHorizonMask,
@@ -207,7 +207,7 @@ export function horizonTargetState({
   const altitude = number(point?.altitude);
   if (!Number.isFinite(altitude) || altitude < 0) return null;
   const hasMask = Boolean(mask?.enabled);
-  const profileAltitude = horizonAltitude(mask, point?.azimuth);
+  const profileAltitude = horizonVisibilityAltitude(mask, point?.azimuth);
   const hasConstraintMetadata =
     Boolean(point) && Object.hasOwn(point, "constraint");
   const normallyUsable = hasConstraintMetadata

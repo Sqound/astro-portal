@@ -44,6 +44,27 @@ test("the messages come back oldest first, whatever their file names", async () 
   });
 });
 
+test("a blind copy is kept apart as the envelope's `bcc`, never in the message", async () => {
+  await withDirectory(async (mailbox) => {
+    const sender = createFileSender({ directory: mailbox });
+    await sender.send({
+      to: "testeur@example.com",
+      bcc: "equipe@example.com",
+      subject: "s",
+      text: "t",
+      html: "<p>t</p>",
+    });
+    await sender.send({ to: "seul@example.com", subject: "s", text: "t" });
+    const [copied, alone] = (await readFakeMailbox(mailbox)).sort((a, b) =>
+      a.to < b.to ? 1 : -1,
+    );
+    assert.equal(copied.to, "testeur@example.com");
+    assert.equal(copied.bcc, "equipe@example.com");
+    assert.doesNotMatch(`${copied.text}${copied.html}`, /equipe/);
+    assert.equal("bcc" in alone, false);
+  });
+});
+
 test("a message erased between the listing and the reading is left out, not raised", async () => {
   await withDirectory(async (mailbox) => {
     const sender = createFileSender({ directory: mailbox });

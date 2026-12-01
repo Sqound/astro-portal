@@ -395,15 +395,17 @@ is simply a fact this journal records as-is.
 **Purpose.** A weather/seeing field note. **Emitted by** the observer, from a
 one-tap sky-state icon or a couple of quick numbers.
 
-| Field          |    Required     | Type    | Notes                                                                                                  |
-| -------------- | :-------------: | ------- | ------------------------------------------------------------------------------------------------------ |
-| `sky`          | one of the four | enum    | `clear` / `mostly_clear` / `partly_cloudy` / `mostly_cloudy` / `overcast` / `fog` / `hazy` / `cloudy`. |
-| `seeing`       | one of the four | integer | 1 (poor) – 5 (excellent).                                                                              |
-| `transparency` | one of the four | integer | 1 (poor) – 5 (excellent).                                                                              |
-| `notes`        | one of the four | string  | ≤ 300 characters.                                                                                      |
-| `cause`        | one of the four | enum    | `clouds` / `wind` / `dew`: what in the sky is the trouble right now.                                   |
+| Field          |   Required   | Type    | Notes                                                                                                  |
+| -------------- | :----------: | ------- | ------------------------------------------------------------------------------------------------------ |
+| `sky`          | one of seven | enum    | `clear` / `mostly_clear` / `partly_cloudy` / `mostly_cloudy` / `overcast` / `fog` / `hazy` / `cloudy`. |
+| `seeing`       | one of seven | integer | 1 (poor) – 5 (excellent).                                                                              |
+| `transparency` | one of seven | integer | 1 (poor) – 5 (excellent).                                                                              |
+| `wind`         | one of seven | enum    | Additive: `calm` / `light` / `strong`, the wind as felt (an impression, never a `cause`).              |
+| `dew`          | one of seven | boolean | Additive: whether dew formed.                                                                          |
+| `notes`        | one of seven | string  | ≤ 300 characters.                                                                                      |
+| `cause`        | one of seven | enum    | `clouds` / `wind` / `dew`: what in the sky is the trouble right now.                                   |
 
-At least one of the fields is required — an empty `condition` event carries
+At least one of the fields is required (seeing and transparency, 1 to 5, are asked at the debriefing and in « Ajouter un événement » as one condition of the night) — an empty `condition` event carries
 no information. `cause` is what tells wind and dew apart from clouds when a
 target is given up for `weather` (`target_skipped`'s list stays as it is): the
 debriefing counts such a skip under the `cause` of the latest condition
@@ -873,6 +875,85 @@ shared night (it describes no equipment).
 
 **What a rework does with it.** Nothing.
 
+## The weather-snapshot kind
+
+The weather of a night is frozen **in the session** (METEO-SESSION-01, contract
+revision 2026-11-21), so that it reads without the weather provider, offline,
+and never changes after the night. Two **`weather_snapshot` events**, each
+written at most once per session, silently and with no gesture:
+
+- `kind: "forecast"`, written by the application **when the night is
+  launched**: the forecast of the night, hour by hour, as the phone then held
+  it. Launched online, it is the forecast just read; launched offline, the
+  last answer the phone kept, with that answer's own `readAt` (the forecast's
+  age is the event's `recordedAt` minus `readAt`); with nothing kept, an event
+  with `unavailable` (`offline`, `no_place` or `error`) and no `hourly`, so
+  that the absence says why.
+- `kind: "lived"`, written by the application **the first time it opens a
+  finished session whose night is behind it** (at least three days after the
+  night's end, so that the archive holds it) and finds none: the archive's
+  weather of the night, kept for good. Any producer of sessions (the
+  execution, a debriefing, an import, Astro Sync) gets it the same way; a
+  session that already exists gets it at that first opening, with no migration.
+  Written only when the archive gives a value for most hours of the night.
+
+| Field         |     Required     | Type    | Notes                                                                                                                |
+| ------------- | :--------------: | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `version`     |       yes        | integer | 1.                                                                                                                   |
+| `kind`        |       yes        | enum    | `forecast` or `lived`.                                                                                               |
+| `source`      |  with `hourly`   | enum    | `Open-Meteo`.                                                                                                        |
+| `readAt`      |  with `hourly`   | string  | The instant the service read the values from the provider (the answer's `fetchedAt`).                                |
+| `nightDate`   |                  | string  | The session's evening date.                                                                                          |
+| `unavailable` | without `hourly` | enum    | `offline`, `no_place`, `error`: only for a `forecast` with no forecast to keep.                                      |
+| `hourly`      |  with `readAt`   | object  | `time` (UTC epoch seconds, one per hour, at most 48) and, same length, the series the provider gave for those hours. |
+
+The series are those of `GET /v1/weather` (forecast) and `GET /v1/weather/history`
+(lived): `cloud_cover`, `cloud_cover_low`, `cloud_cover_mid`, `cloud_cover_high`,
+`precipitation`, `wind_speed_10m`, `wind_direction_10m`, `wind_gusts_10m`,
+`relative_humidity_2m`, `temperature_2m`, `dew_point_2m`; a forecast adds
+`precipitation_probability` and `visibility`, which the archive does not have.
+Neither provider gives a seeing or a transparency: none is kept. About
+twelve hours of eleven to thirteen series come to one to two kilobytes.
+
+```json
+{
+  "version": 1,
+  "kind": "forecast",
+  "source": "Open-Meteo",
+  "readAt": "2026-11-21T12:04:00.000Z",
+  "nightDate": "2026-11-21",
+  "hourly": {
+    "time": [1763740800, 1763744400],
+    "cloud_cover": [12, 30],
+    "wind_speed_10m": [8, 9],
+    "precipitation_probability": [0, 5],
+    "visibility": [24000, null]
+  }
+}
+```
+
+Invalid: a payload without `version` or `kind`; hours without `source` and
+`readAt`; neither `hourly` nor `unavailable`; a place, a coordinate or any
+series outside the list (`additionalProperties: false`: the snapshot carries
+hours and values only, and the session's place is the plan's).
+
+**What a reader does with it.** The frise of a session's page reads the `lived`
+snapshot first and the archive only when there is none; the `forecast` snapshot
+is kept for « prévu contre vécu » and the Journal's statistics. When several
+snapshots of one kind exist (two devices wrote one), the earliest by `recordedAt`
+then `eventId` wins. The service does not serve these events to a client that does not ask for
+them: `GET /v1/sessions/{id}` and `GET /v1/sessions/{id}/events` give them only
+with `?include=weather`, so that an application that predates the type shows no
+empty report for them (the data export keeps them). A reader that does not know
+the type ignores it: it is no
+time of the night (it moves no window and ends no passage), no report and no
+entry of the journal list. The right to read it is the session's own: the
+weather of a night one made is read without « Planification avancée »; the
+calendar of the past nights stays there. Not private in a shared night (it
+describes no equipment).
+
+**What a rework does with it.** Nothing.
+
 ## Schema files
 
 | Type                       | Schema                                                                                                       |
@@ -909,3 +990,4 @@ shared night (it describes no equipment).
 | `plan_edited`              | [`session-events/plan-edited.schema.json`](session-events/plan-edited.schema.json)                           |
 | `device_instrument`        | [`session-events/device-instrument.schema.json`](session-events/device-instrument.schema.json)               |
 | `guided_evening`           | [`session-events/guided-evening.schema.json`](session-events/guided-evening.schema.json)                     |
+| `weather_snapshot`         | [`session-events/weather-snapshot.schema.json`](session-events/weather-snapshot.schema.json)                 |

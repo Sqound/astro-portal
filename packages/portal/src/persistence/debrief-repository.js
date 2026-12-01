@@ -100,6 +100,16 @@ export function storedDebriefTargets(adjustments = []) {
         ? { passages: adjustment.passages }
         : {}),
       ...(!observed && adjustment.removed === true ? { removed: true } : {}),
+      // « À refaire », for the suggestions and the Journal; not for a target
+      // taken out of the session.
+      ...(adjustment.redo === true && adjustment.removed !== true
+        ? {
+            redo: true,
+            ...(adjustment.redoReason
+              ? { redoReason: adjustment.redoReason }
+              : {}),
+          }
+        : {}),
     };
   });
 }
@@ -121,6 +131,12 @@ export function storedAddedTargets(addedTargets = []) {
       : {}),
     ...(target.filter ? { filter: target.filter } : {}),
     ...(Array.isArray(target.passages) ? { passages: target.passages } : {}),
+    ...(target.redo === true
+      ? {
+          redo: true,
+          ...(target.redoReason ? { redoReason: target.redoReason } : {}),
+        }
+      : {}),
   }));
 }
 
@@ -201,11 +217,13 @@ async function completeAutomaticAbandonment(
 
 const laterTimestamp = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
 
+// The events of the night's journal: the weather frozen in the session
+// (`weather_snapshot`) says nothing of the night having happened.
 async function eventCountForSession(driver, sessionId) {
   return Number(
     (
       await driver.query(
-        "SELECT COUNT(*) AS count FROM session_events WHERE session_id = ?",
+        "SELECT COUNT(*) AS count FROM session_events WHERE session_id = ? AND type <> 'weather_snapshot'",
         [sessionId],
       )
     ).rows[0]?.count || 0,
@@ -653,7 +671,10 @@ export async function createDebriefRepository({
             effectiveRevision = planRevision(plan.revision) + 1;
           }
 
-          if (decision.outcome === "partial") {
+          if (
+            decision.outcome === "partial" ||
+            decision.outcome === "executed"
+          ) {
             const itemIds = new Set(
               effectivePayload.items.map((item) => item.id),
             );
@@ -771,6 +792,33 @@ export async function createDebriefRepository({
 
           // The per-target part of a partial night, stored with the decision
           // it belongs to, in the same transaction.
+          // « Exécuté tel quel » keeps every target `done`: only the marks
+          // « À refaire » the person added are stored (A1 of
+          // JOURNAL-COMPLET-CODE-03), the notes are note events.
+          const executedMarks = (
+            decision.sessionAdjustments?.targets ?? []
+          ).filter((adjustment) => adjustment.redo === true);
+          if (decision.outcome === "executed" && executedMarks.length)
+            await transaction.run(
+              `UPDATE plans SET debrief_targets_json = ?
+               WHERE id = ? AND tenant_id = ?`,
+              [
+                JSON.stringify(
+                  storedDebriefTargets(
+                    executedMarks.map((adjustment) => ({
+                      targetId: adjustment.targetId,
+                      state: "done",
+                      redo: true,
+                      ...(adjustment.redoReason
+                        ? { redoReason: adjustment.redoReason }
+                        : {}),
+                    })),
+                  ),
+                ),
+                planId,
+                tenantId,
+              ],
+            );
           if (decision.outcome === "partial")
             await transaction.run(
               `UPDATE plans SET debrief_targets_json = ?
@@ -901,6 +949,21 @@ export async function createDebriefRepository({
                 sessionId,
               });
             }
+            // The sky of a night not carried out (`condition` events only, the
+            // service checked) is the first layer of a rework, as for the
+            // other answers.
+            if (decision.addedEvents?.length)
+              await applyEventsLayer(transaction, {
+                tenantId,
+                userId,
+                sessionId,
+                decision,
+                timestamp,
+              });
+            sessionRow = await sessionRowById(transaction, {
+              tenantId,
+              sessionId,
+            });
           } else {
             const mapped = mapPlanToSession({
               sessionId,
@@ -1038,6 +1101,80 @@ export async function createDebriefRepository({
     async debriefRecord({ tenantId, planId }) {
       const plan = await planRowFor(db, tenantId, planId);
       return debriefRecordForPlanRow(plan);
+    },
+
+    /**
+     * PUT /v1/sessions/{id}/redo (JOURNAL-COMPLET-CODE-03, A2): the person
+     * retires (or puts back) the mark « À refaire » of a target of the
+     * debriefing of the night, by hand. Returns one of:
+     *   { kind: "session_missing" }, { kind: "no_debriefing" },
+     *   { kind: "target_missing" }, { kind: "ok", targetId, redo, redoReason }
+     * It writes the stored debriefing (`debrief_targets_json`, or
+     * `debrief_added_targets_json`) only: no event, nothing of the journal.
+     */
+    async setRedoMark({
+      tenantId,
+      sessionId,
+      targetId,
+      redo,
+      redoReason = null,
+      timestamp = now(),
+    }) {
+      return await withSerializedSqliteRetry(db, async (transaction) => {
+        const session = await sessionRowById(transaction, {
+          tenantId,
+          sessionId,
+        });
+        if (!session) return { kind: "session_missing" };
+        const plan = session.plan_id
+          ? await planRowFor(transaction, tenantId, session.plan_id)
+          : null;
+        if (!plan?.frozen_at) return { kind: "no_debriefing" };
+        const payload = parseJson(plan.payload_json) ?? {};
+        const keyOf = (entry) => {
+          const item = (payload.items ?? []).find(
+            (candidate) => candidate.id === entry.targetId,
+          );
+          return item?.targetId ?? entry.targetId;
+        };
+        const matches = (entry) =>
+          entry.targetId === targetId || keyOf(entry) === targetId;
+        const apply = (entry) => {
+          const { redo: _redo, redoReason: _reason, ...rest } = entry;
+          return redo
+            ? {
+                ...rest,
+                redo: true,
+                ...(redoReason ? { redoReason } : {}),
+              }
+            : rest;
+        };
+        let found = false;
+        const column = async (name) => {
+          const stored = plan[name] ? parseJson(plan[name]) : null;
+          if (!Array.isArray(stored)) return;
+          const next = stored.map((entry) => {
+            if (!matches(entry)) return entry;
+            found = true;
+            return apply(entry);
+          });
+          if (found)
+            await transaction.run(
+              `UPDATE plans SET ${name} = ?, updated_at = ?
+               WHERE id = ? AND tenant_id = ?`,
+              [JSON.stringify(next), timestamp, plan.id, tenantId],
+            );
+        };
+        await column("debrief_targets_json");
+        if (!found) await column("debrief_added_targets_json");
+        if (!found) return { kind: "target_missing" };
+        return {
+          kind: "ok",
+          targetId,
+          redo: redo === true,
+          ...(redo && redoReason ? { redoReason } : {}),
+        };
+      });
     },
 
     /**

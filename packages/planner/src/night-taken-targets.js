@@ -12,16 +12,18 @@
 export const planIsVisual = (plan) => plan?.equipment?.mode === "visual";
 
 /**
- * The ids of the targets held by the plans of `plans` that are of `date`, of
- * the nature `visual` (true: visual, false: photo), other than `exceptPlanId`.
- * A plan that was abandoned or archived holds nothing. Sorted, no duplicates.
+ * The targets held by the plans of `plans` that are of `date`, of the nature
+ * `visual` (true: visual, false: photo), other than `exceptPlanId`, each with
+ * the id of the plan that holds it (the first of `plans` when several do):
+ * `{ [targetId]: planId }`. A plan that was abandoned or archived holds
+ * nothing. The `takenByPlan` of `autoFillNight` (setting `otherPlans`).
  */
-export function targetIdsTakenOnNight(
+export function targetPlansTakenOnNight(
   plans,
   { date, visual = false, exceptPlanId = null } = {},
 ) {
-  if (!date) return [];
-  const taken = new Set();
+  const taken = {};
+  if (!date) return taken;
   for (const plan of plans || []) {
     // A plan with no date of its own is one the caller already chose for the
     // night.
@@ -31,8 +33,19 @@ export function targetIdsTakenOnNight(
     if (planIsVisual(plan) !== Boolean(visual)) continue;
     for (const item of plan.items || []) {
       const id = item?.id ?? item?.target?.id;
-      if (id !== undefined && id !== null) taken.add(String(id));
+      if (id !== undefined && id !== null && !Object.hasOwn(taken, String(id)))
+        taken[String(id)] = String(plan.id);
     }
   }
-  return [...taken].sort();
+  return taken;
+}
+
+/**
+ * The ids of the targets held by the plans of `plans` that are of `date`, of
+ * the nature `visual` (true: visual, false: photo), other than `exceptPlanId`
+ * (`targetPlansTakenOnNight`'s keys). A plan that was abandoned or archived
+ * holds nothing. Sorted, no duplicates.
+ */
+export function targetIdsTakenOnNight(plans, options = {}) {
+  return Object.keys(targetPlansTakenOnNight(plans, options)).sort();
 }

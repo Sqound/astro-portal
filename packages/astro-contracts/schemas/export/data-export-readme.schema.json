@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://astroportal.invalid/schemas/export/data-export-readme.schema.json",
   "title": "Data export — README.md front lines",
-  "description": "The first lines of the README.md of planastro-export-<AAAA-MM-JJ>.zip, one `key: value` each up to the first blank line, read as an object: `formatVersion` (1), the instant of the export, and the boxes present in the order of the screen (`parts: plans, places, …`). A reader that only understands version 1 refuses a later one. The rest of the README is for the person who opens it and names the line « Les images de la galerie privée restent dans l’espace : elles ne sont pas dans le fichier. »",
+  "description": "The first lines of the README.md of planastro-export-<AAAA-MM-JJ>.zip, one `key: value` each up to the first blank line, read as an object: `formatVersion` (1), the instant of the export, and the boxes present in the order of the screen (`parts: plans, places, …`). `parts:` names only the first six boxes; a box added to version 1 later (`galleries`) is named on its own line `addedParts:`, written only when the file holds one, and read after those of `parts:` (a reader of before ignores the line and the file). A reader that only understands version 1 refuses a later one. The rest of the README is for the person who opens it and names the line « Les images de la galerie privée restent dans l’espace : elles ne sont pas dans le fichier. »",
   "type": "object",
   "required": ["formatVersion", "exportedAt", "parts"],
   "properties": {
@@ -24,7 +24,8 @@
           "equipment",
           "framings",
           "journal",
-          "sky-measurements"
+          "sky-measurements",
+          "galleries"
         ]
       }
     }

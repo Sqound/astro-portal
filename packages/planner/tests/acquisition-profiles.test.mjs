@@ -242,7 +242,14 @@ test("the enriched cameras give the gain the maker's page names, nothing the pag
   assert.equal(dwarf.makerPages.length >= 1, true);
   assert.deepEqual(
     telescopeProfiles.filter((t) => "maxExposureSeconds" in t).map((t) => t.id),
-    ["dwarf-3"],
+    [
+      "dwarf-3",
+      "vespera",
+      "vespera-ii",
+      "vespera-3",
+      "vespera-pro",
+      "vespera-pro-2",
+    ],
   );
 });
 

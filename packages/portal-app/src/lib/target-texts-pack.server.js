@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { createTtlMemo, fileCheckTtlMs } from "portal/ttl-memo.js";
 
 import { shippedLocales } from "astro-contracts/locales";
 import {
@@ -42,6 +43,10 @@ import {
 const recheckAfterMilliseconds = 30_000;
 
 let kept = null;
+const stampMemo = createTtlMemo({
+  ttlMs: () => fileCheckTtlMs(recheckAfterMilliseconds),
+  maxEntries: 8,
+});
 
 async function identity(path) {
   try {
@@ -140,12 +145,19 @@ export async function installedTargetTexts({
   directory = targetTextsDirectory(),
 } = {}) {
   const locales = shippedLocales();
-  const stamp = JSON.stringify([
-    directory,
-    locales,
-    await identity(join(directory, "index.json")),
-    await folderIdentities(directory, locales),
-  ]);
+  // The stamp is eleven `stat`s of a share (billed opens): kept for as long
+  // as the description itself is, and shared by the requests that arrive
+  // meanwhile. A shard deposited since is seen when it expires.
+  const stamp = await stampMemo.get(
+    JSON.stringify([directory, locales]),
+    async () =>
+      JSON.stringify([
+        directory,
+        locales,
+        await identity(join(directory, "index.json")),
+        await folderIdentities(directory, locales),
+      ]),
+  );
   if (kept?.stamp === stamp && Date.now() - kept.at < recheckAfterMilliseconds)
     return kept.value;
   const value = await describeTargetTexts({ directory, locales });
@@ -164,4 +176,5 @@ export async function installedTargetTextShard({ locale, shard }) {
 /** Forgets what was kept (tests). */
 export function forgetInstalledTargetTexts() {
   kept = null;
+  stampMemo.forget();
 }

@@ -166,6 +166,12 @@ const unitPatterns = [
     // seconde »): read as a length, it was a distance (tier B).
     /^(?:km\s?\/\s?s\b|km\s?s[-−]1\b|км\s?\/\s?с\b|公里\/秒|キロメートル毎秒|公里每秒|千米\/秒|(?:km|kilomètres?)\s+par\s+seconde|kilomet(?:re|er)s?\s+(?:per|a)\s+second|Kilometer[n]?\s+(?:pro|je|in\s+der)\s+Sekunde|kilómetros?\s+por\s+segundo|chilometri\s+(?:al|per|ogni)\s+secondo|quilômetros?\s+por\s+segundo|километр(?:а|ов)?\s+в\s+секунду)/iu,
   ],
+  [
+    // A speed in kilometres per hour (« 2 000 km/h »): without its own unit
+    // it was read as a length of 2 000 km (Neptune winds).
+    "km/h",
+    /^(?:km\s?\/\s?h\b|km\s?h[-−]1\b|км\s?\/\s?ч\b|公里\/小时|公里每小时|千米\/小时|キロメートル毎時|(?:km|kilomètres?)\s+par\s+heure|kilomet(?:re|er)s?\s+(?:per|an)\s+hour|Kilometer[n]?\s+(?:pro|je|in\s+der)\s+Stunde|kilómetros?\s+por\s+hora|chilometri\s+(?:all[’']ora|orari)|quilômetros?\s+por\s+hora|километр(?:а|ов)?\s+в\s+час)/iu,
+  ],
   ["Gly", /^(?:Gly\b)/u],
   ["Mly", /^(?:Mly\b)/u],
   ["kly", /^(?:kly\b)/u],

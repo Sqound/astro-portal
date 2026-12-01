@@ -13,8 +13,9 @@ variable d’environnement :
 - `wcsinfo` ;
 - `plot-constellations`.
 
-Le catalogue HYG v4.1 ajoute les noms et magnitudes d’étoiles. Placez son CSV à
-l’emplacement donné par `ASTRO_PORTAL_HYG_CATALOG`. Sans HYG, les objets issus
+Le catalogue HYG v4.1 ajoute les noms et magnitudes d’étoiles. Son CSV est livré avec
+le code (`examples/star-catalogue/hyg_v41.csv.gz`, ou la copie que désigne
+`ASTRO_PORTAL_HYG_CATALOG`) : le serveur ne télécharge rien. Sans HYG, les objets issus
 d’Astrometry.net restent disponibles, mais les étoiles nommées ne sont pas
 ajoutées.
 

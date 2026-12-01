@@ -55,49 +55,57 @@ Images may live elsewhere, including on an external volume. The `images`,
 
 ## Environment variables
 
-| Variable                                         | Default                                     | Purpose                                                                                      |
-| ------------------------------------------------ | ------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `HOST`                                           | `0.0.0.0`                                   | Listen address                                                                               |
-| `PORT`                                           | `8787`                                      | HTTP port                                                                                    |
-| `ASTRO_PORTAL_IMAGES_DIR`                        | `examples/images`                           | Originals and previews                                                                       |
-| `ASTRO_PORTAL_METADATA_DIR`                      | `examples/catalog`                          | JSON records                                                                                 |
-| `ASTRO_PORTAL_RUNTIME_DIR`                       | `.astro-portal`                             | Generated runtime data                                                                       |
-| `ASTRO_PORTAL_STELLARIUM_DIR`                    | `<catalog>/stellarium-previews`             | Sky maps                                                                                     |
-| `ASTRO_PORTAL_REDACT_LOCATIONS`                  | `false`                                     | Removes locations and GPS from the public API                                                |
-| `ASTRO_PORTAL_WEATHER_FALLBACK`                  | `met-norway`                                | Backup weather provider; `disabled` opts out                                                 |
-| `ASTRO_PORTAL_MET_NORWAY_ENDPOINT`               | Locationforecast 2.0 `complete`             | MET Norway backup endpoint                                                                   |
-| `ASTRO_PORTAL_MET_NORWAY_USER_AGENT`             | Astro Portal public repository identifier   | Required MET Norway client identification                                                    |
-| `ASTRO_PORTAL_SKY_QUALITY_ENDPOINT`              | LightPollutionMap WMS                       | Sky-brightness WMS endpoint                                                                  |
-| `ASTRO_PORTAL_SKY_QUALITY_LAYER`                 | `PostGIS:SB_2025_raw`                       | Modelled sky-brightness layer                                                                |
-| `ASTRO_PORTAL_SKY_QUALITY_SAMPLE_RADIUS_DEGREES` | `0.005`                                     | Radius around the rounded observing place                                                    |
-| `ASTRO_PORTAL_SKY_TILE_MIRROR`                   | on                                          | `off` removes the offline pack's sky-backdrop component (HiPS tile mirror)                   |
-| `ASTRO_PORTAL_SKY_TILE_MIRROR_DIR`               | `<runtime>/sky-tiles`                       | HiPS tile mirror disk cache (tiles, archives, `properties`)                                  |
-| `ASTRO_PORTAL_SKY_CUTOUT_DIR`                    | `<runtime>/sky-cutouts`                     | Disk cache of the complete sky cutouts (`GET /v1/sky-cutout`)                                |
-| `ASTRO_PORTAL_SKY_TILE_MIRROR_MAX_BYTES`         | `4294967296` (4 GiB)                        | HiPS tile mirror cache cap; LRU-evicted once exceeded                                        |
-| `ASTRO_PORTAL_SKY_TILE_MIRROR_CONCURRENCY`       | `4`                                         | Concurrent CDS connections, shared by tiles and archives, every mirrored root                |
-| `ASTRO_PORTAL_TARGET_FIELD_IMAGES`               | on                                          | `off` turns off the eyepiece view's field images (`/api/v1/targets/{id}/field-image`)        |
-| `ASTRO_PORTAL_TARGET_FIELD_IMAGE_DIR`            | `<runtime>/target-field-images`             | Field images of the eyepiece view cut from DSS2, and the tiles they were cut from            |
-| `ASTRO_PORTAL_UPSTREAM_USER_AGENT`               | Astro Portal public repository identifier   | HiPS tile mirror's identification to the CDS                                                 |
-| `ASTRO_PORTAL_UPSTREAM_CONNECT_TIMEOUT_MS`       | `5000`                                      | Per-attempt connect timeout before falling over to the next mirrored root                    |
-| `ASTRO_PORTAL_UPSTREAM_TIMEOUT_MS`               | `20000`                                     | Per-attempt overall timeout (connect and body); see SKY_TILES_MIRROR.md                      |
-| `ASTRO_PORTAL_ADMIN_ALLOWED_IPS`                 | empty                                       | IPs/CIDRs allowed in addition to localhost                                                   |
-| `ASTRO_PORTAL_ASTROMETRY_INDEX_DIR`              | `<runtime>/astrometry/indexes`              | Astrometry.net indexes                                                                       |
-| `ASTRO_PORTAL_HYG_CATALOG`                       | `<runtime>/astrometry/catalogs/hyg_v41.csv` | HYG v4.1 star catalog of the sky annotations (fetched at start when missing)                 |
-| `ASTRO_PORTAL_HYG_DOWNLOAD`                      | on                                          | `off` keeps the server from fetching a missing star catalog                                  |
-| `ASTRO_PORTAL_SOLVE_FIELD`                       | `solve-field`                               | Solver command                                                                               |
-| `ASTRO_PORTAL_WCSINFO`                           | `wcsinfo`                                   | WCS reader command                                                                           |
-| `ASTRO_PORTAL_PLOT_CONSTELLATIONS`               | `plot-constellations`                       | Extended-object catalog command                                                              |
-| `ASTRO_PORTAL_SCALE_LOW/HIGH`                    | `0.8` / `4.5`                               | Search field width in degrees                                                                |
-| `ASTRO_PORTAL_SOLVE_CPU_LIMIT`                   | `90`                                        | Per-solve CPU limit in seconds                                                               |
-| `ASTRO_PORTAL_AUTH_MODE`                         | `disabled`                                  | `password` or `email-code` only when ready                                                   |
-| `ASTRO_PORTAL_DATABASE_PATH`                     | none                                        | Private SQLite database (required by the sign-in)                                            |
-| `ASTRO_PORTAL_SQLITE_LEASE`                      | on                                          | `off` lets a second process open the SQLite database                                         |
-| `ASTRO_PORTAL_BOOTSTRAP_SECRET`                  | none                                        | First-account secret, private and one-use                                                    |
-| `ASTRO_PORTAL_SIGN_IN_KEY`                       | none                                        | Base64 32-byte private key of the sign-in (codes, locks, recovery codes)                     |
-| `ASTRO_PORTAL_COOKIE_SECURE`                     | production default                          | Secure session cookies; `false` (private server of the local network only) allows plain http |
-| `ASTRO_PORTAL_CAPTURES_DIR`                      | `<runtime>/captures`                        | Private, per-tenant original capture bytes (capture uploads), outside the database           |
-| `ASTRO_PORTAL_STORAGE_QUOTA_BYTES`               | `0` (no allocation)                         | Total capture bytes a tenant may store; `0` refuses every upload                             |
-| `ASTRO_PORTAL_STORAGE_MAX_FILE_BYTES`            | `0` (no allocation)                         | Largest single capture file accepted; `0` refuses every upload                               |
+| Variable                                         | Default                                   | Purpose                                                                                                     |
+| ------------------------------------------------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `HOST`                                           | `0.0.0.0`                                 | Listen address                                                                                              |
+| `PORT`                                           | `8787`                                    | HTTP port                                                                                                   |
+| `ASTRO_PORTAL_IMAGES_DIR`                        | `examples/images`                         | Originals and previews                                                                                      |
+| `ASTRO_PORTAL_METADATA_DIR`                      | `examples/catalog`                        | JSON records                                                                                                |
+| `ASTRO_PORTAL_RUNTIME_DIR`                       | `.astro-portal`                           | Generated runtime data                                                                                      |
+| `ASTRO_PORTAL_STELLARIUM_DIR`                    | `<catalog>/stellarium-previews`           | Sky maps                                                                                                    |
+| `ASTRO_PORTAL_REDACT_LOCATIONS`                  | `false`                                   | Removes locations and GPS from the public API                                                               |
+| `ASTRO_PORTAL_WEATHER_FALLBACK`                  | `met-norway`                              | Backup weather provider; `disabled` opts out                                                                |
+| `ASTRO_PORTAL_MET_NORWAY_ENDPOINT`               | Locationforecast 2.0 `complete`           | MET Norway backup endpoint                                                                                  |
+| `ASTRO_PORTAL_MET_NORWAY_USER_AGENT`             | Astro Portal public repository identifier | Required MET Norway client identification                                                                   |
+| `ASTRO_PORTAL_SKY_QUALITY_ENDPOINT`              | LightPollutionMap WMS                     | Sky-brightness WMS endpoint                                                                                 |
+| `ASTRO_PORTAL_SKY_QUALITY_LAYER`                 | `PostGIS:SB_2025_raw`                     | Modelled sky-brightness layer                                                                               |
+| `ASTRO_PORTAL_SKY_QUALITY_SAMPLE_RADIUS_DEGREES` | `0.005`                                   | Radius around the rounded observing place                                                                   |
+| `ASTRO_PORTAL_SKY_TILE_MIRROR`                   | on                                        | `off` removes the offline pack's sky-backdrop component (HiPS tile mirror)                                  |
+| `ASTRO_PORTAL_SKY_TILE_MIRROR_DIR`               | `<runtime>/sky-tiles`                     | HiPS tile mirror disk cache (tiles, archives, `properties`)                                                 |
+| `ASTRO_PORTAL_SKY_CUTOUT_DIR`                    | `<runtime>/sky-cutouts`                   | Disk cache of the complete sky cutouts (`GET /v1/sky-cutout`)                                               |
+| `ASTRO_PORTAL_SKY_CUTOUT_DEADLINE_MS`            | `25000`                                   | How long a sky cutout request waits before answering `503` `sky_cutout_pending`                             |
+| `ASTRO_PORTAL_SKY_CUTOUT_SLOW_LOG_MS`            | `8000`                                    | From how long a sky cutout leaves one log line with the time of each step (`0`: every cut)                  |
+| `ASTRO_PORTAL_SKY_TILE_MIRROR_MAX_BYTES`         | `4294967296` (4 GiB)                      | HiPS tile mirror cache cap; LRU-evicted once exceeded                                                       |
+| `ASTRO_PORTAL_SKY_TILE_MIRROR_CONCURRENCY`       | `4`                                       | Concurrent CDS connections, shared by tiles and archives, every mirrored root                               |
+| `ASTRO_PORTAL_SKY_TILE_CUTOUT_SLOTS`             | half the concurrency (`2`)                | Of those, the slots only the sky cutouts may take; tiles and archives share the rest                        |
+| `ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_CONCURRENCY`   | `8`                                       | Concurrent requests to the extra root, apart from the surveys' slots                                        |
+| `ASTRO_PORTAL_SKY_TILE_BUILDER`                  | `process`                                 | `inline`: archives built on the event loop, not in a child process                                          |
+| `ASTRO_PORTAL_SKY_TILE_BUILDER_CPU_SHARE`        | `0.25`                                    | Share of one processor a background archive build may use                                                   |
+| `ASTRO_PORTAL_TARGET_FIELD_IMAGES`               | on                                        | `off` turns off the eyepiece view's field images (`/api/v1/targets/{id}/field-image`)                       |
+| `ASTRO_PORTAL_TARGET_FIELD_IMAGE_DIR`            | `<runtime>/target-field-images`           | Field images of the eyepiece view, cut from the sky-tile mirror's DSS2 tiles                                |
+| `ASTRO_PORTAL_TARGET_FIELD_IMAGE_DEADLINE_MS`    | `25000`                                   | Longest wait of a field image request; past it `503` with `Retry-After: 30`, the cut goes on                |
+| `ASTRO_PORTAL_UPSTREAM_USER_AGENT`               | Astro Portal public repository identifier | HiPS tile mirror's identification to the CDS                                                                |
+| `ASTRO_PORTAL_UPSTREAM_CONNECT_TIMEOUT_MS`       | `2500`                                    | Per-attempt connect timeout before falling over to the next mirrored root                                   |
+| `ASTRO_PORTAL_UPSTREAM_TIMEOUT_MS`               | `20000`                                   | Per-attempt overall timeout (connect and body); see SKY_TILES_MIRROR.md                                     |
+| `ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT`               | unset                                     | A download host's `/api/v1/sky-tiles/` asked before the survey roots; see SKY_TILES_MIRROR.md               |
+| `ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER`     | unset (every order)                       | Deepest order asked of the extra root, for example the deepest one its store holds; see SKY_TILES_MIRROR.md |
+| `ASTRO_PORTAL_ADMIN_ALLOWED_IPS`                 | empty                                     | IPs/CIDRs allowed in addition to localhost                                                                  |
+| `ASTRO_PORTAL_ASTROMETRY_INDEX_DIR`              | `<runtime>/astrometry/indexes`            | Astrometry.net indexes                                                                                      |
+| `ASTRO_PORTAL_HYG_CATALOG`                       | `examples/star-catalogue/hyg_v41.csv.gz`  | HYG v4.1 star catalog of the sky annotations (ships with the code, never fetched)                           |
+| `ASTRO_PORTAL_SOLVE_FIELD`                       | `solve-field`                             | Solver command                                                                                              |
+| `ASTRO_PORTAL_WCSINFO`                           | `wcsinfo`                                 | WCS reader command                                                                                          |
+| `ASTRO_PORTAL_PLOT_CONSTELLATIONS`               | `plot-constellations`                     | Extended-object catalog command                                                                             |
+| `ASTRO_PORTAL_SCALE_LOW/HIGH`                    | `0.8` / `4.5`                             | Search field width in degrees                                                                               |
+| `ASTRO_PORTAL_SOLVE_CPU_LIMIT`                   | `90`                                      | Per-solve CPU limit in seconds                                                                              |
+| `ASTRO_PORTAL_AUTH_MODE`                         | `disabled`                                | `password` or `email-code` only when ready                                                                  |
+| `ASTRO_PORTAL_DATABASE_PATH`                     | none                                      | Private SQLite database (required by the sign-in)                                                           |
+| `ASTRO_PORTAL_SQLITE_LEASE`                      | on                                        | `off` lets a second process open the SQLite database                                                        |
+| `ASTRO_PORTAL_BOOTSTRAP_SECRET`                  | none                                      | First-account secret, private and one-use                                                                   |
+| `ASTRO_PORTAL_SIGN_IN_KEY`                       | none                                      | Base64 32-byte private key of the sign-in (codes, locks, recovery codes)                                    |
+| `ASTRO_PORTAL_COOKIE_SECURE`                     | production default                        | Secure session cookies; `false` (private server of the local network only) allows plain http                |
+| `ASTRO_PORTAL_CAPTURES_DIR`                      | `<runtime>/captures`                      | Private, per-tenant original capture bytes (capture uploads), outside the database                          |
+| `ASTRO_PORTAL_STORAGE_QUOTA_BYTES`               | `0` (no allocation)                       | Total capture bytes a tenant may store; `0` refuses every upload                                            |
+| `ASTRO_PORTAL_STORAGE_MAX_FILE_BYTES`            | `0` (no allocation)                       | Largest single capture file accepted; `0` refuses every upload                                              |
 
 Copy `.env.example` to `.env.local` for development. For a system service, use
 an environment file readable only by the service account.
@@ -112,13 +120,10 @@ The stars of the gallery's sky annotations come from the HYG v4.1 catalog,
 © David Nash (astronexus.com), licensed
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 (<https://github.com/astronexus/HYG-Database>); the annotations drawn from it
-are an adaptation under the same licence. When `ASTRO_PORTAL_HYG_CATALOG` is
-missing, the server fetches the file (34 MB) from that repository at a fixed
-commit when it starts, checks its SHA-256 and keeps it where the setting
-points. Set `ASTRO_PORTAL_HYG_DOWNLOAD=off` to place `hygdata_v41.csv` there
-yourself (as `hyg_v41.csv`), or run `npm run install:hyg-catalog` before the
-start. Without the file the annotations hold the catalog's objects only and
-the viewer says so.
+are an adaptation under the same licence. The file (34 MB) ships with the code
+in `examples/star-catalogue/hyg_v41.csv.gz`, with its credits: the server fetches
+nothing. `ASTRO_PORTAL_HYG_CATALOG` points at another copy. Without the file
+the annotations hold the catalog's objects only and the viewer says so.
 
 ## Captures (`POST /v1/uploads`, `GET /v1/captures`)
 

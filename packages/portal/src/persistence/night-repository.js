@@ -5,6 +5,7 @@ import { sessionRowById } from "./observation-session-repository.js";
 import { listLivePlaces } from "./place-repository.js";
 import { parseJson, planRowFor } from "./planner-state-repository.js";
 import { publishChange } from "../api/change-bus.js";
+import { solutionReachesSql } from "./sky-solution-repository.js";
 
 // "Session" here is always an OBSERVATION session — the night; see the
 // naming note at the top of observation-session-repository.js.
@@ -483,13 +484,16 @@ export async function createNightRepository({
     /**
      * The rows « what is online for a night » is built from
      * (`../sessions/night-online.js`): the night's captures with their
-     * targets, every image of each (main first) with whether a sky
-     * solution exists for it, and the designations of the targets named.
+     * targets, every image of each (main first) with whether it has a sky
+     * solution, of its own or inherited (`solutionReachesSql`), the files
+     * attached to each, and the designations of the targets named.
      */
     async onlineRows({ tenantId, sessionId }) {
       const captures = (
         await db.query(
-          `SELECT id, stage, visibility, status, created_at FROM captures
+          `SELECT id, stage, visibility, status, created_at, series_json,
+                  generated_title_json, target_main
+           FROM captures
            WHERE tenant_id = ? AND session_id = ?
            ORDER BY created_at, id`,
           [tenantId, sessionId],
@@ -511,9 +515,13 @@ export async function createNightRepository({
             await db.query(
               `SELECT v.id, v.capture_id, v.sha256, v.byte_size, v.original_name,
                       v.source, v.is_main, v.created_at,
-                      CASE WHEN s.image_id IS NULL THEN 0 ELSE 1 END AS solved
+                      CASE WHEN EXISTS (
+                        SELECT 1 FROM capture_sky_solutions s
+                        JOIN capture_variants d ON d.id = s.image_id
+                        WHERE s.capture_id = v.capture_id
+                          AND ${solutionReachesSql(dialect, { receiver: "v" })}
+                      ) THEN 1 ELSE 0 END AS solved
                FROM capture_variants v
-               LEFT JOIN capture_sky_solutions s ON s.image_id = v.id
                WHERE v.tenant_id = ? AND v.capture_id IN (${marks})
                  AND v.role IS NULL
                ORDER BY v.is_main DESC, v.created_at, v.id`,
@@ -521,7 +529,21 @@ export async function createNightRepository({
             )
           ).rows
         : [];
-      return { captures, targets, images };
+      // The files attached to the captures (the linear file), with their
+      // digests: never images.
+      const attachments = ids.length
+        ? (
+            await db.query(
+              `SELECT id, capture_id, role, sha256, byte_size, original_name,
+                      created_at
+               FROM capture_attachments
+               WHERE tenant_id = ? AND capture_id IN (${marks})
+               ORDER BY created_at DESC, id DESC`,
+              [tenantId, ...ids],
+            )
+          ).rows
+        : [];
+      return { captures, targets, images, attachments };
     },
 
     /** Designations of the targets named, by identifier (catalogue or personal targets of the space). */

@@ -457,7 +457,13 @@ export function instrumentTargetLine(summary, card, locale = "en") {
  * « Instrument ».
  */
 export const withoutInstrumentSamples = (entries) =>
-  (entries ?? []).filter((event) => event?.type !== "device_instrument");
+  (entries ?? []).filter(
+    (event) =>
+      event?.type !== "device_instrument" &&
+      // METEO-SESSION-01: nor is the weather frozen in the session (read by
+      // the phone's frise) an entry of the journal.
+      event?.type !== "weather_snapshot",
+  );
 
 const CHART = { width: 1000, height: 212, left: 46, right: 12 };
 

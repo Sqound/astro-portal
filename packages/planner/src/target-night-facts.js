@@ -1,7 +1,7 @@
 import { moonHorizontalTrack, planNightGeometry } from "./planner.js";
 import { plannerPointConstraint, visibilityWindows } from "./constraints.js";
 import {
-  horizonAltitude,
+  horizonVisibilityAltitude,
   normaliseHorizonMask,
 } from "portal/planner/horizon-mask.js";
 import {
@@ -122,7 +122,9 @@ export function targetNightFactsAndSamples({
     moonSeparation: point.moonSeparation,
     ...plannerPointConstraint({
       point,
-      profileAltitude: mask.enabled ? horizonAltitude(mask, point.azimuth) : 0,
+      profileAltitude: mask.enabled
+        ? horizonVisibilityAltitude(mask, point.azimuth)
+        : 0,
       horizonEnabled: Boolean(mask.enabled),
       minAltitude,
       moonSeparationMinimum,
@@ -347,7 +349,7 @@ export function visibleThatNight({
         if (at < fromMs || at > toMs || point.altitude < minimum) continue;
         if (
           mask.enabled &&
-          point.altitude < horizonAltitude(mask, point.azimuth)
+          point.altitude < horizonVisibilityAltitude(mask, point.azimuth)
         )
           continue;
         if (best === null || point.altitude > best.altitude) best = point;

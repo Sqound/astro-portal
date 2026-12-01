@@ -786,7 +786,13 @@ export function ScoreSheet({
   onClose,
   nowMs = null,
   before = null,
+  toHourly = false,
 }) {
+  // Opened from "Voir l'heure par heure" of the small ≈ sheet: the sheet
+  // opens at its hourly section.
+  useEffect(() => {
+    if (toHourly) scrollToHourly();
+  }, [toHourly]);
   return (
     <WebDialog
       className="tonight-verdict-dialog"
@@ -816,8 +822,132 @@ export function ScoreSheet({
   );
 }
 
-/** The sheet's title: the level's shape, the word and the score. */
+/** The hourly section of the note's sheet, brought into view. */
+function scrollToHourly() {
+  if (typeof document === "undefined") return;
+  document
+    .querySelector('.tonight-score-sheet [data-section="hourly"]')
+    ?.scrollIntoView({ block: "start" });
+}
+
+/**
+ * The small ≈ after the title of the night's note, drawn only when the
+ * weather models split (`sigil` of the words). A text character in a thin
+ * ring, in the colour of warnings; the zone that answers a touch is 44 × 44.
+ */
+export function NightSigilButton({ sigil, onClick, testId = "tonight-sigil" }) {
+  return (
+    <button
+      type="button"
+      className="tonight-sigil"
+      data-testid={testId}
+      aria-label={sigil.label}
+      onClick={onClick}
+    >
+      <span aria-hidden="true">≈</span>
+    </button>
+  );
+}
+
+/** The content of the sheet of the small ≈ (also what the captures render). */
+export function SigilSheetBody({ sheet }) {
+  return (
+    <div className="tonight-sigil-sheet" data-testid="tonight-sigil-sheet">
+      {sheet.phrase ? (
+        <p className="tonight-sigil-phrase" data-testid="tonight-sigil-phrase">
+          {sheet.phrase}
+        </p>
+      ) : null}
+      <section data-testid="tonight-sigil-models">
+        <h3>{sheet.models.heading}</h3>
+        <p>{sheet.models.count}</p>
+        <p className="tonight-sigil-dots" aria-hidden="true">
+          {Array.from({ length: sheet.models.total }, (_, index) => (
+            <span
+              key={index}
+              className={index < sheet.models.usable ? "is-usable" : ""}
+            />
+          ))}
+        </p>
+        <p data-testid="tonight-sigil-optimist">{sheet.models.optimist}</p>
+        <p data-testid="tonight-sigil-pessimist">{sheet.models.pessimist}</p>
+      </section>
+      {sheet.why ? (
+        <section data-testid="tonight-sigil-why">
+          <h3>{sheet.why.heading}</h3>
+          <p>{sheet.why.text}</p>
+        </section>
+      ) : null}
+      {sheet.todo ? (
+        <section data-testid="tonight-sigil-do">
+          <h3>{sheet.todo.heading}</h3>
+          <p>{sheet.todo.text}</p>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The sheet of the small ≈: the phrase in the direction the night may turn,
+ * what the models say, why the score stays cautious, what to do, and the two
+ * buttons. `onCalc` (from the card) opens the note's sheet; without it (from
+ * the note's own header) the button is not drawn.
+ */
+export function SigilSheet({ sigil, closeLabel, onClose, onHourly, onCalc }) {
+  const sheet = sigil.sheet;
+  return (
+    <WebDialog
+      className="tonight-sigil-dialog"
+      closeLabel={closeLabel}
+      closeOnBackdrop
+      focusTitle
+      title={
+        <span className="tonight-sigil-title">
+          <span className="tonight-sigil-glyph" aria-hidden="true">
+            ≈
+          </span>
+          <span>{sheet.title}</span>
+        </span>
+      }
+      ariaLabel={sheet.title}
+      onClose={onClose}
+      footer={
+        <>
+          <button
+            type="button"
+            className="btn-secondary"
+            data-testid="tonight-sigil-hourly"
+            onClick={onHourly}
+          >
+            {sheet.hourly}
+          </button>
+          {onCalc ? (
+            <button
+              type="button"
+              className="btn-tertiary"
+              data-testid="tonight-sigil-calc"
+              onClick={onCalc}
+            >
+              {sheet.calc}
+            </button>
+          ) : null}
+        </>
+      }
+      footerClassName="tonight-sigil-footer"
+    >
+      <SigilSheetBody sheet={sheet} />
+    </WebDialog>
+  );
+}
+
+/**
+ * The sheet's title: the level's shape, the word and the score, then the
+ * small ≈ when the models split; a touch on it opens its sheet over this one
+ * (no "Le calcul de la note" button: this is it).
+ */
 export function ScoreSheetTitle({ sheet }) {
+  const [sigilOpen, setSigilOpen] = useState(false);
   return (
     <span className="tonight-score-title" data-testid="tonight-score-title">
       {sheet.level ? <VerdictShape level={sheet.level} /> : null}
@@ -826,6 +956,24 @@ export function ScoreSheetTitle({ sheet }) {
         {sheet.score}
         <span>/100</span>
       </span>
+      {sheet.sigil ? (
+        <NightSigilButton
+          sigil={sheet.sigil}
+          testId="tonight-score-sigil"
+          onClick={() => setSigilOpen(true)}
+        />
+      ) : null}
+      {sheet.sigil && sigilOpen ? (
+        <SigilSheet
+          sigil={sheet.sigil}
+          closeLabel={sheet.close}
+          onClose={() => setSigilOpen(false)}
+          onHourly={() => {
+            setSigilOpen(false);
+            scrollToHourly();
+          }}
+        />
+      ) : null}
     </span>
   );
 }
@@ -852,14 +1000,6 @@ export function ScoreSheetBody({
       data-level={sheet.level || undefined}
     >
       <p className="tonight-score-sentence">{sheet.sentence}</p>
-      {sheet.uncertain ? (
-        <p
-          className="tonight-score-uncertain"
-          data-testid="tonight-score-uncertain"
-        >
-          {sheet.uncertain.why}
-        </p>
-      ) : null}
       {before}
       {measured ? (
         <p
@@ -1250,6 +1390,11 @@ export function VerdictSection({
   conditions = null,
 }) {
   const [open, setOpen] = useState(false);
+  // The small ≈ after the title: its sheet, from the card (with the button
+  // that opens the note's sheet); `toHourly` opens the note's sheet at its
+  // hourly section.
+  const [sigilOpen, setSigilOpen] = useState(false);
+  const [toHourly, setToHourly] = useState(false);
   const nowMs = useMinuteNow(now);
   useForecastRetry(onRetry);
   const verdict = words.verdict;
@@ -1339,7 +1484,7 @@ export function VerdictSection({
         type="button"
         className="tonight-verdict-hit"
         data-testid="tonight-verdict-card"
-        aria-label={`${verdict.title}, ${verdict.score}/100, ${verdict.word}${verdict.uncertain ? ` (${verdict.uncertainWord})` : ""}. ${verdict.sentence || ""}`}
+        aria-label={`${verdict.title}, ${verdict.score}/100, ${verdict.word}. ${verdict.sentence || ""}`}
         aria-description={verdict.hint}
         onClick={() => setOpen(true)}
       />
@@ -1359,18 +1504,20 @@ export function VerdictSection({
         <span className="tonight-verdict-figure-out">/100</span>
       </p>
       <div className="tonight-verdict-body">
-        <div className="tonight-verdict-text" aria-hidden="true">
-          <p className="tonight-verdict-word">{verdict.word}</p>
-          {verdict.uncertain && (
-            <p
-              className="tonight-verdict-uncertain"
-              data-testid="tonight-verdict-uncertain"
-              title={verdict.uncertainInfo}
-            >
-              {verdict.uncertainWord}
-            </p>
-          )}
-          <p className="tonight-verdict-sentence">{verdict.sentence}</p>
+        <div className="tonight-verdict-text">
+          <p className="tonight-verdict-word">
+            <span aria-hidden="true">{verdict.word}</span>
+            {verdict.sigil ? (
+              <NightSigilButton
+                sigil={verdict.sigil}
+                testId="tonight-verdict-sigil"
+                onClick={() => setSigilOpen(true)}
+              />
+            ) : null}
+          </p>
+          <p className="tonight-verdict-sentence" aria-hidden="true">
+            {verdict.sentence}
+          </p>
         </div>
         {slot && slotAction ? (
           <p
@@ -1421,12 +1568,33 @@ export function VerdictSection({
           <path d="M12 8h.01" />
         </svg>
       </button>
+      {verdict.sigil && sigilOpen ? (
+        <SigilSheet
+          sigil={verdict.sigil}
+          closeLabel={verdict.dialog.close}
+          onClose={() => setSigilOpen(false)}
+          onHourly={() => {
+            setSigilOpen(false);
+            setToHourly(true);
+            setOpen(true);
+          }}
+          onCalc={() => {
+            setSigilOpen(false);
+            setToHourly(false);
+            setOpen(true);
+          }}
+        />
+      ) : null}
       {open ? (
         <ScoreSheet
           sheet={verdict.dialog}
           locale={locale}
           nowMs={nowMs}
-          onClose={() => setOpen(false)}
+          toHourly={toHourly}
+          onClose={() => {
+            setOpen(false);
+            setToHourly(false);
+          }}
           before={
             // The link "Voir les
             // conditions à {lieu}" became an access card — calendar icon,

@@ -46,6 +46,13 @@ export async function requireOwnerCaptureService() {
           transaction,
           removed,
         ),
+      // « Regrouper »: what the team keeps about a capture that goes follows
+      // the capture its images came back to.
+      captureMerged: (transaction, merged) =>
+        serviceExtension("gallery.moderation")?.captureMerged?.(
+          transaction,
+          merged,
+        ),
       ...(noticeDays() === undefined ? {} : { noticeDays: noticeDays() }),
       // Listing the tab queues the space's captures left without a
       // thumbnail and a check.
@@ -85,6 +92,38 @@ export async function replayCaptureFileDeletions({ log, at } = {}) {
     log?.warn?.(
       "captures.files.replayed",
       `The pending deletions of files were not tried (${error.message}).`,
+    );
+    return null;
+  }
+}
+
+/**
+ * At each start: the captures whose main image is a linear render of Astro
+ * Sync (« Sans traitement » sent alone), which the reclassification of the
+ * linear renders into files left as they are (migration 135: a capture keeps
+ * a main image), named in the log for an administrator to look at. Logs,
+ * never throws. Nothing without a database.
+ */
+export async function reportLinearMainImages({ log } = {}) {
+  if (
+    !process.env.ASTRO_PORTAL_DATABASE_PATH &&
+    !process.env.ASTRO_PORTAL_DATABASE_URL
+  )
+    return null;
+  try {
+    const found = await (await requireOwnerCaptureService()).linearMainImages();
+    if (found.length)
+      log?.warn?.(
+        "captures.linear_main_image",
+        `${found.length} capture(s) keep a linear render as their main image (not reclassified into a file): ${found
+          .map((image) => `${image.tenantId}/${image.captureId}`)
+          .join(", ")}.`,
+      );
+    return found;
+  } catch (error) {
+    log?.warn?.(
+      "captures.linear_main_image",
+      `The captures whose main image is a linear render were not read (${error.message}).`,
     );
     return null;
   }

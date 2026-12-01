@@ -3,6 +3,7 @@
   "id": "season-constellations",
   "sheetOrder": 2,
   "kind": "written",
+  "keepOrder": true,
   "level": "curious",
   "observingModes": ["naked", "binoculars"],
   "estimatedMinutes": 40,

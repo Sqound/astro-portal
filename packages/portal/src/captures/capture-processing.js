@@ -44,9 +44,12 @@ import { isProductionHost } from "../mail/test-inbox.js";
 import { captureStore } from "../uploads/capture-store.js";
 import { recordProposals } from "./capture-metadata.js";
 import {
+  loadSharp,
   readImageDimensions,
   writeThumbnail,
 } from "../uploads/derived-images.js";
+
+import { runHeavyWork } from "../heavy-work/gate.js";
 
 const STATE = Symbol.for("astro-portal.capture-processing");
 
@@ -105,7 +108,9 @@ async function work(state) {
     while (state.jobs.size && !state.paused) {
       const [key, job] = state.jobs.entries().next().value;
       try {
-        await job.run();
+        // Accepted already: it waits for a place of the process's gate of
+        // heavy work, never refused (`portal/heavy-work/gate.js`).
+        await runHeavyWork("capture", () => job.run(), { background: true });
       } catch {
         // A job reports its own failures; the queue never stops on one.
       } finally {
@@ -200,7 +205,35 @@ export const skyWithoutCheck = async () => ({
  * message, context)` receives what happened. Answers `{ thumbnail,
  * result, written }`.
  */
-export async function processCapture({
+export async function processCapture(job) {
+  const started = performance.now();
+  // `sharp` set for the processing (no cache, one thread) before the first
+  // image of the process is read; a server without it processes nothing
+  // of an image anyway.
+  await loadSharp().catch(() => null);
+  try {
+    return await processImage(job);
+  } finally {
+    // One line per image, with the memory the process holds after it: the
+    // container's limit is read against it (`rss`), and the time it took.
+    const memory = process.memoryUsage();
+    try {
+      job.log?.("info", "captures.processed", "An image was processed.", {
+        captureId: job.capture?.id ?? null,
+        ...(job.variant && !job.variant.main
+          ? { variantId: job.variant.id }
+          : {}),
+        milliseconds: Math.round(performance.now() - started),
+        rssBytes: memory.rss,
+        heapUsedBytes: memory.heapUsed,
+      });
+    } catch {
+      // Logging never stops the processing.
+    }
+  }
+}
+
+async function processImage({
   store,
   tenantId,
   capture,
@@ -349,7 +382,10 @@ async function processMainImage({
     });
   }
   let verdict = null;
-  if (current.checks?.automatic == null) {
+  // Read again after the thumbnail: a check written meanwhile (the verdict
+  // a kept composite inherits, `capture-composite.js`) is not run over.
+  const fresh = await store.getCaptureById(tenantId, current.id);
+  if ((fresh ?? current).checks?.automatic == null) {
     try {
       if (!original) throw new Error("original unavailable");
       verdict = await check({
@@ -537,6 +573,13 @@ async function processVariant({
  * upload, `pickUpPending({ tenantId })` for the captures left without a
  * result (every space when `tenantId` is absent). `store` is a capture
  * repository on the process's driver.
+ *
+ * `claims` (`heavy-work/kinds-captures.js`, `createCaptureClaims`) is given
+ * when several processes share the work (PostgreSQL, role `worker`): each
+ * image is then claimed in the database once a place of the gate is had,
+ * before it is processed, and an image another process holds, or whose
+ * attempts are spent, is passed over. Without it (the default, role `all`)
+ * the processing is the process's own, as it always was.
  */
 export function createCaptureProcessor({
   store,
@@ -546,6 +589,7 @@ export function createCaptureProcessor({
   // Whether a team checks the captures (a function, read for each capture, or
   // a boolean): without one the check is not run and every capture is the sky.
   checked = true,
+  claims = null,
 } = {}) {
   if (!store) throw new Error("The capture processing needs a repository.");
   const report = (level, event, message, context) => {
@@ -554,6 +598,62 @@ export function createCaptureProcessor({
     } catch {
       // Logging never stops the processing.
     }
+  };
+  const processNow = async (tenantId, capture, variant) => {
+    try {
+      await processOne({
+        store,
+        tenantId,
+        capture,
+        ...(variant ? { variant } : {}),
+        ...(settings ? { settings } : {}),
+        ...((typeof checked === "function" ? checked() : checked)
+          ? {}
+          : { check: skyWithoutCheck }),
+        log: report,
+      });
+      return null;
+    } catch (error) {
+      report("warning", "captures.processing", "A capture was not processed.", {
+        captureId: capture.id,
+        message: String(error?.message || error).slice(0, 200),
+      });
+      return error;
+    }
+  };
+  // The image a job names, for its claim: an alternative image's own
+  // digest, or the capture's (read again when the job names the capture by
+  // its id only). `null`: the capture is gone, nothing to claim.
+  const digestOf = async (tenantId, capture, variant) => {
+    if (variant && !variant.main) return variant.sha256 ?? null;
+    if (capture.sha256) return capture.sha256;
+    return (await store.getCaptureById(tenantId, capture.id))?.sha256 ?? null;
+  };
+  const processClaimed = async (tenantId, capture, variant) => {
+    const sha256 = await digestOf(tenantId, capture, variant);
+    if (!sha256) return;
+    const claim = await claims.claim({
+      tenantId,
+      sha256,
+      captureId: capture.id,
+      variantId: variant && !variant.main ? variant.id : null,
+    });
+    // Held by another process, or its attempts spent: passed over.
+    if (!claim) return;
+    const error = await processNow(tenantId, capture, variant);
+    const finished = await claims.finish(claim, { error });
+    if (finished?.state === "given_up")
+      report(
+        "warning",
+        "captures.processing.given_up",
+        "An image is no longer processed: its attempts are spent.",
+        {
+          tenantId,
+          captureId: capture.id,
+          attempts: finished.attempts,
+          message: String(error?.message || error).slice(0, 200),
+        },
+      );
   };
   const enqueue = (tenantId, capture, variant = null) =>
     queueCaptureProcessing(
@@ -564,31 +664,11 @@ export function createCaptureProcessor({
             ? `${capture.id}\u0000${variant.id}`
             : capture.id,
       },
-      async () => {
-        try {
-          await processOne({
-            store,
-            tenantId,
-            capture,
-            ...(variant ? { variant } : {}),
-            ...(settings ? { settings } : {}),
-            ...((typeof checked === "function" ? checked() : checked)
-              ? {}
-              : { check: skyWithoutCheck }),
-            log: report,
-          });
-        } catch (error) {
-          report(
-            "warning",
-            "captures.processing",
-            "A capture was not processed.",
-            {
-              captureId: capture.id,
-              message: String(error?.message || error).slice(0, 200),
-            },
-          );
-        }
-      },
+      claims
+        ? () => processClaimed(tenantId, capture, variant)
+        : async () => {
+            await processNow(tenantId, capture, variant);
+          },
     );
   const pickUpPending = async ({ tenantId = null, limit = 200 } = {}) => {
     const pending = await store.listPendingChecks({ tenantId, limit });
@@ -602,6 +682,21 @@ export function createCaptureProcessor({
         limit,
       }))
         if (enqueue(item.tenantId, { id: item.captureId }, item.variant))
+          queued += 1;
+    // And the images whose size was never read, checked or not: processing
+    // is idempotent (thumbnail, size; the check only while it has none).
+    if (typeof store.listPendingDimensions === "function")
+      for (const item of await store.listPendingDimensions({
+        tenantId,
+        limit,
+      }))
+        if (
+          enqueue(
+            item.tenantId,
+            { id: item.captureId },
+            item.variant.main ? null : item.variant,
+          )
+        )
           queued += 1;
     return queued;
   };
@@ -617,6 +712,8 @@ export function createCaptureProcessor({
      */
     async recheck({ tenantId = null } = {}) {
       const cleared = await store.clearAutomaticChecks({ tenantId });
+      // The images processed before are taken again, at once.
+      if (claims) await claims.clear({ tenantId });
       const queued = await pickUpPending({ tenantId, limit: 500 });
       return { ...cleared, queued };
     },

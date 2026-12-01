@@ -49,6 +49,9 @@ export const flowMessagesDe = {
   review_zenith: "Sicherheitsgrenze nahe dem Zenit",
   review_meridian: "Sicherheitsgrenze am Meridian",
   review_cables: "Azimutgrenze der Montierung",
+  review_limitZone: "gemessene Grenzzone der Montierung",
+  review_limitsPending:
+    "gemessene Grenzen noch nicht empfangen: Zenit und Kabelsektor angewendet",
   "review_wind-over-tolerance": "Böen über der Toleranz deiner Montierung",
   "review_wind-near-tolerance": "Böen nahe der Grenze deiner Montierung",
   "review_outside-night-span": "außerhalb des gewählten Zeitraums der Nacht",
@@ -136,6 +139,7 @@ export const flowMessagesDe = {
   horizonSurveyed: "Erfasst",
   horizonToSurvey: "Noch zu erfassen",
   horizonSurveyedOn: "Erfasst am {date}",
+  horizonUncertain: "Unsicher",
   horizonSectorsLegend: "Horizontsektoren",
   oldMasks: "Ältere Maske zuordnen",
   oldMasksHelp:

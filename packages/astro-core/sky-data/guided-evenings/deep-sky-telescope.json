@@ -83,7 +83,11 @@
           "target": "openngc-ngc3031",
           "designation": "M81"
         },
-        { "id": "mizar", "type": "brightStar", "target": "hip:65378" },
+        {
+          "id": "mizar",
+          "type": "brightStar",
+          "target": "hip:65378"
+        },
         {
           "id": "m51",
           "type": "deepSky",
@@ -168,7 +172,8 @@
           "id": "m17",
           "type": "deepSky",
           "target": "openngc-ngc6618",
-          "designation": "M17"
+          "designation": "M17",
+          "withPrevious": true
         },
         {
           "id": "m8",
@@ -208,7 +213,11 @@
           "target": "openngc-ngc0224",
           "designation": "M31"
         },
-        { "id": "almach", "type": "brightStar", "target": "hip:9640" },
+        {
+          "id": "almach",
+          "type": "brightStar",
+          "target": "hip:9640"
+        },
         {
           "id": "m33",
           "type": "deepSky",
@@ -313,9 +322,14 @@
           "id": "ngc-3372",
           "type": "deepSky",
           "target": "openngc-ngc3372",
-          "designation": "NGC 3372"
+          "designation": "NGC 3372",
+          "withPrevious": true
         },
-        { "id": "acrux", "type": "brightStar", "target": "hip:60718" },
+        {
+          "id": "acrux",
+          "type": "brightStar",
+          "target": "hip:60718"
+        },
         {
           "id": "ngc-4755",
           "type": "deepSky",
@@ -332,7 +346,8 @@
           "id": "ngc-5128",
           "type": "deepSky",
           "target": "openngc-ngc5128",
-          "designation": "NGC 5128"
+          "designation": "NGC 5128",
+          "withPrevious": true
         },
         {
           "id": "m83",
@@ -376,7 +391,8 @@
           "id": "m7",
           "type": "deepSky",
           "target": "openngc-ngc6475",
-          "designation": "M7"
+          "designation": "M7",
+          "withPrevious": true
         },
         {
           "id": "ngc-6397",
@@ -400,7 +416,8 @@
           "id": "m17",
           "type": "deepSky",
           "target": "openngc-ngc6618",
-          "designation": "M17"
+          "designation": "M17",
+          "withPrevious": true
         },
         {
           "id": "m11",
@@ -450,7 +467,8 @@
           "id": "ngc-288",
           "type": "deepSky",
           "target": "openngc-ngc0288",
-          "designation": "NGC 288"
+          "designation": "NGC 288",
+          "withPrevious": true
         },
         {
           "id": "ngc-55",
@@ -468,7 +486,8 @@
           "id": "ngc-362",
           "type": "deepSky",
           "target": "openngc-ngc0362",
-          "designation": "NGC 362"
+          "designation": "NGC 362",
+          "withPrevious": true
         },
         {
           "id": "ngc-292",

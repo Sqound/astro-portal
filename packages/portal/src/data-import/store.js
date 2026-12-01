@@ -10,6 +10,7 @@ import {
   normalizedPlanFields,
   parseJson,
   replacePlanItems,
+  storedClosedAs,
 } from "../persistence/planner-state-repository.js";
 import { emptyExisting, skyMeasureKey } from "./plan.js";
 
@@ -83,15 +84,18 @@ export async function existingForImport(driver, tenantId, identifiers) {
   // The plans that fill a night or a slot of the space's offer: the same
   // selection the plan service makes before it refuses a plan beyond its
   // limit (`refuseBeyondPlanLimit`).
+  // A pending plan closed on a device (`closedAs`) keeps its slot of the
+  // guard but no longer holds its night.
   existing.nightPlans = (
     await driver.query(
-      "SELECT id, plan_date, status FROM plans WHERE tenant_id = ? AND status IN (?, ?, ?) AND deleted_at IS NULL AND guided_evening = 0",
-      [tenantId, "pending", "executed", "partial"],
+      "SELECT id, plan_date, status, settings_json FROM plans WHERE tenant_id = ? AND status = ? AND deleted_at IS NULL AND guided_evening = 0",
+      [tenantId, "pending"],
     )
   ).rows.map((row) => ({
     id: row.id,
     date: String(row.plan_date ?? "").slice(0, 10),
     status: row.status,
+    closedAs: storedClosedAs(row.settings_json) ?? undefined,
   }));
   for (const row of await rowsIn(
     driver,

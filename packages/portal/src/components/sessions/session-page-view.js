@@ -7,6 +7,7 @@ import { message } from "../../i18n.js";
 import { clockText, durationText } from "../../written-forms.js";
 import { sessionSpanMinutes } from "../../session-figures.js";
 import { causeLabel } from "./night-summary-view.js";
+import { conditionPayloadSentence } from "./condition-facts.js";
 import { integrationText, say, utcClock } from "./night-detail-view.js";
 import {
   measuredShootingText,
@@ -435,6 +436,7 @@ export function reportText(report, locale, zone = null) {
   if (report.kind === "sky")
     return [
       SKY_KEY[report.sky] ? message(locale, SKY_KEY[report.sky]) : null,
+      conditionPayloadSentence(report.payload, locale) || null,
       report.text,
     ]
       .filter(Boolean)

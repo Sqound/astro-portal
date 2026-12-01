@@ -40,9 +40,9 @@ function notFound() {
  * The galleries never serve the original (their routes serve `shared.jpg`).
  *
  * `?variant=thumbnail` serves the capture's thumbnail instead — WebP,
- * reduced, without metadata, written after the upload — and answers 404
- * while the capture has none (a file that cannot have one, or one not
- * processed yet).
+ * reduced, without metadata, written after the upload —, its shared copy
+ * while the thumbnail is not written yet and the copy is, and 404 while
+ * neither is (a file that cannot have one, or one not processed yet).
  *
  * `?variant=preview` serves the copy without location a gallery serves —
  * JPEG, 4096 px at most, written at the first need — which the owner's
@@ -96,5 +96,7 @@ export async function GET(request, { params }) {
   });
   if (download)
     headers["Content-Disposition"] = attachmentDisposition(media.originalName);
-  return capturedFileResponse(reference, headers, request);
+  return capturedFileResponse(reference, headers, request, undefined, {
+    turn: media.orientation ?? 0,
+  });
 }

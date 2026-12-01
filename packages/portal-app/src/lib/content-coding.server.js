@@ -142,13 +142,27 @@ export function encodedDocument(document, coding) {
  * against [request]'s `Accept-Encoding`, `304` when `If-None-Match` names any
  * of its representations. [headers] are the route's own (`Cache-Control`).
  */
-export async function negotiatedJsonResponse(request, document, headers) {
+export async function negotiatedJsonResponse(
+  request,
+  document,
+  headers,
+  trace = null,
+) {
   const coding = preferredContentCoding(request.headers.get("accept-encoding"));
   const etag = codedEtag(document.etag, coding);
   const common = { ...headers, ETag: etag, Vary: "Accept-Encoding" };
-  if (etagMatchesAnyCoding(request.headers.get("if-none-match"), document.etag))
+  if (
+    etagMatchesAnyCoding(request.headers.get("if-none-match"), document.etag)
+  ) {
+    trace?.set("status", 304);
+    trace?.set("bytes", 0);
+    trace?.set("coding", coding || "identity");
     return new Response(null, { status: 304, headers: common });
-  if (!coding)
+  }
+  if (!coding) {
+    trace?.set("status", 200);
+    trace?.set("bytes", document.json.length);
+    trace?.set("coding", "identity");
     return new Response(identityBody(document.json), {
       status: 200,
       headers: {
@@ -157,7 +171,12 @@ export async function negotiatedJsonResponse(request, document, headers) {
         "Content-Length": String(Buffer.byteLength(document.json)),
       },
     });
+  }
   const body = await encodedDocument(document, coding);
+  trace?.mark("compress");
+  trace?.set("status", 200);
+  trace?.set("bytes", body.length);
+  trace?.set("coding", coding);
   return new Response(body, {
     status: 200,
     headers: {

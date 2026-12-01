@@ -135,6 +135,28 @@ test("a message to the test domain is written as one JSON file and not sent", as
   });
 });
 
+test("a blind copy of a message to the test domain is kept in its file, and goes with any other message to the real sender", async () => {
+  await withDirectories(async (directories) => {
+    const sender = senderFor(stagingEnv(directories));
+    await sender.send({
+      ...message(`testeur@${DOMAIN}`),
+      bcc: "equipe@example.com",
+    });
+    const [name] = await readdir(directories.inbox);
+    const stored = JSON.parse(
+      await readFile(join(directories.inbox, name), "utf8"),
+    );
+    assert.equal(stored.bcc, "equipe@example.com");
+    assert.deepEqual(await readFakeMailbox(directories.mailbox), []);
+    await sender.send({
+      ...message("someone@example.com"),
+      bcc: "equipe@example.com",
+    });
+    const [real] = await readFakeMailbox(directories.mailbox);
+    assert.equal(real.bcc, "equipe@example.com");
+  });
+});
+
 test("every other address goes through the real sender unchanged, look-alikes included", async () => {
   await withDirectories(async (directories) => {
     const sender = senderFor(stagingEnv(directories));
@@ -271,6 +293,21 @@ test("the code is the one the service gave, else six digits of the text", () => 
     null,
   );
   assert.equal(extractCode({ text: undefined }), null);
+  // B06: the deletion e-mail writes its code in two groups of three.
+  assert.equal(
+    extractCode({ meta: {}, text: "Votre code : 149 617. Valable 1 h." }),
+    "149617",
+  );
+  assert.equal(extractCode({ meta: {}, text: "Code 149\u202f617" }), "149617");
+  assert.equal(extractCode({ meta: { code: "149 617" }, text: "" }), "149617");
+  assert.equal(
+    extractCode({ meta: {}, text: "il y a 12 345 6789 pièces" }),
+    null,
+  );
+  assert.equal(
+    extractCode({ meta: {}, text: "code 111111 puis 149 617" }),
+    "111111",
+  );
 });
 
 const staging = {

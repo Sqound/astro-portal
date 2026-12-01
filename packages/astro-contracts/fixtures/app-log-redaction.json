@@ -42,7 +42,7 @@
         "GET https://api.example.test/forecast?lat=45.12345&lon=-30.98765 failed"
       ],
       "id": "coordinate-in-url",
-      "result": "GET https://api.example.test/forecast?lat=[coord]&lon=[coord] failed"
+      "result": "GET https://[réseau]/forecast failed"
     },
     {
       "args": ["Place at 45°07' N 30°32' W"],
@@ -101,6 +101,171 @@
       "args": ["exposure 1234.5678 s"],
       "id": "large-decimal-kept",
       "result": "exposure 1234.5678 s"
+    },
+    {
+      "args": ["GET https://www.planastro.space/v1/health failed after 2.5 s"],
+      "id": "clean-hosted-address",
+      "result": "GET https://www.planastro.space/v1/health failed after 2.5 s"
+    },
+    {
+      "args": [
+        "GET https://portal.omnastro.space/api/v1/health then https://www.omnastro.space/fr/ and https://omnastro.space.example.com/x"
+      ],
+      "id": "the-new-domain-s-hosts-are-ours-too",
+      "result": "GET https://portal.omnastro.space/api/v1/health then https://www.omnastro.space/fr/ and https://[réseau]/x"
+    },
+    {
+      "args": [
+        "Sent :GR# then :Sr05:35:17# and :Sd+36*31:31#, answer :GT# 60.1#"
+      ],
+      "id": "clean-command-names",
+      "result": "Sent :GR# then :Sr05:35:17# and :Sd+36*31:31#, answer :GT# 60.1#"
+    },
+    {
+      "args": [
+        "POST https://box.example.test:8443/v1/app-logs?token=abc&q=Col failed"
+      ],
+      "id": "private-host-and-query",
+      "result": "POST https://[réseau]/v1/app-logs failed"
+    },
+    {
+      "args": ["Connection refused by seestar-3f9a.local:4700 and printer.lan"],
+      "id": "local-network-name",
+      "result": "Connection refused by [réseau]:4700 and [réseau]"
+    },
+    {
+      "args": ["SocketException: Failed host lookup: 'cloud.example.test'"],
+      "id": "failed-host-lookup",
+      "result": "SocketException: Failed host lookup: '[réseau]'"
+    },
+    {
+      "args": ["request lat=12.35 lon=65.43 alt=41 failed"],
+      "id": "coordinates-two-decimals-keyed",
+      "result": "request lat=[coord] lon=[coord] alt=41 failed"
+    },
+    {
+      "args": ["site latitude: 12 longitude: -65 refused"],
+      "id": "coordinates-whole-degree-keyed",
+      "result": "site latitude: [coord] longitude: [coord] refused"
+    },
+    {
+      "args": ["position 12,34567 and 65,43210 refused"],
+      "id": "coordinates-comma-decimals",
+      "result": "position [coord] and [coord] refused"
+    },
+    {
+      "args": ["site 12.35, 65.43 rejected"],
+      "id": "coordinates-pair-two-decimals",
+      "result": "site [coord] rejected"
+    },
+    {
+      "args": ["place 12d20m44s north"],
+      "id": "coordinates-letters-dms",
+      "result": "place [coord] north"
+    },
+    {
+      "args": [
+        "Cannot open /var/mobile/Containers/Data/Application/AAAA/Documents/night.fits"
+      ],
+      "id": "path-container",
+      "result": "Cannot open [chemin]"
+    },
+    {
+      "args": ["(file:///home/someone/Projects/app/lib/main.dart:12:3)"],
+      "id": "path-user-folder",
+      "result": "([chemin])"
+    },
+    {
+      "args": ["Failed to read /data/user/0/space.example/files/queue.json"],
+      "id": "path-android",
+      "result": "Failed to read [chemin]"
+    },
+    {
+      "args": ["Failed to read C:\\Users\\someone\\AppData\\log.txt"],
+      "id": "path-windows",
+      "result": "Failed to read [chemin]"
+    },
+    {
+      "args": ["joined ssid=Maison_Wifi password=hunter2"],
+      "id": "wifi-name-keyed",
+      "result": "joined ssid=[réseau] password=[secret]"
+    },
+    {
+      "args": ["Wi-Fi Seestar-3f9a joined, DWARF_ab12 left"],
+      "id": "access-point-name",
+      "result": "Wi-Fi [réseau] joined, [réseau] left"
+    },
+    {
+      "args": ["Paired with Camille's iPhone and iPhone de Camille"],
+      "id": "device-owner-name",
+      "result": "Paired with [appareil] and [appareil]"
+    },
+    {
+      "args": ["deviceName: Camille MacBook, owner=camille"],
+      "id": "device-name-keyed",
+      "result": "deviceName: [appareil] MacBook, owner=[appareil]"
+    },
+    {
+      "args": [
+        ":St+12*34:56# :Sg-065*43# :Sev+0040.0# :SLO+50355684# :SLA+45549108#"
+      ],
+      "id": "lx200-place-frames",
+      "result": ":St[lieu]# :Sg[lieu]# :Sev[lieu]# :SLO[lieu]# :SLA[lieu]#"
+    },
+    {
+      "args": [":SL 22:46:00# :SG-09:00# :SC11/18/26# :SUT+1234567890123#"],
+      "id": "lx200-time-frames",
+      "result": ":SL[heure]# :SG[heure]# :SC[heure]# :SUT[heure]#"
+    },
+    {
+      "args": [":St[lieu]# :SL[heure]# :Sev[lieu]#"],
+      "id": "lx200-frames-idempotent",
+      "result": ":St[lieu]# :SL[heure]# :Sev[lieu]#"
+    },
+    {
+      "args": [
+        "PUT /api/v1/telescope/0/sitelatitude SiteLatitude=12.3456&ClientID=1"
+      ],
+      "id": "alpaca-site-form",
+      "result": "PUT /api/v1/telescope/0/sitelatitude SiteLatitude=[coord]&ClientID=1"
+    },
+    {
+      "args": ["{\"SiteLongitude\":65.4321,\"SiteElevation\":40}"],
+      "id": "alpaca-site-json",
+      "result": "{\"SiteLongitude\":[coord],\"SiteElevation\":[coord]}"
+    },
+    {
+      "args": [
+        "<newNumberVector device=\"Telescope Simulator\" name=\"GEOGRAPHIC_COORD\"><oneNumber name=\"LAT\">12.3456</oneNumber><oneNumber name=\"LONG\">65.4321</oneNumber><oneNumber name=\"ELEV\">40</oneNumber></newNumberVector>"
+      ],
+      "id": "indi-place-vector",
+      "result": "<newNumberVector device=\"Telescope Simulator\" name=\"GEOGRAPHIC_COORD\"><oneNumber name=\"LAT\">[lieu]</oneNumber><oneNumber name=\"LONG\">[lieu]</oneNumber><oneNumber name=\"ELEV\">[lieu]</oneNumber></newNumberVector>"
+    },
+    {
+      "args": [
+        "{\"id\":12,\"method\":\"set_user_location\",\"params\":{\"lon\":65.4321,\"lat\":12.3456,\"force\":true}}"
+      ],
+      "id": "seestar-set-location",
+      "result": "{\"id\":12,\"method\":\"set_user_location\",\"params\":\"[lieu]\"}"
+    },
+    {
+      "args": [
+        "{\"id\":13,\"method\":\"pi_set_time\",\"params\":[{\"year\":2026,\"mon\":11,\"day\":18,\"hour\":21,\"min\":4,\"sec\":5,\"time_zone\":\"Europe/Paris\"}]}"
+      ],
+      "id": "seestar-set-time",
+      "result": "{\"id\":13,\"method\":\"pi_set_time\",\"params\":\"[heure]\"}"
+    },
+    {
+      "args": [
+        "{\"timezone\":\"Europe/Paris\"} and America/Argentina/Buenos_Aires"
+      ],
+      "id": "time-zone-name",
+      "result": "{\"timezone\":\"[lieu]\"} and [lieu]"
+    },
+    {
+      "args": ["place at 12°20'44″ N 65°25'56'' E"],
+      "id": "coordinates-degrees-minutes-seconds",
+      "result": "place at [coord] N [coord] E"
     }
   ],
   "generatedFrom": "portal@1.0.0",

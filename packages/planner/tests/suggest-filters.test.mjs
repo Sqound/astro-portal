@@ -49,13 +49,18 @@ test("the filters are made whole: known values in the sheet's order, the rest dr
       catalogues: ["NGC", "LDN", "Messier"],
       families: ["galaxies", "planets"],
       periods: ["end", "start"],
-      ignoreMask: "yes",
+      ignoreMask: "yes", // gone: dropped
     }),
     {
       catalogues: ["Messier", "NGC"],
       families: ["galaxies"],
       periods: ["start", "end"],
-      ignoreMask: false,
+      values: {
+        constellations: [],
+        magnitudeMax: null,
+        sizeMinArcmin: null,
+        sizeMaxArcmin: null,
+      },
     },
   );
   assert.equal(suggestFiltersActiveCount(null), 0);
@@ -63,9 +68,9 @@ test("the filters are made whole: known values in the sheet's order, the rest dr
     suggestFiltersActiveCount({
       catalogues: ["Messier", "NGC"],
       periods: ["middle"],
-      ignoreMask: true,
+      ignoreMask: true, // gone: counts nothing
     }),
-    3,
+    2,
   );
 });
 
@@ -350,5 +355,103 @@ test("« Voir N cibles » counts the targets with a long enough window in the pe
       minimumMinutes: 20,
     }),
     3,
+  );
+});
+
+// SEARCH-CRITERIA-CODE-01: constellation, magnitude and size, the three
+// criteria every list of the application shares.
+const andromeda = (magnitude, size) => ({
+  ...target("M31", ["Messier", "NGC"], "Galaxie"),
+  skyTarget: { typeKey: "Galaxie", constellationKey: "And" },
+  integratedMagnitude: magnitude,
+  apparentSizeArcmin: size,
+});
+
+test("the three criteria are kept under `values`, a setting kept before reads as none, each counts one", () => {
+  const stored = normalizeSuggestFilters({
+    catalogues: ["Messier"],
+    values: {
+      constellations: ["Lyre", "Cygnus", "Nowhere"],
+      magnitudeMax: 9,
+      sizeMaxArcmin: "29",
+    },
+  });
+  assert.deepEqual(stored.values, {
+    constellations: ["Cyg", "Lyr"],
+    magnitudeMax: 9,
+    sizeMinArcmin: null,
+    sizeMaxArcmin: null,
+  });
+  assert.deepEqual(
+    normalizeSuggestFilters({ catalogues: ["Messier"] }).values,
+    normalizeSuggestFilters(null).values,
+  );
+  assert.equal(suggestFiltersActiveCount({ catalogues: ["Messier"] }), 1);
+  assert.equal(
+    suggestFiltersActiveCount({
+      catalogues: ["Messier"],
+      values: { constellations: ["Cyg"], magnitudeMax: 9, sizeMinArcmin: 5 },
+    }),
+    4,
+  );
+});
+
+test("a target without the value of a criterion that is set is left out", () => {
+  const values = (patch) => ({ values: patch });
+  assert.equal(
+    suggestionTargetMatches(
+      andromeda(3.4, [178, 63]),
+      values({ magnitudeMax: 9 }),
+    ),
+    true,
+  );
+  assert.equal(
+    suggestionTargetMatches(
+      andromeda(null, [178, 63]),
+      values({ magnitudeMax: 9 }),
+    ),
+    false,
+  );
+  assert.equal(
+    suggestionTargetMatches(andromeda(3.4, null), values({ sizeMinArcmin: 5 })),
+    false,
+  );
+  // A criterion that is not set reads nothing.
+  assert.equal(
+    suggestionTargetMatches(
+      andromeda(null, null),
+      values({ constellations: ["And"] }),
+    ),
+    true,
+  );
+  assert.equal(
+    suggestionTargetMatches(
+      andromeda(3.4, [178, 63]),
+      values({ sizeMaxArcmin: 29 }),
+    ),
+    false,
+  );
+  assert.equal(
+    suggestionTargetMatches(
+      andromeda(3.4, [178, 63]),
+      values({ constellations: ["Cyg", "Lyr"] }),
+    ),
+    false,
+  );
+});
+
+test("the criteria are laid before the cut of the pool, never after", () => {
+  const pool = [
+    ...Array.from({ length: 60 }, (_, index) => ({
+      ...andromeda(12, [1, 1]),
+      id: `faint${index}`,
+    })),
+    { ...andromeda(3.4, [178, 63]), id: "bright" },
+  ];
+  assert.deepEqual(
+    filterSuggestionPool(pool, { values: { magnitudeMax: 9 } }, 48).map(
+      (entry) => entry.id,
+    ),
+    ["bright"],
   );
 });

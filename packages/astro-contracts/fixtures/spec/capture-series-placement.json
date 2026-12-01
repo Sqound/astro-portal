@@ -1,0 +1,214 @@
+{
+  "module": "capture-series-placement",
+  "package": "portal",
+  "file": "captures/capture-series",
+  "export": "captureForUpload",
+  "cases": [
+    {
+      "id": "first-upload",
+      "args": [
+        {
+          "captures": [],
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 30,
+            "gain": 200,
+            "binning": 1,
+            "frames": 429,
+            "totalSeconds": 12870
+          }
+        }
+      ]
+    },
+    {
+      "id": "same-series",
+      "args": [
+        {
+          "captures": [
+            {
+              "id": "long",
+              "createdAt": "2",
+              "series": {
+                "filter": "IRCUT",
+                "exposureSeconds": 30,
+                "gain": 200,
+                "binning": 1,
+                "frames": 429,
+                "totalSeconds": 12870
+              }
+            }
+          ],
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 30,
+            "gain": 200,
+            "binning": 1,
+            "frames": 430,
+            "totalSeconds": 12900
+          }
+        }
+      ]
+    },
+    {
+      "id": "new-series",
+      "args": [
+        {
+          "captures": [
+            {
+              "id": "long",
+              "createdAt": "2",
+              "series": {
+                "filter": "IRCUT",
+                "exposureSeconds": 30,
+                "gain": 200,
+                "binning": 1,
+                "frames": 429,
+                "totalSeconds": 12870
+              }
+            }
+          ],
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 10,
+            "gain": 200,
+            "binning": 1,
+            "frames": 36,
+            "totalSeconds": 360
+          }
+        }
+      ]
+    },
+    {
+      "id": "no-series-main-capture",
+      "args": [
+        {
+          "captures": [
+            {
+              "id": "short",
+              "createdAt": "1",
+              "series": {
+                "filter": "IRCUT",
+                "exposureSeconds": 10,
+                "gain": 200,
+                "binning": 1,
+                "frames": 36,
+                "totalSeconds": 360
+              }
+            },
+            {
+              "id": "long",
+              "createdAt": "2",
+              "series": {
+                "filter": "IRCUT",
+                "exposureSeconds": 30,
+                "gain": 200,
+                "binning": 1,
+                "frames": 429,
+                "totalSeconds": 12870
+              }
+            }
+          ],
+          "series": null
+        }
+      ]
+    },
+    {
+      "id": "sent-before-same-family",
+      "args": [
+        {
+          "captures": [
+            {
+              "id": "before",
+              "createdAt": "1",
+              "series": null,
+              "mainImageName": "IRCUT_30s_g200_raw_strong.png"
+            }
+          ],
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 30,
+            "gain": 200,
+            "binning": 1,
+            "frames": 429,
+            "totalSeconds": 12870
+          }
+        }
+      ]
+    },
+    {
+      "id": "sent-before-other-family",
+      "args": [
+        {
+          "captures": [
+            {
+              "id": "before",
+              "createdAt": "1",
+              "series": null,
+              "mainImageName": "IRCUT_30s_g200_raw_strong.png"
+            }
+          ],
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 10,
+            "gain": 200,
+            "binning": 1,
+            "frames": 36,
+            "totalSeconds": 360
+          }
+        }
+      ]
+    },
+    {
+      "id": "phone-image-adopted",
+      "args": [
+        {
+          "captures": [
+            {
+              "id": "phone",
+              "createdAt": "1",
+              "series": null,
+              "mainImageName": "IMG_0042.jpg"
+            }
+          ],
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 10,
+            "gain": 200,
+            "binning": 1,
+            "frames": 36,
+            "totalSeconds": 360
+          }
+        }
+      ]
+    },
+    {
+      "id": "filter-case",
+      "args": [
+        {
+          "captures": [
+            {
+              "id": "long",
+              "createdAt": "2",
+              "series": {
+                "filter": "IRCUT",
+                "exposureSeconds": 30,
+                "gain": 200,
+                "binning": 1,
+                "frames": 429,
+                "totalSeconds": 12870
+              }
+            }
+          ],
+          "series": {
+            "filter": "ircut",
+            "exposureSeconds": 30,
+            "gain": 200,
+            "binning": 1,
+            "frames": 429,
+            "totalSeconds": 12870
+          }
+        }
+      ]
+    }
+  ]
+}

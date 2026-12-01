@@ -17,6 +17,7 @@
 import { instrumentKindOf } from "portal/equipment/instrument-kind.js";
 import { message } from "portal/i18n.js";
 import { binocularsProfiles, visualSuitability } from "./planner.js";
+import { magnitudeReading, magnitudeValueKey } from "./magnitude-band.js";
 
 export const tonightSuggestionsModeStorageKey =
   "astro-portal:tonight:suggestions-mode:v1";
@@ -219,18 +220,30 @@ export function tonightVisualFactsLine(
   sky = null,
   binoculars = null,
 ) {
-  const magnitude = visualTargetMagnitude(target);
+  // What is written is the catalogue's magnitude as it reads (measured, an
+  // estimated V, or blue); the rule that tells binoculars from a telescope
+  // keeps reading the magnitude as the catalogue gives it. A line is short of
+  // room: « V ≈ 12,6 » for an estimate.
+  const magnitude = magnitudeReading(target);
   const size = visualTargetSizeArcmin(target);
   const instrument = visualInstrumentFor(target, sky, binoculars);
   const parts = [];
   if (magnitude !== null)
     parts.push(
-      fill(message(locale, "tonightVisualMagnitude"), {
-        value: magnitude.toLocaleString(locale, {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
-        }),
-      }),
+      fill(
+        message(
+          locale,
+          magnitudeValueKey(magnitude, "tonightVisualMagnitude", {
+            short: true,
+          }),
+        ),
+        {
+          value: magnitude.value.toLocaleString(locale, {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          }),
+        },
+      ),
     );
   if (size !== null)
     parts.push(`${size.toLocaleString(locale, { maximumFractionDigits: 1 })}′`);

@@ -52,13 +52,22 @@ other catalog field. Enable `ASTRO_PORTAL_REDACT_LOCATIONS=true` and read
 ## Star catalogue of the sky annotations
 
 The gallery's sky annotations name their stars from the HYG v4.1 catalogue
-(David Nash, astronexus.com, CC BY-SA 4.0). A server started without
-`ASTRO_PORTAL_HYG_CATALOG` on disk fetches it by itself, checks its SHA-256
-and keeps it at `<runtime>/astrometry/catalogs/hyg_v41.csv`;
-`ASTRO_PORTAL_HYG_DOWNLOAD=off` stops that (copy `hygdata_v41.csv` there as
-`hyg_v41.csv` yourself), and `npm run install:hyg-catalog` fetches it before a
-start. Without the file the annotations hold the catalogue's objects only and
-the viewer says « Stars unavailable on this server ».
+(David Nash, astronexus.com, CC BY-SA 4.0). The file ships with the code in
+`examples/star-catalogue/hyg_v41.csv.gz` (with its credits): the server fetches
+nothing, and `ASTRO_PORTAL_HYG_CATALOG` points at another copy. Without the
+file the annotations hold the catalogue's objects only and the viewer says
+« Stars unavailable on this server ».
+
+## Public captures without sky annotations
+
+The portal never solves a sky: Astro Sync does, and sends the solution. After an
+update, the service reads again the size of every image whose size was never
+read (at start and every hour), which lets a solution reach the renderings of
+its stack. `node scripts/captures/public-sky-catch-up.mjs [--portal <url>]`
+lists, from public routes only, the public captures whose annotations are still
+missing; with `--apply --astro-sync <binary> --token <file> --data <folder>` it
+runs `astro-sync solve --missing`, which solves and sends what the service
+lists as missing.
 
 ## Immutable releases and rollback
 

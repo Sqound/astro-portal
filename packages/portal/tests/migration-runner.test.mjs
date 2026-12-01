@@ -1001,7 +1001,7 @@ async function assertSessionClosedBySchema(driver) {
 }
 
 // Migrations 33 to 35, the devices of a space: one live
-// PlanAstro row per installation across spaces, one live row per
+// OmnAstro row per installation across spaces, one live row per
 // installation and space, the installation's own state, the attach
 // tokens, the language of a person's messages.
 async function assertDevicesOfASpaceSchema(driver) {
@@ -1018,7 +1018,7 @@ async function assertDevicesOfASpaceSchema(driver) {
   await assert.rejects(
     insertDevice("planner-b", "tenant-devices-2", "planner", "installation-a"),
     /unique|UNIQUE/,
-    "a PlanAstro installation is live in one space at a time",
+    "an OmnAstro installation is live in one space at a time",
   );
   await driver.run("UPDATE device_tokens SET revoked_at = ? WHERE id = ?", [
     timestamp,
@@ -1232,6 +1232,33 @@ test("the core's migration definitions retain their versions and dialect precisi
       [131, "equipment-catalogue-4"],
       // The fifth equipment catalogue (EQUIPMENT-CATALOGUE-02): rows only.
       [133, "equipment-catalogue-5"],
+      // The files attached to a capture (LINEAR-VARIANT-01): a table.
+      [134, "capture-attachments"],
+      // Astro Sync's linear renders sent as variants become files attached
+      // to their capture: rows only.
+      [135, "linear-variants-reclassified"],
+      // How the owner turns the whole capture (CAPTURES-PORTAL-02): a column.
+      [137, "capture-orientation"],
+      // One capture per session, target and series (CAPTURES-SERIES-1):
+      // columns.
+      [138, "capture-series"],
+      // The claims of the images when several processes process them: a
+      // table and two partial indexes. The numbers 139 to 145 belong to the
+      // compositions.
+      [146, "capture-processing-claims"],
+      // The queue of the outgoing e-mail: a table and its index. The
+      // numbers 147 to 151 belong to the compositions.
+      [152, "mail-outbox"],
+      // The photos and sketches of a night (NUIT-IMAGES-01): a table.
+      [153, "session-images"],
+      // The limits measured on a mount (POSITIONS-LIMITES-RESTE-02): its
+      // named sets, their zones, the speeds of the trial.
+      [154, "mount-limits"],
+      [156, "private-galleries"],
+      [157, "gallery-invitations"],
+      // The platform organisation's name, without « Astro Portal — »: one
+      // row. The core has no 158 nor 159.
+      [160, "platform-organization-name"],
     ],
   );
 
@@ -1484,7 +1511,7 @@ test("migration runner is idempotent on a scratch SQLite database", async () => 
   try {
     await applyMigrations(driver, "sqlite");
     assert.equal(await migrationCount(driver), migrations.length);
-    assert.equal(migrations.length, 89);
+    assert.equal(migrations.length, 100);
     await assertMobilePlanResourceSchema(driver);
     await assertObservationSessionsAndCapturesSchema(driver);
     await assertCaptureTargetAssociationsSchema(driver);
@@ -2861,6 +2888,12 @@ async function migrateSeventyOneToSeventyTwo(driver, dialect) {
       archived_at: _archivedAt,
       quality_private: _qualityPrivate,
       quality_public: _qualityPublic,
+      orientation: _orientation,
+      series_json: _seriesJson,
+      series_key: _seriesKey,
+      generated_title_json: _generatedTitle,
+      target_main: _targetMain,
+      split_from_id: _splitFrom,
       ...row
     } = (
       await driver.query("SELECT * FROM captures WHERE id = ?", ["capture-72"])
@@ -2889,8 +2922,11 @@ async function migrateSeventyOneToSeventyTwo(driver, dialect) {
     assert.equal(await migrationCount(driver), migrations.length);
     assert.deepEqual(await readCapture(), before.capture, "the capture kept");
     assert.deepEqual(await counts(), before.counts, "every row kept");
+    // Migration 156 adds `gallery_items.capture_id`: not this one's.
     assert.deepEqual(
-      await referencesToCaptures(driver, dialect),
+      (await referencesToCaptures(driver, dialect)).filter(
+        (reference) => reference !== "gallery_items.capture_id",
+      ),
       before.references,
       "the five tables still reference captures",
     );
@@ -2899,7 +2935,9 @@ async function migrateSeventyOneToSeventyTwo(driver, dialect) {
     assert.deepEqual(
       (await captureIndexes(driver, dialect)).filter(
         (name) =>
-          name !== "captures_project_idx" && name !== "captures_archived_idx",
+          name !== "captures_project_idx" &&
+          name !== "captures_archived_idx" &&
+          name !== "captures_session_series_idx",
       ),
       before.indexes,
     );

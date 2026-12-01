@@ -382,7 +382,7 @@ onBothBackends(
     );
     assert.equal(notActive.status, 403);
     assert.equal(notActive.body.error.code, "multi_night_not_active");
-    assert.equal(notActive.body.capability, "analysis.progression");
+    assert.equal(notActive.body.capability, "planner.mosaic");
 
     const open = await createProjectIntegrationService({
       driver,
@@ -514,11 +514,11 @@ onBothBackends(
           caller: SYNC,
         });
 
-      // Without the multi-night plans (a private server, or no avancée+).
+      // Without the multi-night plans (no « Planification avancée » on the hosted service).
       const closed = await refusal(send(metadata));
       assert.equal(closed.status, 403);
       assert.equal(closed.body.error.code, "multi_night_not_active");
-      assert.equal(closed.body.capability, "analysis.progression");
+      assert.equal(closed.body.capability, "planner.mosaic");
       const checked = await refusal(
         uploads.checkUpload({ tenantId, userId, caller: SYNC, ...metadata }),
       );

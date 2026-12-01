@@ -1,0 +1,149 @@
+{
+  "module": "capture-series-title",
+  "package": "portal",
+  "file": "captures/capture-series",
+  "export": "seriesTitle",
+  "cases": [
+    {
+      "id": "m45-long-fr",
+      "args": [
+        {
+          "target": "M45",
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 30,
+            "gain": 200,
+            "binning": 1,
+            "frames": 429,
+            "totalSeconds": 12870
+          },
+          "locale": "fr"
+        }
+      ]
+    },
+    {
+      "id": "m45-short-fr",
+      "args": [
+        {
+          "target": "M45",
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 10,
+            "gain": 200,
+            "binning": 1,
+            "frames": 36,
+            "totalSeconds": 360
+          },
+          "locale": "fr"
+        }
+      ]
+    },
+    {
+      "id": "m45-long-en",
+      "args": [
+        {
+          "target": "M45",
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 30,
+            "gain": 200,
+            "binning": 1,
+            "frames": 429,
+            "totalSeconds": 12870
+          },
+          "locale": "en"
+        }
+      ]
+    },
+    {
+      "id": "half-second-fr",
+      "args": [
+        {
+          "target": "M42",
+          "series": {
+            "exposureSeconds": 0.5,
+            "frames": 100,
+            "totalSeconds": 50
+          },
+          "locale": "fr"
+        }
+      ]
+    },
+    {
+      "id": "half-second-ja",
+      "args": [
+        {
+          "target": "M42",
+          "series": {
+            "exposureSeconds": 0.5,
+            "frames": 100,
+            "totalSeconds": 50
+          },
+          "locale": "ja"
+        }
+      ]
+    },
+    {
+      "id": "exact-hours",
+      "args": [
+        {
+          "target": "NGC 7000",
+          "series": {
+            "filter": "Ha",
+            "exposureSeconds": 300,
+            "gain": 100,
+            "binning": 2,
+            "frames": 24,
+            "totalSeconds": 7200
+          },
+          "locale": "de"
+        }
+      ]
+    },
+    {
+      "id": "total-from-frames",
+      "args": [
+        {
+          "target": "M31",
+          "series": {
+            "exposureSeconds": 60,
+            "frames": 65,
+            "totalSeconds": null
+          },
+          "locale": "fr"
+        }
+      ]
+    },
+    {
+      "id": "frames-unknown",
+      "args": [
+        {
+          "target": "M31",
+          "series": {
+            "exposureSeconds": 60,
+            "frames": null,
+            "totalSeconds": null
+          },
+          "locale": "fr"
+        }
+      ]
+    },
+    {
+      "id": "no-target",
+      "args": [
+        {
+          "target": null,
+          "series": {
+            "filter": "IRCUT",
+            "exposureSeconds": 10,
+            "gain": 200,
+            "binning": 1,
+            "frames": 36,
+            "totalSeconds": 360
+          },
+          "locale": "fr"
+        }
+      ]
+    }
+  ]
+}

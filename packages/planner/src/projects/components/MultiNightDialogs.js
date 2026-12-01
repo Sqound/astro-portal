@@ -9,7 +9,14 @@ import {
   NightsOfferDialog,
   offersCopy,
 } from "../../offers-slot.js";
-import { normaliseHorizonMask } from "portal/planner/horizon-mask.js";
+import {
+  normaliseHorizonMask,
+  placeHorizon,
+  planPlaceCopy,
+} from "portal/planner/horizon-mask.js";
+import { preferredPlanHorizonId } from "portal/planner/place-horizon-edits.js";
+import { PlaceHorizonSelector } from "portal/components/planner/PlaceHorizonSelector.js";
+import { message } from "portal/i18n.js";
 import {
   createProject,
   createProjectFromNights,
@@ -413,6 +420,13 @@ export function CreateDialog({ host, onClose, initialStep = "choose" }) {
     if (integration && !goalTouched) setGoal(integration.recommended);
   };
   const place = places[placeIndex] || null;
+  // The project reads ONE horizon of its place, chosen with it (planche H):
+  // the one the latest plan there used, else the most recently surveyed. A
+  // place with one horizon shows no choice.
+  const [horizonIds, setHorizonIds] = useState({});
+  const horizonId = place
+    ? (horizonIds[placeIndex] ?? preferredPlanHorizonId(place, host.plans))
+    : null;
   const settings = latest || {
     equipment: host.equipment,
     ...host.constraints,
@@ -431,7 +445,13 @@ export function CreateDialog({ host, onClose, initialStep = "choose" }) {
   const create = async () => {
     if (!target || !place) return;
     const body = multiNightDocumentFromPlan({
-      plan: { ...settings, location: place },
+      plan: {
+        ...settings,
+        location:
+          horizonId && placeHorizon(place, horizonId)
+            ? planPlaceCopy(place, horizonId)
+            : place,
+      },
       target,
       goalMinutes: goal,
     });
@@ -699,6 +719,18 @@ export function CreateDialog({ host, onClose, initialStep = "choose" }) {
             <small>{say(locale, "formNoPlace")}</small>
           )}
         </label>
+        {place && (
+          <PlaceHorizonSelector
+            locale={locale}
+            place={place}
+            mode="choice"
+            label={message(locale, "placeHorizonProjectLabel")}
+            selectedId={horizonId}
+            onChange={(id) =>
+              setHorizonIds((current) => ({ ...current, [placeIndex]: id }))
+            }
+          />
+        )}
         {!existing && (
           <dl className="multi-night-form-facts">
             <div>

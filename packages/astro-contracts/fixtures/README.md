@@ -120,3 +120,10 @@ implementation so that a later extraction can revisit it.
   status falls back to "pending", and the internal/API spelling map
   ("pending" &#8594; "active") — is fixtured via `plan-lifecycle.json`
   (`apiPlanStatus`, exported for this purpose; see that file's comment).
+
+`annotations/` is written by hand, with no specification entry: `label-rule-cases.json`
+holds the cases of the sky annotations' label rule (who is named first, the
+placement of the labels, the small rings, the contours that nearly coincide), read by
+`packages/portal/src/sky-annotations/annotation-label-rule.js` and by the phone app's
+own implementation of the rule, each with its own test, so that the page and the phone never part. Change a case only with its
+two readers; the `layout` cases are regenerated from the web's function and replayed by the phone app's test.

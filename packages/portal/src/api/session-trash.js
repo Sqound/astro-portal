@@ -70,6 +70,10 @@ export async function createSessionTrashService({
   // What a composition keeps about a night (`sessions.erasure`), handed to
   // the repository this service creates.
   complement = null,
+  // Tries the deletion of the files of the night's photos and sketches, once
+  // their rows are gone (`{ tenantId, digests }`); the hourly maintenance
+  // tries again what it could not.
+  filesErased = async () => {},
   now = () => new Date().toISOString(),
 } = {}) {
   const store =
@@ -113,6 +117,12 @@ export async function createSessionTrashService({
       timestamp: now(),
     });
     if (erased.kind !== "ok") throw notFound();
+    if (erased.fileDigests?.length)
+      try {
+        await filesErased({ tenantId, digests: erased.fileDigests });
+      } catch {
+        // Never undoes the erasure: the task is recorded.
+      }
     // The captures were counted before they went; the rows after.
     return {
       sessionId,

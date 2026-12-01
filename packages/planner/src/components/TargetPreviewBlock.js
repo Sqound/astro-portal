@@ -38,6 +38,7 @@ import {
   targetPreviewResolve,
   targetPreviewReverted,
   targetPreviewShown,
+  targetPreviewSkyWaitMs,
   targetPreviewSimulationTarget,
   targetPreviewSize,
   targetPreviewSkyPlaceLine,
@@ -64,7 +65,6 @@ import { genericVisualFilters } from "../visual-pairs.js";
 import {
   paintTargetPreviewPlanet,
   targetPreviewDiscCrop,
-  targetPreviewIllustrationCrop,
   targetPreviewBodyKey,
   targetPreviewBodyShown,
   targetPreviewInstant,
@@ -144,10 +144,10 @@ function loadImage(src, onload, onerror) {
   return image;
 }
 
-// Where the body's disc is in its illustration: found in the pixels when the
-// page may read them (a picture of the portal's), else the bundled
-// illustrations' table, else the whole picture.
-function illustrationCrop(image, url) {
+// Where the body's disc is in its illustration: found in the pixels (the
+// pictures are the portal's own, so the page may read them), else the whole
+// picture.
+function illustrationCrop(image) {
   try {
     const side = 64;
     const canvas = document.createElement("canvas");
@@ -166,9 +166,9 @@ function illustrationCrop(image, url) {
     );
     if (found) return found;
   } catch {
-    // Another origin: the canvas may not be read.
+    // The canvas may not be read.
   }
-  return targetPreviewIllustrationCrop(url);
+  return null;
 }
 
 // One frame of the photo: the dark sky, the cutout (or, when it did not
@@ -249,7 +249,7 @@ function TargetPreviewPhotoCanvas({
       thumbnail: null,
       survey: null,
       planet: null,
-      planetCrop: targetPreviewIllustrationCrop(planetImageUrl),
+      planetCrop: null,
     };
     const paint = () => {
       if (!cancelled) paintPhoto(canvas, layers, photo, planet);
@@ -292,7 +292,7 @@ function TargetPreviewPhotoCanvas({
         (image) => {
           if (cancelled) return;
           layers.planet = image;
-          layers.planetCrop = illustrationCrop(image, planetImageUrl);
+          layers.planetCrop = illustrationCrop(image);
           paint();
         },
         () => {},
@@ -339,7 +339,7 @@ function TargetPreviewPlanetOverlay({ planet, imageUrl, fieldDegrees }) {
     if (!canvas) return undefined;
     let cancelled = false;
     let image = null;
-    let crop = targetPreviewIllustrationCrop(imageUrl);
+    let crop = null;
     const paint = () => {
       if (cancelled) return;
       const ratio = window.devicePixelRatio || 1;
@@ -368,7 +368,7 @@ function TargetPreviewPlanetOverlay({ planet, imageUrl, fieldDegrees }) {
         imageUrl,
         (loaded) => {
           image = loaded;
-          crop = illustrationCrop(loaded, imageUrl);
+          crop = illustrationCrop(loaded);
           paint();
         },
         () => {},
@@ -1132,11 +1132,23 @@ export function TargetPreviewBlock({
   const [skySheetOpen, setSkySheetOpen] = useState(false);
   // The disc whose picture is final (`EyepieceViewImage`'s `onSettled`).
   const [settledDisc, setSettledDisc] = useState(null);
+  // The place's values are awaited (never an interim value), but not
+  // for ever: past `targetPreviewSkyWaitMs` the disc is drawn with what the
+  // preview has (the sky it knows, else the bare one) and the default
+  // equipment, and it is drawn again if the value comes later.
+  const skyAwaited = Boolean(preview?.skyLoading);
+  const [skyGivenUp, setSkyGivenUp] = useState(false);
+  useEffect(() => {
+    setSkyGivenUp(false);
+    if (!skyAwaited) return undefined;
+    const timer = setTimeout(() => setSkyGivenUp(true), targetPreviewSkyWaitMs);
+    return () => clearTimeout(timer);
+  }, [skyAwaited, skyPlaceKey]);
   const skyState = targetPreviewSkyState({
     choice: preview?.skyChoice ?? null,
     sky: preview?.sky ?? null,
     forcedBortle,
-    loading: Boolean(preview?.skyLoading),
+    loading: skyAwaited && !skyGivenUp,
   });
   const shown = useMemo(
     () =>
@@ -1193,6 +1205,7 @@ export function TargetPreviewBlock({
   let caption = null;
   let warning = null;
   let visibility = null;
+  let verdictTier = null;
   let ideal = null;
   let idealFilter = null;
   let idealBadge = null;
@@ -1303,7 +1316,7 @@ export function TargetPreviewBlock({
           resolved: shown.resolved,
           locale,
         });
-    visibility =
+    verdictTier =
       planet || skyState.loading
         ? null
         : targetPreviewVisibility({
@@ -1314,6 +1327,9 @@ export function TargetPreviewBlock({
             locale,
             inventory: preview?.visualInventory || null,
           });
+    // TARGET-VISIBILITY-02: the notice and the card « Idéal » only when the
+    // pair chosen is not visible.
+    visibility = verdictTier?.tier === "visible" ? null : verdictTier;
     // VS02-A: the best pair under the verdict; the filter the target needs,
     // said again under the equipment, only when no verdict can be given (the
     // sky is not known).
@@ -1328,10 +1344,11 @@ export function TargetPreviewBlock({
           locale,
         })
       : null;
-    idealBadge = verdict
+    idealBadge = verdictTier
       ? targetPreviewIdealBadge({
           target,
-          status: verdict.status,
+          tier: verdictTier.tier,
+          ownChosen: verdictTier.ownChosen,
           filters: targetPreviewPosedFilters(shown.resolved),
           locale,
         })
@@ -1374,7 +1391,12 @@ export function TargetPreviewBlock({
           />
         </div>
       );
-      caption = message(locale, "targetPreviewPhotoCaption");
+      caption = message(
+        locale,
+        shown.sample
+          ? "targetPreviewPhotoCaptionDefault"
+          : "targetPreviewPhotoCaption",
+      );
       if (!planet && coordinate)
         framingSeed = {
           center: { ra: coordinate.ra, dec: coordinate.dec },
@@ -1410,6 +1432,7 @@ export function TargetPreviewBlock({
               photoProfiles.telescope?.integratedCamera,
             ),
             cameraOwned: !shown.sample,
+            defaultEquipment: shown.sample,
             telescopes: preview?.visualInventory?.telescopes || [],
             // The Moon of the night, at the instant
             // the drawing is made for.
@@ -1576,8 +1599,9 @@ export function TargetPreviewBlock({
                   <span
                     className="planner-target-preview-pill"
                     data-testid="preview-ideal-badge"
+                    data-kind={idealBadge.kind}
                   >
-                    <SparkleIcon />
+                    {idealBadge.kind === "ideal" ? <SparkleIcon /> : null}
                     {idealBadge.text}
                   </span>
                 </>

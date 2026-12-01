@@ -243,10 +243,14 @@ test("the public gallery's JSON carries the milestones with the capture, from th
         [`${space.captureId}-p307`, 307],
       ],
     );
+    // The address names the milestone's bytes (`v`, kept by the caches).
+    const [address, version] =
+      view.progression.steps[0].media.image.split("&v=");
     assert.equal(
-      view.progression.steps[0].media.image,
+      address,
       `/api/v1/gallery/${space.captureId}/media?imageId=${encodeURIComponent(`${space.captureId}-p98`)}`,
     );
+    assert.match(version, /^[0-9a-f]{12}$/);
     assert.deepEqual(view.progression.steps[0].image, {
       width: 2922,
       height: 2917,

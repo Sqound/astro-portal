@@ -318,6 +318,284 @@
           "planId": "a"
         }
       ]
+    },
+    {
+      "id": "pending-closed-executed",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "executed"
+            }
+          ],
+          "date": "2030-01-01"
+        }
+      ]
+    },
+    {
+      "id": "pending-closed-partial",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "partial"
+            }
+          ],
+          "date": "2030-01-01"
+        }
+      ]
+    },
+    {
+      "id": "pending-closed-abandoned",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "abandoned"
+            }
+          ],
+          "date": "2030-01-01"
+        }
+      ]
+    },
+    {
+      "id": "pending-closed-archived",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "archived"
+            }
+          ],
+          "date": "2030-01-01"
+        }
+      ]
+    },
+    {
+      "id": "pending-closed-and-pending",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "partial"
+            },
+            {
+              "id": "b",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A"
+            }
+          ],
+          "date": "2030-01-01"
+        }
+      ]
+    },
+    {
+      "id": "two-pending-same-night",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A"
+            },
+            {
+              "id": "b",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A"
+            }
+          ],
+          "date": "2030-01-01"
+        }
+      ]
+    },
+    {
+      "id": "closed-is-still-a-guard-slot",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "partial"
+            }
+          ],
+          "date": "2030-01-02"
+        }
+      ]
+    },
+    {
+      "id": "closed-and-multiple",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": true,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "executed"
+            }
+          ],
+          "date": "2030-01-01"
+        }
+      ]
+    },
+    {
+      "id": "reopen-while-later-plan-pending",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "partial"
+            },
+            {
+              "id": "b",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A"
+            }
+          ],
+          "date": "2030-01-01",
+          "planId": "a"
+        }
+      ]
+    },
+    {
+      "id": "reopen-after-later-plan-closed",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "partial"
+            },
+            {
+              "id": "b",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A",
+              "closedAs": "executed"
+            }
+          ],
+          "date": "2030-01-01",
+          "planId": "a"
+        }
+      ]
+    },
+    {
+      "id": "write-closed-plan-on-held-night",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-01",
+              "status": "pending",
+              "place": "A"
+            }
+          ],
+          "date": "2030-01-01",
+          "closedAs": "partial"
+        }
+      ]
+    },
+    {
+      "id": "write-closed-plan-is-still-a-guard-slot",
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1
+          },
+          "plans": [
+            {
+              "id": "a",
+              "date": "2030-01-02",
+              "status": "pending",
+              "place": "A"
+            }
+          ],
+          "date": "2030-01-01",
+          "closedAs": "partial"
+        }
+      ]
     }
   ]
 }

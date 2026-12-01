@@ -21,6 +21,9 @@ const fr = {
   // The read-only window says so instead of « Espace gratuit ».
   add: "Ajouter une capture",
   open: "Ouvrir la capture",
+  // An image whose thumbnail the processing has not written yet, in
+  // place of a broken image; tried again a few times.
+  thumbnailPending: "Vignette en préparation",
   // The title of a capture that has no target.
   noTarget: "Capture sans titre",
   night: (date) => `Nuit du ${date}`,
@@ -60,7 +63,7 @@ const fr = {
   tryLater: "Réessayez dans un moment.",
   emptyTitle: "Aucune capture pour l’instant",
   emptyBody:
-    "Elles arrivent par Astro Sync depuis votre ordinateur, par PlanAstro sur votre téléphone, ou par cette page.",
+    "Elles arrivent par Astro Sync depuis votre ordinateur, par OmnAstro sur votre téléphone, ou par cette page.",
   retired: "Retirée de la galerie publique.",
   allCaptures: "Toutes les captures",
   captureLabel: (title) => `Capture ${title}`,
@@ -144,7 +147,36 @@ const fr = {
   fileMain: "Le fichier de l’image principale, sans changement.",
   fileInfo:
     "C’est le fichier tel qu’il a été envoyé, avec ses métadonnées. Les galeries n’en montrent qu’une copie, sans la position, et ne proposent jamais de téléchargement.",
+  // The zone « Fichier linéaire » of a file attached to the capture (the
+  // linear render of « Sans traitement »): a file to download, never an image.
+  linearZone: "Fichier linéaire",
+  linearKind: (kind, bits) => `${kind} ${bits} bits`,
+  downloadLinear: (kind, size) =>
+    `Télécharger (${[kind, size].filter(Boolean).join(", ")})`,
+  linearLine:
+    "Non étiré, pour retraiter ailleurs : proposé au téléchargement, jamais affiché dans la galerie.",
+  linearInfo:
+    "L’empilement calibré et aligné tel qu’Astro Sync l’a produit, sans étirement. Il compte dans l’espace utilisé et n’est jamais proposé au public.",
+  deleteAttachment: "Supprimer ce fichier",
+  deleteAttachmentTitle: "Supprimer ce fichier ?",
+  deleteAttachmentBody: (file, size) =>
+    `Le fichier linéaire (${[file, size].filter(Boolean).join(", ")}) sera supprimé de votre espace.`,
+  deleteAttachmentKeeps: (size) =>
+    `La capture et ses images ne changent pas. ${size} sont libérés.`,
   addVariant: "Ajouter une variante",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "Orientation",
+  orientationHelp:
+    "Image principale, variantes et image publique tournent ensemble. Le fichier téléchargé reste l’original.",
+  rotateLeft: "Pivoter à gauche",
+  rotateRight: "Pivoter à droite",
+  orientationState: (turn) =>
+    turn === 90
+      ? "Tourné de 90° à droite"
+      : turn === 180
+        ? "Tourné de 180°"
+        : "Tourné de 90° à gauche",
+  orientationReset: "Revenir à l’orientation d’origine",
   stateZone: "État",
   draftLine: "Brouillon : la capture n’est pas encore finalisée.",
   finalize: "Finaliser cette capture",
@@ -279,6 +311,13 @@ const fr = {
   dropHere: "Glissez l’image ici",
   chooseFile: "Choisir un fichier",
   addedAsDraft: "Elle sera ajoutée en brouillon, privée.",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "Astro Sync envoie vos nuits pour vous",
+  astroSyncInviteBody:
+    "Il retrouve vos nuits dans vos dossiers, empile vos poses, puis envoie l’image à votre espace avec les statistiques de la nuit et la solution de ciel. Gratuit et open source. Les statistiques en ligne dépendent de votre offre.",
+  astroSyncInviteLink: "Découvrir Astro Sync",
+  astroSyncInviteHide: "Masquer",
   nightLabel: "Nuit",
   integrationLabel: "Intégration",
   newTarget: "Nouvelle cible",
@@ -323,6 +362,77 @@ const fr = {
   filingPickExisting: "Choisir une session existante",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "Elle quitte aussi la galerie publique.",
+  // « Composer une planche »: the selection of the list, then its sheet.
+  compositeOpen: "Composer une planche",
+  compositeSelected: (count) => `${count} sélectionnée${count > 1 ? "s" : ""}`,
+  compositeSelectedOf: (total, max) =>
+    `sur ${total} capture${total > 1 ? "s" : ""} · ${max} au plus`,
+  compositeSelectAll: "Tout sélectionner",
+  compositeCompose: "Composer",
+  compositeSelect: (title) => `Sélectionner ${title}`,
+  compositeNoImage: "Sans image : rien à composer",
+  compositeNotShowable: "Ce fichier ne se montre pas : rien à composer",
+  compositeLimit: (max) => `${max} images au plus`,
+  compositeGrid: "Grille",
+  compositeGridAuto: "Automatique",
+  compositeCaption: "Légende sous chaque image",
+  compositeCaptionBoth: "Nom et désignation",
+  compositeCaptionName: "Nom seul",
+  compositeCaptionNone: "Aucune",
+  compositeTitleLabel: "Titre de la planche (facultatif)",
+  compositeSize: "Taille de sortie",
+  compositeSizeScreen: (px) => `Pour l’écran · ${px}`,
+  compositeSizePrint: (px) => `Pour l’impression · ${px}`,
+  compositeFormat: "Format",
+  compositeFormatBoth: "PNG et TIFF",
+  compositeEstimate: (size) => `Taille estimée : ${size}`,
+  compositeNote:
+    "Fond noir, 8 bits. Les images sont les copies partagées de vos captures ; vos originaux ne bougent pas. La marque OmnAstro figure en petit dans le coin inférieur droit.",
+  compositePrivate:
+    "Les captures privées restent privées : le fichier n’est qu’à vous.",
+  compositePreview: (count, columns, rows) =>
+    `Aperçu : ${count} image${count > 1 ? "s" : ""}, grille ${columns} × ${rows} · l’ordre est celui de la sélection`,
+  compositeGenerate: "Générer",
+  compositeWorking: "Composition en cours…",
+  compositeWorkingNote:
+    "Une dizaine de secondes. « Fermer » abandonne la composition.",
+  compositeReady: (dimensions, count) =>
+    `La planche est prête · ${dimensions} · ${count} image${count > 1 ? "s" : ""}`,
+  compositeNotKept:
+    "Le fichier n’est pas gardé sur le serveur : téléchargez-le, ou gardez la planche comme une capture.",
+  compositeDownload: (format, size) => `Télécharger le ${format} (${size})`,
+  compositeKeep: (size) =>
+    `Garder comme une capture (≈ ${size} sur votre espace)`,
+  compositeKeepNoRoom: "Votre espace n’a plus la place pour la garder.",
+  compositeKept: "La planche est gardée dans vos captures, privée.",
+  compositeEdit: "Modifier la composition",
+  compositeBusy:
+    "Une autre planche est en cours de composition : réessayez dans un moment.",
+  compositeTimedOut:
+    "La composition a pris trop de temps : essayez « Pour l’écran » ou moins d’images.",
+  compositeFailed: "La planche n’a pas pu être composée. Réessayez plus tard.",
+  compositeKeepFailed:
+    "La planche n’a pas pu être gardée. Réessayez plus tard.",
+  compositeDefaultTitle: (date) => `Planche du ${date}`,
+  compositeFileStem: "planche",
+  // « Une capture par série » (CAPTURES-SERIES-2): the pills of a capture
+  // of a series, the owner's choice of the main one, « Séparer par série ».
+  seriesMain: "Principale de la cible",
+  seriesSecondary: "Série secondaire",
+  seriesMakeMain: "Faire de cette capture la principale de la cible",
+  seriesCount: (n) => `${n} séries de poses dans cette capture`,
+  seriesSeparate: "Séparer par série",
+  seriesSeparateTitle: "Séparer cette capture par série ?",
+  seriesItem: (name, duration, images) =>
+    `${name} (${duration ? `${duration}, ` : ""}${images} image${images > 1 ? "s" : ""})`,
+  seriesSeparateMixed: (n, list) =>
+    `Cette capture contient ${n === 2 ? "deux" : n} séries de poses, non assemblées : ${list}.`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${count > 1 ? `Les séries de ${leaving} deviennent des captures à part` : `La série de ${leaving} devient une capture à part`}, dans la même session et sur la même cible, ${images > 1 ? `avec ${count > 1 ? "leurs" : "ses"} ${images} images` : `avec ${count > 1 ? "leur" : "son"} image`}. La capture d’origine garde la série de ${kept}. Rien n’est supprimé ; « Regrouper » défait la séparation.`,
+  seriesSeparateKeeps:
+    "Vos titres, vos notes et vos réglages de publication restent sur la capture d’origine.",
+  seriesSeparateConfirm: "Séparer",
+  seriesRegroup: "Regrouper",
 };
 
 const en = {
@@ -333,6 +443,7 @@ const en = {
   // The free space says it is a limit.
   add: "Add a capture",
   open: "Open the capture",
+  thumbnailPending: "Thumbnail being prepared",
   // The title of a capture that has no target.
   noTarget: "Untitled capture",
   night: (date) => `Night of ${date}`,
@@ -369,7 +480,7 @@ const en = {
   tryLater: "Try again in a moment.",
   emptyTitle: "No capture yet",
   emptyBody:
-    "They arrive through Astro Sync from your computer, through PlanAstro on your phone, or through this page.",
+    "They arrive through Astro Sync from your computer, through OmnAstro on your phone, or through this page.",
   retired: "Removed from the public gallery.",
   allCaptures: "All captures",
   captureLabel: (title) => `Capture ${title}`,
@@ -449,7 +560,34 @@ const en = {
   fileMain: "The main image's file, unchanged.",
   fileInfo:
     "This is the file as it was sent, with its metadata. The galleries only show a copy of it, without the location, and never offer a download.",
+  linearZone: "Linear file",
+  linearKind: (kind, bits) => `${bits}-bit ${kind}`,
+  downloadLinear: (kind, size) =>
+    `Download (${[kind, size].filter(Boolean).join(", ")})`,
+  linearLine:
+    "Not stretched, for processing elsewhere: offered as a download, never shown in the gallery.",
+  linearInfo:
+    "The calibrated, aligned stack as Astro Sync made it, not stretched. It counts in the space used and is never offered to the public.",
+  deleteAttachment: "Delete this file",
+  deleteAttachmentTitle: "Delete this file?",
+  deleteAttachmentBody: (file, size) =>
+    `The linear file (${[file, size].filter(Boolean).join(", ")}) will be deleted from your space.`,
+  deleteAttachmentKeeps: (size) =>
+    `The capture and its images do not change. ${size} freed.`,
   addVariant: "Add a variant",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "Orientation",
+  orientationHelp:
+    "The main image, its variants and the public image turn together. The downloaded file stays the original.",
+  rotateLeft: "Rotate left",
+  rotateRight: "Rotate right",
+  orientationState: (turn) =>
+    turn === 90
+      ? "Turned 90° right"
+      : turn === 180
+        ? "Turned 180°"
+        : "Turned 90° left",
+  orientationReset: "Back to the original orientation",
   stateZone: "State",
   draftLine: "Draft: the capture is not finalized yet.",
   finalize: "Finalize this capture",
@@ -579,6 +717,13 @@ const en = {
   dropHere: "Drop the image here",
   chooseFile: "Choose a file",
   addedAsDraft: "It will be added as a private draft.",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "Astro Sync sends your nights for you",
+  astroSyncInviteBody:
+    "It finds your nights in your folders, stacks your frames, then sends the image to your space with the night’s statistics and the sky solution. Free and open source. The statistics shown online depend on your offer.",
+  astroSyncInviteLink: "Discover Astro Sync",
+  astroSyncInviteHide: "Hide",
   nightLabel: "Night",
   integrationLabel: "Integration",
   newTarget: "New target",
@@ -623,6 +768,71 @@ const en = {
   filingPickExisting: "Choose an existing session",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "It also leaves the public gallery.",
+  // « Composer une planche ».
+  compositeOpen: "Make a contact sheet",
+  compositeSelected: (count) => `${count} selected`,
+  compositeSelectedOf: (total, max) =>
+    `of ${total} capture${total > 1 ? "s" : ""} · ${max} at most`,
+  compositeSelectAll: "Select all",
+  compositeCompose: "Compose",
+  compositeSelect: (title) => `Select ${title}`,
+  compositeNoImage: "No image: nothing to compose",
+  compositeNotShowable: "This file cannot be shown: nothing to compose",
+  compositeLimit: (max) => `${max} images at most`,
+  compositeGrid: "Grid",
+  compositeGridAuto: "Automatic",
+  compositeCaption: "Caption under each image",
+  compositeCaptionBoth: "Name and designation",
+  compositeCaptionName: "Name only",
+  compositeCaptionNone: "None",
+  compositeTitleLabel: "Title of the sheet (optional)",
+  compositeSize: "Output size",
+  compositeSizeScreen: (px) => `For the screen · ${px}`,
+  compositeSizePrint: (px) => `For print · ${px}`,
+  compositeFormat: "Format",
+  compositeFormatBoth: "PNG and TIFF",
+  compositeEstimate: (size) => `Estimated size: ${size}`,
+  compositeNote:
+    "Black background, 8 bits. The images are the shared copies of your captures; your originals stay as they are. The OmnAstro mark sits small in the bottom right corner.",
+  compositePrivate: "Private captures stay private: the file is yours alone.",
+  compositePreview: (count, columns, rows) =>
+    `Preview: ${count} image${count > 1 ? "s" : ""}, ${columns} × ${rows} grid · in the order you selected them`,
+  compositeGenerate: "Generate",
+  compositeWorking: "Composing…",
+  compositeWorkingNote: "About ten seconds. “Close” abandons the sheet.",
+  compositeReady: (dimensions, count) =>
+    `The sheet is ready · ${dimensions} · ${count} image${count > 1 ? "s" : ""}`,
+  compositeNotKept:
+    "The file is not kept on the server: download it, or keep the sheet as a capture.",
+  compositeDownload: (format, size) => `Download the ${format} (${size})`,
+  compositeKeep: (size) => `Keep as a capture (≈ ${size} of your space)`,
+  compositeKeepNoRoom: "Your space has no room left to keep it.",
+  compositeKept: "The sheet is kept in your captures, private.",
+  compositeEdit: "Change the composition",
+  compositeBusy: "Another sheet is being composed: try again in a moment.",
+  compositeTimedOut:
+    "Composing took too long: try “For the screen” or fewer images.",
+  compositeFailed: "The sheet could not be composed. Try again later.",
+  compositeKeepFailed: "The sheet could not be kept. Try again later.",
+  compositeDefaultTitle: (date) => `Sheet of ${date}`,
+  compositeFileStem: "sheet",
+  // « One capture per series » (CAPTURES-SERIES-2).
+  seriesMain: "Main capture of the target",
+  seriesSecondary: "Secondary series",
+  seriesMakeMain: "Make this the main capture of the target",
+  seriesCount: (n) => `${n} series of frames in this capture`,
+  seriesSeparate: "Separate by series",
+  seriesSeparateTitle: "Separate this capture by series?",
+  seriesItem: (name, duration, images) =>
+    `${name} (${duration ? `${duration}, ` : ""}${images} image${images > 1 ? "s" : ""})`,
+  seriesSeparateMixed: (n, list) =>
+    `This capture holds ${n === 2 ? "two" : n} series of frames that are not stacked together: ${list}.`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${count > 1 ? `The series of ${leaving} become separate captures` : `The series of ${leaving} becomes a separate capture`}, in the same session and on the same target, with ${images > 1 ? `${count > 1 ? "their" : "its"} ${images} images` : `${count > 1 ? "their" : "its"} image`}. The original capture keeps the series of ${kept}. Nothing is deleted; “Regroup” undoes the separation.`,
+  seriesSeparateKeeps:
+    "Your titles, notes and publishing settings stay on the original capture.",
+  seriesSeparateConfirm: "Separate",
+  seriesRegroup: "Regroup",
 };
 
 const ja = {
@@ -633,6 +843,7 @@ const ja = {
   // The free space says it is a limit.
   add: "キャプチャを追加",
   open: "キャプチャを開く",
+  thumbnailPending: "サムネイルを準備中",
   // The title of a capture that has no target.
   noTarget: "無題のキャプチャ",
   night: (date) => `${date}の夜`,
@@ -671,7 +882,7 @@ const ja = {
   tryLater: "しばらくしてからもう一度お試しください。",
   emptyTitle: "まだキャプチャはありません",
   emptyBody:
-    "パソコンの Astro Sync、スマートフォンの PlanAstro、またはこのページから届きます。",
+    "パソコンの Astro Sync、スマートフォンの OmnAstro、またはこのページから届きます。",
   retired: "公開ギャラリーから外しました。",
   allCaptures: "すべてのキャプチャ",
   captureLabel: (title) => `キャプチャ ${title}`,
@@ -753,7 +964,30 @@ const ja = {
   fileMain: "メイン画像のファイルそのままです。",
   fileInfo:
     "送信されたときのままのファイルで、メタデータも含みます。ギャラリーには位置情報を除いたコピーだけが表示され、ダウンロードはできません。",
+  linearZone: "リニアファイル",
+  linearKind: (kind, bits) => `${bits}ビット${kind}`,
+  downloadLinear: (kind, size) =>
+    `ダウンロード（${[kind, size].filter(Boolean).join("、")}）`,
+  linearLine:
+    "ストレッチしていない、ほかのソフトで処理するためのファイルです。ダウンロード用で、ギャラリーには表示されません。",
+  linearInfo:
+    "Astro Syncが作成した、キャリブレーションと位置合わせ済みのスタックで、ストレッチしていません。使用容量に含まれ、一般には公開されません。",
+  deleteAttachment: "このファイルを削除",
+  deleteAttachmentTitle: "このファイルを削除しますか？",
+  deleteAttachmentBody: (file, size) =>
+    `リニアファイル（${[file, size].filter(Boolean).join("、")}）がスペースから削除されます。`,
+  deleteAttachmentKeeps: (size) =>
+    `撮影と画像は変わりません。${size}が空きます。`,
   addVariant: "バリアントを追加",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "向き",
+  orientationHelp:
+    "メイン画像、バリアント、公開画像は一緒に回転します。ダウンロードするファイルは元のままです。",
+  rotateLeft: "左に回転",
+  rotateRight: "右に回転",
+  orientationState: (turn) =>
+    turn === 90 ? "右に90°回転" : turn === 180 ? "180°回転" : "左に90°回転",
+  orientationReset: "元の向きに戻す",
   stateZone: "状態",
   draftLine: "下書き：撮影はまだ確定されていません。",
   finalize: "この撮影を確定",
@@ -875,6 +1109,13 @@ const ja = {
   dropHere: "ここに画像をドロップ",
   chooseFile: "ファイルを選ぶ",
   addedAsDraft: "非公開の下書きとして追加されます。",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "Astro Sync が夜の写真を代わりに送ります",
+  astroSyncInviteBody:
+    "フォルダーから夜を見つけ、フレームをスタックし、夜の統計と天球位置の解析結果を添えて、画像をスペースに送ります。無料のオープンソースです。オンラインで表示される統計は、ご利用のオファーによって異なります。",
+  astroSyncInviteLink: "Astro Sync について知る",
+  astroSyncInviteHide: "非表示",
   nightLabel: "夜",
   integrationLabel: "積算",
   newTarget: "新しい対象",
@@ -920,6 +1161,72 @@ const ja = {
   filingPickExisting: "既存のセッションを選択",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "公開ギャラリーからも外れます。",
+  // « Composer une planche ».
+  compositeOpen: "コンタクトシートを作る",
+  compositeSelected: (count) => `${count} 件を選択`,
+  compositeSelectedOf: (total, max) => `全 ${total} 件 · 最大 ${max} 件`,
+  compositeSelectAll: "すべて選択",
+  compositeCompose: "作成",
+  compositeSelect: (title) => `${title} を選択`,
+  compositeNoImage: "画像なし：シートに使えません",
+  compositeNotShowable: "表示できないファイル：シートに使えません",
+  compositeLimit: (max) => `最大 ${max} 枚`,
+  compositeGrid: "グリッド",
+  compositeGridAuto: "自動",
+  compositeCaption: "各画像の下の説明",
+  compositeCaptionBoth: "名前と番号",
+  compositeCaptionName: "名前のみ",
+  compositeCaptionNone: "なし",
+  compositeTitleLabel: "シートのタイトル（任意）",
+  compositeSize: "出力サイズ",
+  compositeSizeScreen: (px) => `画面用 · ${px}`,
+  compositeSizePrint: (px) => `印刷用 · ${px}`,
+  compositeFormat: "形式",
+  compositeFormatBoth: "PNG と TIFF",
+  compositeEstimate: (size) => `推定サイズ：${size}`,
+  compositeNote:
+    "黒背景、8 ビット。画像はキャプチャの共有用コピーで、元のファイルは変わりません。右下の隅に OmnAstro のマークが小さく入ります。",
+  compositePrivate:
+    "非公開のキャプチャは非公開のままです。ファイルは自分だけのものです。",
+  compositePreview: (count, columns, rows) =>
+    `プレビュー：${count} 枚、${columns} × ${rows} のグリッド · 選択した順に並びます`,
+  compositeGenerate: "生成",
+  compositeWorking: "作成中…",
+  compositeWorkingNote: "10 秒ほどかかります。「閉じる」で中止します。",
+  compositeReady: (dimensions, count) =>
+    `シートができました · ${dimensions} · ${count} 枚`,
+  compositeNotKept:
+    "ファイルはサーバーに保存されません。ダウンロードするか、キャプチャとして保存してください。",
+  compositeDownload: (format, size) => `${format} をダウンロード（${size}）`,
+  compositeKeep: (size) => `キャプチャとして保存（スペースを約 ${size} 使用）`,
+  compositeKeepNoRoom: "スペースに保存する余裕がありません。",
+  compositeKept: "シートは非公開のキャプチャとして保存されました。",
+  compositeEdit: "構成を変更",
+  compositeBusy:
+    "別のシートを作成中です。しばらくしてからもう一度お試しください。",
+  compositeTimedOut:
+    "時間がかかりすぎました。「画面用」にするか、画像を減らしてください。",
+  compositeFailed: "シートを作成できませんでした。後でもう一度お試しください。",
+  compositeKeepFailed:
+    "シートを保存できませんでした。後でもう一度お試しください。",
+  compositeDefaultTitle: (date) => `${date} のシート`,
+  compositeFileStem: "シート",
+  // 「シリーズごとに1つのキャプチャ」（CAPTURES-SERIES-2）。
+  seriesMain: "対象のメインキャプチャ",
+  seriesSecondary: "サブシリーズ",
+  seriesMakeMain: "このキャプチャを対象のメインにする",
+  seriesCount: (n) => `このキャプチャには${n}つの撮影シリーズがあります`,
+  seriesSeparate: "シリーズごとに分ける",
+  seriesSeparateTitle: "このキャプチャをシリーズごとに分けますか？",
+  seriesItem: (name, duration, images) =>
+    `${name}（${duration ? `${duration}、` : ""}画像${images}枚）`,
+  seriesSeparateMixed: (n, list) =>
+    `このキャプチャには、一緒にスタックされていない${n}つの撮影シリーズがあります：${list}。`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${leaving}のシリーズは、同じセッション・同じ対象の別のキャプチャになり、画像${images}枚も一緒に移ります。元のキャプチャには${kept}のシリーズが残ります。何も削除されません。「まとめ直す」で分割を元に戻せます。`,
+  seriesSeparateKeeps: "タイトル、メモ、公開設定は元のキャプチャに残ります。",
+  seriesSeparateConfirm: "分ける",
+  seriesRegroup: "まとめ直す",
 };
 
 const de = {
@@ -930,6 +1237,7 @@ const de = {
   // The free space says it is a limit.
   add: "Aufnahme hinzufügen",
   open: "Aufnahme öffnen",
+  thumbnailPending: "Vorschaubild wird vorbereitet",
   // The title of a capture that has no target.
   noTarget: "Aufnahme ohne Titel",
   night: (date) => `Nacht vom ${date}`,
@@ -968,7 +1276,7 @@ const de = {
   tryLater: "Versuche es gleich noch einmal.",
   emptyTitle: "Noch keine Aufnahme",
   emptyBody:
-    "Sie kommen über Astro Sync von deinem Computer, über PlanAstro auf deinem Telefon oder über diese Seite.",
+    "Sie kommen über Astro Sync von deinem Computer, über OmnAstro auf deinem Telefon oder über diese Seite.",
   retired: "Aus der öffentlichen Galerie entfernt.",
   allCaptures: "Alle Aufnahmen",
   captureLabel: (title) => `Aufnahme ${title}`,
@@ -1051,7 +1359,34 @@ const de = {
   fileMain: "Die Datei des Hauptbilds, unverändert.",
   fileInfo:
     "Es ist die Datei, wie sie gesendet wurde, mit ihren Metadaten. Die Galerien zeigen nur eine Kopie ohne Standort und bieten nie einen Download an.",
+  linearZone: "Lineare Datei",
+  linearKind: (kind, bits) => `${kind} ${bits} Bit`,
+  downloadLinear: (kind, size) =>
+    `Herunterladen (${[kind, size].filter(Boolean).join(", ")})`,
+  linearLine:
+    "Ungestreckt, zum Bearbeiten anderswo: zum Herunterladen angeboten, nie in der Galerie gezeigt.",
+  linearInfo:
+    "Der kalibrierte und ausgerichtete Stack, wie Astro Sync ihn erstellt hat, ungestreckt. Er zählt zum belegten Speicher und wird nie öffentlich angeboten.",
+  deleteAttachment: "Diese Datei löschen",
+  deleteAttachmentTitle: "Diese Datei löschen?",
+  deleteAttachmentBody: (file, size) =>
+    `Die lineare Datei (${[file, size].filter(Boolean).join(", ")}) wird aus deinem Bereich gelöscht.`,
+  deleteAttachmentKeeps: (size) =>
+    `Die Aufnahme und ihre Bilder ändern sich nicht. ${size} werden frei.`,
   addVariant: "Eine Variante hinzufügen",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "Ausrichtung",
+  orientationHelp:
+    "Hauptbild, Varianten und öffentliches Bild werden gemeinsam gedreht. Die heruntergeladene Datei bleibt das Original.",
+  rotateLeft: "Nach links drehen",
+  rotateRight: "Nach rechts drehen",
+  orientationState: (turn) =>
+    turn === 90
+      ? "Um 90° nach rechts gedreht"
+      : turn === 180
+        ? "Um 180° gedreht"
+        : "Um 90° nach links gedreht",
+  orientationReset: "Zur ursprünglichen Ausrichtung zurückkehren",
   stateZone: "Status",
   draftLine: "Entwurf: Die Aufnahme ist noch nicht fertiggestellt.",
   finalize: "Diese Aufnahme fertigstellen",
@@ -1185,6 +1520,13 @@ const de = {
   dropHere: "Bild hier ablegen",
   chooseFile: "Eine Datei wählen",
   addedAsDraft: "Sie wird als privater Entwurf hinzugefügt.",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "Astro Sync schickt deine Nächte für dich",
+  astroSyncInviteBody:
+    "Es findet deine Nächte in deinen Ordnern, stackt deine Aufnahmen und sendet dann das Bild an deinen Bereich, mit den Statistiken der Nacht und der Himmelslösung. Kostenlos und Open Source. Die online gezeigten Statistiken hängen von deinem Angebot ab.",
+  astroSyncInviteLink: "Astro Sync entdecken",
+  astroSyncInviteHide: "Ausblenden",
   nightLabel: "Nacht",
   integrationLabel: "Integration",
   newTarget: "Neues Ziel",
@@ -1230,6 +1572,76 @@ const de = {
   filingPickExisting: "Bestehende Sitzung wählen",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "Sie verschwindet auch aus der öffentlichen Galerie.",
+  // « Composer une planche ».
+  compositeOpen: "Bildtafel zusammenstellen",
+  compositeSelected: (count) => `${count} ausgewählt`,
+  compositeSelectedOf: (total, max) =>
+    `von ${total} ${total > 1 ? "Aufnahmen" : "Aufnahme"} · höchstens ${max}`,
+  compositeSelectAll: "Alle auswählen",
+  compositeCompose: "Zusammenstellen",
+  compositeSelect: (title) => `${title} auswählen`,
+  compositeNoImage: "Kein Bild: nichts zusammenzustellen",
+  compositeNotShowable:
+    "Diese Datei lässt sich nicht zeigen: nichts zusammenzustellen",
+  compositeLimit: (max) => `höchstens ${max} Bilder`,
+  compositeGrid: "Raster",
+  compositeGridAuto: "Automatisch",
+  compositeCaption: "Beschriftung unter jedem Bild",
+  compositeCaptionBoth: "Name und Bezeichnung",
+  compositeCaptionName: "Nur der Name",
+  compositeCaptionNone: "Keine",
+  compositeTitleLabel: "Titel der Tafel (optional)",
+  compositeSize: "Ausgabegröße",
+  compositeSizeScreen: (px) => `Für den Bildschirm · ${px}`,
+  compositeSizePrint: (px) => `Für den Druck · ${px}`,
+  compositeFormat: "Format",
+  compositeFormatBoth: "PNG und TIFF",
+  compositeEstimate: (size) => `Geschätzte Größe: ${size}`,
+  compositeNote:
+    "Schwarzer Hintergrund, 8 Bit. Die Bilder sind die geteilten Kopien deiner Aufnahmen; deine Originale bleiben, wie sie sind. Das OmnAstro-Zeichen steht klein in der unteren rechten Ecke.",
+  compositePrivate:
+    "Private Aufnahmen bleiben privat: Die Datei gehört nur dir.",
+  compositePreview: (count, columns, rows) =>
+    `Vorschau: ${count} ${count > 1 ? "Bilder" : "Bild"}, Raster ${columns} × ${rows} · in der Reihenfolge deiner Auswahl`,
+  compositeGenerate: "Erzeugen",
+  compositeWorking: "Wird zusammengestellt…",
+  compositeWorkingNote: "Etwa zehn Sekunden. „Schließen“ bricht ab.",
+  compositeReady: (dimensions, count) =>
+    `Die Tafel ist fertig · ${dimensions} · ${count} ${count > 1 ? "Bilder" : "Bild"}`,
+  compositeNotKept:
+    "Die Datei wird nicht auf dem Server behalten: Lade sie herunter oder behalte die Tafel als Aufnahme.",
+  compositeDownload: (format, size) => `${format} herunterladen (${size})`,
+  compositeKeep: (size) => `Als Aufnahme behalten (≈ ${size} deines Speichers)`,
+  compositeKeepNoRoom: "Dein Speicher hat keinen Platz mehr dafür.",
+  compositeKept: "Die Tafel ist bei deinen Aufnahmen, privat.",
+  compositeEdit: "Zusammenstellung ändern",
+  compositeBusy:
+    "Gerade wird eine andere Tafel zusammengestellt: Versuche es gleich noch einmal.",
+  compositeTimedOut:
+    "Das hat zu lange gedauert: Wähle „Für den Bildschirm“ oder weniger Bilder.",
+  compositeFailed:
+    "Die Tafel konnte nicht zusammengestellt werden. Versuche es später noch einmal.",
+  compositeKeepFailed:
+    "Die Tafel konnte nicht behalten werden. Versuche es später noch einmal.",
+  compositeDefaultTitle: (date) => `Tafel vom ${date}`,
+  compositeFileStem: "tafel",
+  // „Eine Aufnahme pro Serie“ (CAPTURES-SERIES-2).
+  seriesMain: "Hauptaufnahme des Ziels",
+  seriesSecondary: "Nebenserie",
+  seriesMakeMain: "Diese Aufnahme zur Hauptaufnahme des Ziels machen",
+  seriesCount: (n) => `${n} Belichtungsserien in dieser Aufnahme`,
+  seriesSeparate: "Nach Serie trennen",
+  seriesSeparateTitle: "Diese Aufnahme nach Serie trennen?",
+  seriesItem: (name, duration, images) =>
+    `${name} (${duration ? `${duration}, ` : ""}${images} ${images > 1 ? "Bilder" : "Bild"})`,
+  seriesSeparateMixed: (n, list) =>
+    `Diese Aufnahme enthält ${n === 2 ? "zwei" : n} Belichtungsserien, die nicht zusammen gestackt sind: ${list}.`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${count > 1 ? `Die Serien von ${leaving} werden eigene Aufnahmen` : `Die Serie von ${leaving} wird eine eigene Aufnahme`}, in derselben Sitzung und mit demselben Ziel, ${images > 1 ? `mit ihren ${images} Bildern` : "mit ihrem Bild"}. Die ursprüngliche Aufnahme behält die Serie von ${kept}. Nichts wird gelöscht; „Zusammenführen“ macht die Trennung rückgängig.`,
+  seriesSeparateKeeps:
+    "Deine Titel, Notizen und Veröffentlichungseinstellungen bleiben bei der ursprünglichen Aufnahme.",
+  seriesSeparateConfirm: "Trennen",
+  seriesRegroup: "Zusammenführen",
 };
 
 const es = {
@@ -1240,6 +1652,7 @@ const es = {
   // The free space says it is a limit.
   add: "Añadir una captura",
   open: "Abrir la captura",
+  thumbnailPending: "Miniatura en preparación",
   // The title of a capture that has no target.
   noTarget: "Captura sin título",
   night: (date) => `Noche del ${date}`,
@@ -1277,7 +1690,7 @@ const es = {
   tryLater: "Vuelve a intentarlo dentro de un momento.",
   emptyTitle: "Aún no hay capturas",
   emptyBody:
-    "Llegan con Astro Sync desde tu ordenador, con PlanAstro en tu teléfono o desde esta página.",
+    "Llegan con Astro Sync desde tu ordenador, con OmnAstro en tu teléfono o desde esta página.",
   retired: "Retirada de la galería pública.",
   allCaptures: "Todas las capturas",
   captureLabel: (title) => `Captura ${title}`,
@@ -1360,7 +1773,34 @@ const es = {
   fileMain: "El archivo de la imagen principal, sin cambios.",
   fileInfo:
     "Es el archivo tal como se envió, con sus metadatos. Las galerías solo muestran una copia, sin la ubicación, y nunca ofrecen una descarga.",
+  linearZone: "Archivo lineal",
+  linearKind: (kind, bits) => `${kind} de ${bits} bits`,
+  downloadLinear: (kind, size) =>
+    `Descargar (${[kind, size].filter(Boolean).join(", ")})`,
+  linearLine:
+    "Sin estirar, para procesarlo en otro programa: se ofrece para descargar, nunca se muestra en la galería.",
+  linearInfo:
+    "El apilado calibrado y alineado tal como lo produjo Astro Sync, sin estirar. Cuenta en el espacio usado y nunca se ofrece al público.",
+  deleteAttachment: "Eliminar este archivo",
+  deleteAttachmentTitle: "¿Eliminar este archivo?",
+  deleteAttachmentBody: (file, size) =>
+    `El archivo lineal (${[file, size].filter(Boolean).join(", ")}) se eliminará de tu espacio.`,
+  deleteAttachmentKeeps: (size) =>
+    `La captura y sus imágenes no cambian. Se liberan ${size}.`,
   addVariant: "Añadir una variante",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "Orientación",
+  orientationHelp:
+    "La imagen principal, las variantes y la imagen pública giran juntas. El archivo descargado sigue siendo el original.",
+  rotateLeft: "Girar a la izquierda",
+  rotateRight: "Girar a la derecha",
+  orientationState: (turn) =>
+    turn === 90
+      ? "Girada 90° a la derecha"
+      : turn === 180
+        ? "Girada 180°"
+        : "Girada 90° a la izquierda",
+  orientationReset: "Volver a la orientación original",
   stateZone: "Estado",
   draftLine: "Borrador: la captura aún no está finalizada.",
   finalize: "Finalizar esta captura",
@@ -1494,6 +1934,13 @@ const es = {
   dropHere: "Suelta la imagen aquí",
   chooseFile: "Elegir un archivo",
   addedAsDraft: "Se añadirá como borrador, privada.",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "Astro Sync envía tus noches por ti",
+  astroSyncInviteBody:
+    "Encuentra tus noches en tus carpetas, apila tus tomas y envía la imagen a tu espacio con las estadísticas de la noche y la solución de cielo. Gratis y de código abierto. Las estadísticas que se muestran en línea dependen de tu oferta.",
+  astroSyncInviteLink: "Descubrir Astro Sync",
+  astroSyncInviteHide: "Ocultar",
   nightLabel: "Noche",
   integrationLabel: "Integración",
   newTarget: "Nuevo objetivo",
@@ -1538,6 +1985,75 @@ const es = {
   filingPickExisting: "Elegir una sesión existente",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "También sale de la galería pública.",
+  // « Composer une planche ».
+  compositeOpen: "Componer una plancha",
+  compositeSelected: (count) => `${count} seleccionada${count > 1 ? "s" : ""}`,
+  compositeSelectedOf: (total, max) =>
+    `de ${total} captura${total > 1 ? "s" : ""} · ${max} como máximo`,
+  compositeSelectAll: "Seleccionar todo",
+  compositeCompose: "Componer",
+  compositeSelect: (title) => `Seleccionar ${title}`,
+  compositeNoImage: "Sin imagen: nada que componer",
+  compositeNotShowable: "Este archivo no se puede mostrar: nada que componer",
+  compositeLimit: (max) => `${max} imágenes como máximo`,
+  compositeGrid: "Cuadrícula",
+  compositeGridAuto: "Automática",
+  compositeCaption: "Leyenda bajo cada imagen",
+  compositeCaptionBoth: "Nombre y designación",
+  compositeCaptionName: "Solo el nombre",
+  compositeCaptionNone: "Ninguna",
+  compositeTitleLabel: "Título de la plancha (opcional)",
+  compositeSize: "Tamaño de salida",
+  compositeSizeScreen: (px) => `Para la pantalla · ${px}`,
+  compositeSizePrint: (px) => `Para imprimir · ${px}`,
+  compositeFormat: "Formato",
+  compositeFormatBoth: "PNG y TIFF",
+  compositeEstimate: (size) => `Tamaño estimado: ${size}`,
+  compositeNote:
+    "Fondo negro, 8 bits. Las imágenes son las copias compartidas de tus capturas; tus originales no cambian. La marca OmnAstro aparece pequeña en la esquina inferior derecha.",
+  compositePrivate:
+    "Las capturas privadas siguen siendo privadas: el archivo es solo tuyo.",
+  compositePreview: (count, columns, rows) =>
+    `Vista previa: ${count} imagen${count > 1 ? "es" : ""}, cuadrícula ${columns} × ${rows} · en el orden de tu selección`,
+  compositeGenerate: "Generar",
+  compositeWorking: "Componiendo…",
+  compositeWorkingNote: "Unos diez segundos. «Cerrar» abandona la plancha.",
+  compositeReady: (dimensions, count) =>
+    `La plancha está lista · ${dimensions} · ${count} imagen${count > 1 ? "es" : ""}`,
+  compositeNotKept:
+    "El archivo no se guarda en el servidor: descárgalo o guarda la plancha como una captura.",
+  compositeDownload: (format, size) => `Descargar el ${format} (${size})`,
+  compositeKeep: (size) => `Guardar como captura (≈ ${size} de tu espacio)`,
+  compositeKeepNoRoom: "Tu espacio ya no tiene sitio para guardarla.",
+  compositeKept: "La plancha está guardada en tus capturas, privada.",
+  compositeEdit: "Cambiar la composición",
+  compositeBusy:
+    "Se está componiendo otra plancha: vuelve a intentarlo en un momento.",
+  compositeTimedOut:
+    "La composición tardó demasiado: prueba «Para la pantalla» o menos imágenes.",
+  compositeFailed:
+    "No se pudo componer la plancha. Vuelve a intentarlo más tarde.",
+  compositeKeepFailed:
+    "No se pudo guardar la plancha. Vuelve a intentarlo más tarde.",
+  compositeDefaultTitle: (date) => `Plancha del ${date}`,
+  compositeFileStem: "plancha",
+  // «Una captura por serie» (CAPTURES-SERIES-2).
+  seriesMain: "Captura principal del objetivo",
+  seriesSecondary: "Serie secundaria",
+  seriesMakeMain: "Hacer de esta captura la principal del objetivo",
+  seriesCount: (n) => `${n} series de tomas en esta captura`,
+  seriesSeparate: "Separar por serie",
+  seriesSeparateTitle: "¿Separar esta captura por serie?",
+  seriesItem: (name, duration, images) =>
+    `${name} (${duration ? `${duration}, ` : ""}${images} imagen${images > 1 ? "es" : ""})`,
+  seriesSeparateMixed: (n, list) =>
+    `Esta captura contiene ${n === 2 ? "dos" : n} series de tomas que no se apilan juntas: ${list}.`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${count > 1 ? `Las series de ${leaving} pasan a ser capturas aparte` : `La serie de ${leaving} pasa a ser una captura aparte`}, en la misma sesión y con el mismo objetivo, ${images > 1 ? `con sus ${images} imágenes` : "con su imagen"}. La captura original conserva la serie de ${kept}. No se borra nada; «Reagrupar» deshace la separación.`,
+  seriesSeparateKeeps:
+    "Tus títulos, notas y ajustes de publicación se quedan en la captura original.",
+  seriesSeparateConfirm: "Separar",
+  seriesRegroup: "Reagrupar",
 };
 
 const it = {
@@ -1549,6 +2065,7 @@ const it = {
   // The free space says it is a limit.
   add: "Aggiungere una ripresa",
   open: "Aprire la ripresa",
+  thumbnailPending: "Miniatura in preparazione",
   // The title of a capture that has no target.
   noTarget: "Ripresa senza titolo",
   night: (date) => `Notte del ${date}`,
@@ -1586,7 +2103,7 @@ const it = {
   tryLater: "Riprova tra un momento.",
   emptyTitle: "Ancora nessuna ripresa",
   emptyBody:
-    "Arrivano con Astro Sync dal tuo computer, con PlanAstro sul tuo telefono o da questa pagina.",
+    "Arrivano con Astro Sync dal tuo computer, con OmnAstro sul tuo telefono o da questa pagina.",
   retired: "Tolta dalla galleria pubblica.",
   allCaptures: "Tutte le riprese",
   captureLabel: (title) => `Ripresa ${title}`,
@@ -1670,7 +2187,34 @@ const it = {
   fileMain: "Il file dell’immagine principale, senza modifiche.",
   fileInfo:
     "È il file così come è stato inviato, con i suoi metadati. Le gallerie ne mostrano solo una copia, senza la posizione, e non offrono mai un download.",
+  linearZone: "File lineare",
+  linearKind: (kind, bits) => `${kind} a ${bits} bit`,
+  downloadLinear: (kind, size) =>
+    `Scaricare (${[kind, size].filter(Boolean).join(", ")})`,
+  linearLine:
+    "Non stirato, da rielaborare altrove: proposto da scaricare, mai mostrato nella galleria.",
+  linearInfo:
+    "La somma calibrata e allineata come l’ha prodotta Astro Sync, senza stiramento. Conta nello spazio usato e non è mai proposta al pubblico.",
+  deleteAttachment: "Eliminare questo file",
+  deleteAttachmentTitle: "Eliminare questo file?",
+  deleteAttachmentBody: (file, size) =>
+    `Il file lineare (${[file, size].filter(Boolean).join(", ")}) sarà eliminato dal tuo spazio.`,
+  deleteAttachmentKeeps: (size) =>
+    `La ripresa e le sue immagini non cambiano. Si liberano ${size}.`,
   addVariant: "Aggiungere una variante",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "Orientamento",
+  orientationHelp:
+    "L’immagine principale, le varianti e l’immagine pubblica ruotano insieme. Il file scaricato resta l’originale.",
+  rotateLeft: "Ruota a sinistra",
+  rotateRight: "Ruota a destra",
+  orientationState: (turn) =>
+    turn === 90
+      ? "Ruotata di 90° a destra"
+      : turn === 180
+        ? "Ruotata di 180°"
+        : "Ruotata di 90° a sinistra",
+  orientationReset: "Torna all’orientamento originale",
   stateZone: "Stato",
   draftLine: "Bozza: la ripresa non è ancora finalizzata.",
   finalize: "Finalizzare questa ripresa",
@@ -1804,6 +2348,13 @@ const it = {
   dropHere: "Trascina qui l’immagine",
   chooseFile: "Scegliere un file",
   addedAsDraft: "Sarà aggiunta come bozza, privata.",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "Astro Sync invia le tue notti al posto tuo",
+  astroSyncInviteBody:
+    "Ritrova le tue notti nelle tue cartelle, impila le tue pose e poi invia l’immagine al tuo spazio con le statistiche della notte e la soluzione del cielo. Gratuito e open source. Le statistiche mostrate online dipendono dalla tua offerta.",
+  astroSyncInviteLink: "Scopri Astro Sync",
+  astroSyncInviteHide: "Nascondi",
   nightLabel: "Notte",
   integrationLabel: "Integrazione",
   newTarget: "Nuovo obiettivo",
@@ -1848,6 +2399,74 @@ const it = {
   filingPickExisting: "Scegliere una sessione esistente",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "Esce anche dalla galleria pubblica.",
+  // « Composer une planche ».
+  compositeOpen: "Comporre una tavola",
+  compositeSelected: (count) => `${count} selezionat${count > 1 ? "e" : "a"}`,
+  compositeSelectedOf: (total, max) =>
+    `su ${total} ripres${total > 1 ? "e" : "a"} · al massimo ${max}`,
+  compositeSelectAll: "Selezionare tutto",
+  compositeCompose: "Comporre",
+  compositeSelect: (title) => `Selezionare ${title}`,
+  compositeNoImage: "Senza immagine: niente da comporre",
+  compositeNotShowable: "Questo file non si può mostrare: niente da comporre",
+  compositeLimit: (max) => `al massimo ${max} immagini`,
+  compositeGrid: "Griglia",
+  compositeGridAuto: "Automatica",
+  compositeCaption: "Didascalia sotto ogni immagine",
+  compositeCaptionBoth: "Nome e designazione",
+  compositeCaptionName: "Solo il nome",
+  compositeCaptionNone: "Nessuna",
+  compositeTitleLabel: "Titolo della tavola (facoltativo)",
+  compositeSize: "Dimensione di uscita",
+  compositeSizeScreen: (px) => `Per lo schermo · ${px}`,
+  compositeSizePrint: (px) => `Per la stampa · ${px}`,
+  compositeFormat: "Formato",
+  compositeFormatBoth: "PNG e TIFF",
+  compositeEstimate: (size) => `Dimensione stimata: ${size}`,
+  compositeNote:
+    "Sfondo nero, 8 bit. Le immagini sono le copie condivise delle tue riprese; i tuoi originali non cambiano. Il marchio OmnAstro compare piccolo nell’angolo in basso a destra.",
+  compositePrivate: "Le riprese private restano private: il file è solo tuo.",
+  compositePreview: (count, columns, rows) =>
+    `Anteprima: ${count} immagin${count > 1 ? "i" : "e"}, griglia ${columns} × ${rows} · nell’ordine della selezione`,
+  compositeGenerate: "Generare",
+  compositeWorking: "Composizione in corso…",
+  compositeWorkingNote:
+    "Una decina di secondi. «Chiudere» abbandona la tavola.",
+  compositeReady: (dimensions, count) =>
+    `La tavola è pronta · ${dimensions} · ${count} immagin${count > 1 ? "i" : "e"}`,
+  compositeNotKept:
+    "Il file non viene conservato sul server: scaricalo, o tieni la tavola come una ripresa.",
+  compositeDownload: (format, size) => `Scaricare il ${format} (${size})`,
+  compositeKeep: (size) => `Tenere come ripresa (≈ ${size} del tuo spazio)`,
+  compositeKeepNoRoom: "Il tuo spazio non ha più posto per conservarla.",
+  compositeKept: "La tavola è conservata tra le tue riprese, privata.",
+  compositeEdit: "Modificare la composizione",
+  compositeBusy: "Un’altra tavola è in composizione: riprova tra un momento.",
+  compositeTimedOut:
+    "La composizione ha richiesto troppo tempo: prova «Per lo schermo» o meno immagini.",
+  compositeFailed:
+    "Non è stato possibile comporre la tavola. Riprova più tardi.",
+  compositeKeepFailed:
+    "Non è stato possibile conservare la tavola. Riprova più tardi.",
+  compositeDefaultTitle: (date) => `Tavola del ${date}`,
+  compositeFileStem: "tavola",
+  // «Una ripresa per serie» (CAPTURES-SERIES-2).
+  seriesMain: "Ripresa principale dell’oggetto",
+  seriesSecondary: "Serie secondaria",
+  seriesMakeMain: "Rendi questa ripresa la principale dell’oggetto",
+  seriesCount: (n) => `${n} serie di pose in questa ripresa`,
+  seriesSeparate: "Separa per serie",
+  seriesSeparateTitle: "Separare questa ripresa per serie?",
+  seriesItem: (name, duration, images) =>
+    `${name} (${duration ? `${duration}, ` : ""}${images} immagin${images > 1 ? "i" : "e"})`,
+  seriesSeparateMixed: (n, list) =>
+    `Questa ripresa contiene ${n === 2 ? "due" : n} serie di pose non integrate insieme: ${list}.`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${count > 1 ? `Le serie di ${leaving} diventano riprese a sé` : `La serie di ${leaving} diventa una ripresa a sé`}, nella stessa sessione e sullo stesso oggetto, ${images > 1 ? `con le sue ${images} immagini` : "con la sua immagine"}. La ripresa originale tiene la serie di ${kept}. Non si elimina nulla; «Raggruppa» annulla la separazione.`,
+  seriesSeparateKeeps:
+    "Titoli, note e impostazioni di pubblicazione restano sulla ripresa originale.",
+  seriesSeparateConfirm: "Separa",
+  seriesRegroup: "Raggruppa",
 };
 
 const ptBR = {
@@ -1858,6 +2477,7 @@ const ptBR = {
   // The free space says it is a limit.
   add: "Adicionar uma captura",
   open: "Abrir a captura",
+  thumbnailPending: "Miniatura em preparação",
   // The title of a capture that has no target.
   noTarget: "Captura sem título",
   night: (date) => `Noite de ${date}`,
@@ -1896,7 +2516,7 @@ const ptBR = {
   tryLater: "Tente de novo em um instante.",
   emptyTitle: "Nenhuma captura por enquanto",
   emptyBody:
-    "Elas chegam pelo Astro Sync no seu computador, pelo PlanAstro no seu celular ou por esta página.",
+    "Elas chegam pelo Astro Sync no seu computador, pelo OmnAstro no seu celular ou por esta página.",
   retired: "Retirada da galeria pública.",
   allCaptures: "Todas as capturas",
   captureLabel: (title) => `Captura ${title}`,
@@ -1978,7 +2598,34 @@ const ptBR = {
   fileMain: "O arquivo da imagem principal, sem alteração.",
   fileInfo:
     "É o arquivo tal como foi enviado, com os seus metadados. As galerias mostram apenas uma cópia, sem a localização, e nunca oferecem download.",
+  linearZone: "Arquivo linear",
+  linearKind: (kind, bits) => `${kind} de ${bits} bits`,
+  downloadLinear: (kind, size) =>
+    `Baixar (${[kind, size].filter(Boolean).join(", ")})`,
+  linearLine:
+    "Sem esticamento, para processar em outro programa: oferecido para baixar, nunca exibido na galeria.",
+  linearInfo:
+    "O empilhamento calibrado e alinhado como o Astro Sync o produziu, sem esticamento. Conta no espaço usado e nunca é oferecido ao público.",
+  deleteAttachment: "Excluir este arquivo",
+  deleteAttachmentTitle: "Excluir este arquivo?",
+  deleteAttachmentBody: (file, size) =>
+    `O arquivo linear (${[file, size].filter(Boolean).join(", ")}) será excluído do seu espaço.`,
+  deleteAttachmentKeeps: (size) =>
+    `A captura e as suas imagens não mudam. ${size} são liberados.`,
   addVariant: "Adicionar uma variante",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "Orientação",
+  orientationHelp:
+    "A imagem principal, as variantes e a imagem pública giram juntas. O arquivo baixado continua sendo o original.",
+  rotateLeft: "Girar para a esquerda",
+  rotateRight: "Girar para a direita",
+  orientationState: (turn) =>
+    turn === 90
+      ? "Girada 90° para a direita"
+      : turn === 180
+        ? "Girada 180°"
+        : "Girada 90° para a esquerda",
+  orientationReset: "Voltar à orientação original",
   stateZone: "Estado",
   draftLine: "Rascunho: a captura ainda não foi finalizada.",
   finalize: "Finalizar esta captura",
@@ -2109,6 +2756,13 @@ const ptBR = {
   dropHere: "Solte a imagem aqui",
   chooseFile: "Escolher um arquivo",
   addedAsDraft: "Ela será adicionada como rascunho, privada.",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "O Astro Sync envia suas noites por você",
+  astroSyncInviteBody:
+    "Ele encontra suas noites nas suas pastas, empilha suas poses e depois envia a imagem ao seu espaço com as estatísticas da noite e a solução do céu. Gratuito e de código aberto. As estatísticas mostradas online dependem da sua oferta.",
+  astroSyncInviteLink: "Conhecer o Astro Sync",
+  astroSyncInviteHide: "Ocultar",
   nightLabel: "Noite",
   integrationLabel: "Integração",
   newTarget: "Novo alvo",
@@ -2152,6 +2806,73 @@ const ptBR = {
   filingPickExisting: "Escolher uma sessão existente",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "Ela também sai da galeria pública.",
+  // « Composer une planche ».
+  compositeOpen: "Montar uma prancha",
+  compositeSelected: (count) => `${count} selecionada${count > 1 ? "s" : ""}`,
+  compositeSelectedOf: (total, max) =>
+    `de ${total} captura${total > 1 ? "s" : ""} · no máximo ${max}`,
+  compositeSelectAll: "Selecionar tudo",
+  compositeCompose: "Montar",
+  compositeSelect: (title) => `Selecionar ${title}`,
+  compositeNoImage: "Sem imagem: nada a montar",
+  compositeNotShowable: "Este arquivo não pode ser mostrado: nada a montar",
+  compositeLimit: (max) => `no máximo ${max} imagens`,
+  compositeGrid: "Grade",
+  compositeGridAuto: "Automática",
+  compositeCaption: "Legenda sob cada imagem",
+  compositeCaptionBoth: "Nome e designação",
+  compositeCaptionName: "Só o nome",
+  compositeCaptionNone: "Nenhuma",
+  compositeTitleLabel: "Título da prancha (opcional)",
+  compositeSize: "Tamanho de saída",
+  compositeSizeScreen: (px) => `Para a tela · ${px}`,
+  compositeSizePrint: (px) => `Para impressão · ${px}`,
+  compositeFormat: "Formato",
+  compositeFormatBoth: "PNG e TIFF",
+  compositeEstimate: (size) => `Tamanho estimado: ${size}`,
+  compositeNote:
+    "Fundo preto, 8 bits. As imagens são as cópias compartilhadas das suas capturas; seus originais não mudam. A marca OmnAstro aparece pequena no canto inferior direito.",
+  compositePrivate:
+    "As capturas privadas continuam privadas: o arquivo é só seu.",
+  compositePreview: (count, columns, rows) =>
+    `Prévia: ${count} image${count > 1 ? "ns" : "m"}, grade ${columns} × ${rows} · na ordem da seleção`,
+  compositeGenerate: "Gerar",
+  compositeWorking: "Montando…",
+  compositeWorkingNote: "Uns dez segundos. “Fechar” abandona a prancha.",
+  compositeReady: (dimensions, count) =>
+    `A prancha está pronta · ${dimensions} · ${count} image${count > 1 ? "ns" : "m"}`,
+  compositeNotKept:
+    "O arquivo não fica guardado no servidor: baixe-o ou guarde a prancha como uma captura.",
+  compositeDownload: (format, size) => `Baixar o ${format} (${size})`,
+  compositeKeep: (size) => `Guardar como captura (≈ ${size} do seu espaço)`,
+  compositeKeepNoRoom: "Seu espaço não tem mais lugar para guardá-la.",
+  compositeKept: "A prancha foi guardada nas suas capturas, privada.",
+  compositeEdit: "Mudar a montagem",
+  compositeBusy:
+    "Outra prancha está sendo montada: tente de novo em um instante.",
+  compositeTimedOut:
+    "A montagem demorou demais: tente “Para a tela” ou menos imagens.",
+  compositeFailed: "Não foi possível montar a prancha. Tente mais tarde.",
+  compositeKeepFailed: "Não foi possível guardar a prancha. Tente mais tarde.",
+  compositeDefaultTitle: (date) => `Prancha de ${date}`,
+  compositeFileStem: "prancha",
+  // «Uma captura por série» (CAPTURES-SERIES-2).
+  seriesMain: "Captura principal do alvo",
+  seriesSecondary: "Série secundária",
+  seriesMakeMain: "Tornar esta captura a principal do alvo",
+  seriesCount: (n) => `${n} séries de exposições nesta captura`,
+  seriesSeparate: "Separar por série",
+  seriesSeparateTitle: "Separar esta captura por série?",
+  seriesItem: (name, duration, images) =>
+    `${name} (${duration ? `${duration}, ` : ""}${images} ${images > 1 ? "imagens" : "imagem"})`,
+  seriesSeparateMixed: (n, list) =>
+    `Esta captura contém ${n === 2 ? "duas" : n} séries de exposições que não são empilhadas juntas: ${list}.`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${count > 1 ? `As séries de ${leaving} viram capturas à parte` : `A série de ${leaving} vira uma captura à parte`}, na mesma sessão e no mesmo alvo, ${images > 1 ? `com suas ${images} imagens` : "com sua imagem"}. A captura original fica com a série de ${kept}. Nada é apagado; «Reagrupar» desfaz a separação.`,
+  seriesSeparateKeeps:
+    "Seus títulos, notas e ajustes de publicação ficam na captura original.",
+  seriesSeparateConfirm: "Separar",
+  seriesRegroup: "Reagrupar",
 };
 
 const zhHans = {
@@ -2162,6 +2883,7 @@ const zhHans = {
   // The free space says it is a limit.
   add: "添加作品",
   open: "打开作品",
+  thumbnailPending: "缩略图准备中",
   // The title of a capture that has no target.
   noTarget: "未命名作品",
   night: (date) => `${date}之夜`,
@@ -2192,7 +2914,7 @@ const zhHans = {
   uploadFailedTitle: (file) => `${file} 未添加。`,
   tryLater: "请稍后再试。",
   emptyTitle: "暂无作品",
-  emptyBody: "作品可通过电脑上的 Astro Sync、手机上的 PlanAstro 或本页面添加。",
+  emptyBody: "作品可通过电脑上的 Astro Sync、手机上的 OmnAstro 或本页面添加。",
   retired: "已从公开图库中移除。",
   allCaptures: "全部作品",
   captureLabel: (title) => `作品 ${title}`,
@@ -2267,7 +2989,31 @@ const zhHans = {
   fileMain: "主图的文件，未作任何改动。",
   fileInfo:
     "这是发送时的原始文件，含其元数据。图库只显示去除位置信息的副本，从不提供下载。",
+  linearZone: "线性文件",
+  linearKind: (kind, bits) => `${bits} 位 ${kind}`,
+  downloadLinear: (kind, size) =>
+    `下载（${[kind, size].filter(Boolean).join("，")}）`,
+  linearLine: "未拉伸，供在别处重新处理：仅供下载，从不在图库中显示。",
+  linearInfo:
+    "Astro Sync 生成的已校准并对齐的叠加结果，未做拉伸。它计入已用空间，从不向公众提供。",
+  deleteAttachment: "删除此文件",
+  deleteAttachmentTitle: "删除此文件？",
+  deleteAttachmentBody: (file, size) =>
+    `线性文件（${[file, size].filter(Boolean).join("，")}）将从你的空间中删除。`,
+  deleteAttachmentKeeps: (size) => `作品及其图像不变。将释放 ${size}。`,
   addVariant: "添加变体",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "方向",
+  orientationHelp: "主图、变体和公开图片会一起旋转。下载的文件仍是原始文件。",
+  rotateLeft: "向左旋转",
+  rotateRight: "向右旋转",
+  orientationState: (turn) =>
+    turn === 90
+      ? "已向右旋转 90°"
+      : turn === 180
+        ? "已旋转 180°"
+        : "已向左旋转 90°",
+  orientationReset: "恢复原始方向",
   stateZone: "状态",
   draftLine: "草稿：作品尚未定稿。",
   finalize: "将此作品定稿",
@@ -2380,6 +3126,13 @@ const zhHans = {
   dropHere: "将图像拖放到这里",
   chooseFile: "选择文件",
   addedAsDraft: "将作为私密草稿添加。",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "Astro Sync 替你发送每一夜的照片",
+  astroSyncInviteBody:
+    "它会在你的文件夹中找到你的夜晚，叠加你的帧，然后把图像连同这一夜的统计和天区解算结果发送到你的空间。免费且开源。在线显示的统计取决于你的方案。",
+  astroSyncInviteLink: "了解 Astro Sync",
+  astroSyncInviteHide: "隐藏",
   nightLabel: "夜晚",
   integrationLabel: "累计曝光",
   newTarget: "新目标",
@@ -2420,6 +3173,67 @@ const zhHans = {
   filingPickExisting: "选择已有的观测记录",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "它也会从公开图库中移除。",
+  // « Composer une planche ».
+  compositeOpen: "制作拼图",
+  compositeSelected: (count) => `已选 ${count} 个`,
+  compositeSelectedOf: (total, max) => `共 ${total} 个作品 · 最多 ${max} 个`,
+  compositeSelectAll: "全选",
+  compositeCompose: "拼图",
+  compositeSelect: (title) => `选择 ${title}`,
+  compositeNoImage: "没有图像：无法拼入",
+  compositeNotShowable: "此文件无法显示：无法拼入",
+  compositeLimit: (max) => `最多 ${max} 张图像`,
+  compositeGrid: "网格",
+  compositeGridAuto: "自动",
+  compositeCaption: "每张图像下的说明",
+  compositeCaptionBoth: "名称和编号",
+  compositeCaptionName: "仅名称",
+  compositeCaptionNone: "无",
+  compositeTitleLabel: "拼图标题（可选）",
+  compositeSize: "输出尺寸",
+  compositeSizeScreen: (px) => `用于屏幕 · ${px}`,
+  compositeSizePrint: (px) => `用于打印 · ${px}`,
+  compositeFormat: "格式",
+  compositeFormatBoth: "PNG 和 TIFF",
+  compositeEstimate: (size) => `预计大小：${size}`,
+  compositeNote:
+    "黑色背景，8 位。图像为你作品的共享副本，原始文件不会改变。右下角会有一个小的 OmnAstro 标记。",
+  compositePrivate: "私密作品仍然私密：文件只属于你。",
+  compositePreview: (count, columns, rows) =>
+    `预览：${count} 张图像，${columns} × ${rows} 网格 · 按选择顺序排列`,
+  compositeGenerate: "生成",
+  compositeWorking: "正在拼图…",
+  compositeWorkingNote: "大约十秒。“关闭”将放弃拼图。",
+  compositeReady: (dimensions, count) =>
+    `拼图已完成 · ${dimensions} · ${count} 张图像`,
+  compositeNotKept: "文件不会保存在服务器上：请下载，或将拼图保存为作品。",
+  compositeDownload: (format, size) => `下载 ${format}（${size}）`,
+  compositeKeep: (size) => `保存为作品（占用你的空间约 ${size}）`,
+  compositeKeepNoRoom: "你的空间已没有位置保存它。",
+  compositeKept: "拼图已保存到你的作品中，设为私密。",
+  compositeEdit: "修改拼图",
+  compositeBusy: "另一张拼图正在制作：请稍后再试。",
+  compositeTimedOut: "拼图耗时过长：请选择“用于屏幕”或减少图像。",
+  compositeFailed: "无法制作拼图。请稍后再试。",
+  compositeKeepFailed: "无法保存拼图。请稍后再试。",
+  compositeDefaultTitle: (date) => `${date} 的拼图`,
+  compositeFileStem: "拼图",
+  // “每个系列一个作品”（CAPTURES-SERIES-2）。
+  seriesMain: "目标的主作品",
+  seriesSecondary: "次要系列",
+  seriesMakeMain: "设为目标的主作品",
+  seriesCount: (n) => `此作品含有 ${n} 个曝光系列`,
+  seriesSeparate: "按系列拆分",
+  seriesSeparateTitle: "按系列拆分此作品？",
+  seriesItem: (name, duration, images) =>
+    `${name}（${duration ? `${duration}，` : ""}${images} 张图像）`,
+  seriesSeparateMixed: (n, list) =>
+    `此作品含有 ${n} 个未合并叠加的曝光系列：${list}。`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${leaving} 的系列将成为同一会话、同一目标下的单独作品，连同其 ${images} 张图像。原作品保留 ${kept} 的系列。不会删除任何内容；“重新合并”可撤销拆分。`,
+  seriesSeparateKeeps: "你的标题、备注和公开设置保留在原作品上。",
+  seriesSeparateConfirm: "拆分",
+  seriesRegroup: "重新合并",
 };
 
 const zhHant = {
@@ -2430,6 +3244,7 @@ const zhHant = {
   // The free space says it is a limit.
   add: "新增影像",
   open: "開啟影像",
+  thumbnailPending: "縮圖準備中",
   // The title of a capture that has no target.
   noTarget: "未命名影像",
   night: (date) => `${date}之夜`,
@@ -2460,7 +3275,7 @@ const zhHant = {
   uploadFailedTitle: (file) => `${file} 未新增。`,
   tryLater: "請稍後再試。",
   emptyTitle: "目前沒有影像",
-  emptyBody: "影像可透過電腦上的 Astro Sync、手機上的 PlanAstro 或本頁面新增。",
+  emptyBody: "影像可透過電腦上的 Astro Sync、手機上的 OmnAstro 或本頁面新增。",
   retired: "已從公開圖庫中移除。",
   allCaptures: "所有影像",
   captureLabel: (title) => `影像 ${title}`,
@@ -2535,7 +3350,31 @@ const zhHant = {
   fileMain: "主圖的檔案，未作任何更動。",
   fileInfo:
     "這是傳送時的原始檔案，含其中繼資料。圖庫只顯示去除位置資訊的副本，從不提供下載。",
+  linearZone: "線性檔案",
+  linearKind: (kind, bits) => `${bits} 位元 ${kind}`,
+  downloadLinear: (kind, size) =>
+    `下載（${[kind, size].filter(Boolean).join("，")}）`,
+  linearLine: "未拉伸，供在別處重新處理：僅供下載，從不在圖庫中顯示。",
+  linearInfo:
+    "Astro Sync 產生的已校正並對齊的疊加結果，未做拉伸。它計入已用空間，從不向公眾提供。",
+  deleteAttachment: "刪除此檔案",
+  deleteAttachmentTitle: "刪除此檔案？",
+  deleteAttachmentBody: (file, size) =>
+    `線性檔案（${[file, size].filter(Boolean).join("，")}）將從你的空間中刪除。`,
+  deleteAttachmentKeeps: (size) => `影像與其圖像不變。將釋放 ${size}。`,
   addVariant: "新增變體",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "方向",
+  orientationHelp: "主圖、變體和公開圖片會一起旋轉。下載的檔案仍是原始檔案。",
+  rotateLeft: "向左旋轉",
+  rotateRight: "向右旋轉",
+  orientationState: (turn) =>
+    turn === 90
+      ? "已向右旋轉 90°"
+      : turn === 180
+        ? "已旋轉 180°"
+        : "已向左旋轉 90°",
+  orientationReset: "還原為原始方向",
   stateZone: "狀態",
   draftLine: "草稿：影像尚未定稿。",
   finalize: "將此影像定稿",
@@ -2648,6 +3487,13 @@ const zhHant = {
   dropHere: "將圖像拖放到這裡",
   chooseFile: "選擇檔案",
   addedAsDraft: "將作為私密草稿新增。",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "Astro Sync 替你傳送每一夜的照片",
+  astroSyncInviteBody:
+    "它會在你的資料夾中找到你的夜晚，堆疊你的幀，再把影像連同這一夜的統計和星場解析結果傳送到你的空間。免費且開源。線上顯示的統計取決於你的方案。",
+  astroSyncInviteLink: "了解 Astro Sync",
+  astroSyncInviteHide: "隱藏",
   nightLabel: "夜晚",
   integrationLabel: "累計曝光",
   newTarget: "新目標",
@@ -2688,6 +3534,67 @@ const zhHant = {
   filingPickExisting: "選擇既有的觀測記錄",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "它也會從公開圖庫中移除。",
+  // « Composer une planche ».
+  compositeOpen: "製作拼圖",
+  compositeSelected: (count) => `已選 ${count} 個`,
+  compositeSelectedOf: (total, max) => `共 ${total} 個影像 · 最多 ${max} 個`,
+  compositeSelectAll: "全選",
+  compositeCompose: "拼圖",
+  compositeSelect: (title) => `選擇 ${title}`,
+  compositeNoImage: "沒有影像：無法拼入",
+  compositeNotShowable: "此檔案無法顯示：無法拼入",
+  compositeLimit: (max) => `最多 ${max} 張影像`,
+  compositeGrid: "網格",
+  compositeGridAuto: "自動",
+  compositeCaption: "每張影像下的說明",
+  compositeCaptionBoth: "名稱和編號",
+  compositeCaptionName: "僅名稱",
+  compositeCaptionNone: "無",
+  compositeTitleLabel: "拼圖標題（選填）",
+  compositeSize: "輸出尺寸",
+  compositeSizeScreen: (px) => `用於螢幕 · ${px}`,
+  compositeSizePrint: (px) => `用於列印 · ${px}`,
+  compositeFormat: "格式",
+  compositeFormatBoth: "PNG 和 TIFF",
+  compositeEstimate: (size) => `預估大小：${size}`,
+  compositeNote:
+    "黑色背景，8 位元。影像為你作品的共享副本，原始檔案不會改變。右下角會有一個小的 OmnAstro 標記。",
+  compositePrivate: "私人影像仍然私人：檔案只屬於你。",
+  compositePreview: (count, columns, rows) =>
+    `預覽：${count} 張影像，${columns} × ${rows} 網格 · 依選擇順序排列`,
+  compositeGenerate: "產生",
+  compositeWorking: "正在拼圖…",
+  compositeWorkingNote: "大約十秒。「關閉」將放棄拼圖。",
+  compositeReady: (dimensions, count) =>
+    `拼圖已完成 · ${dimensions} · ${count} 張影像`,
+  compositeNotKept: "檔案不會保存在伺服器上：請下載，或將拼圖保存為影像。",
+  compositeDownload: (format, size) => `下載 ${format}（${size}）`,
+  compositeKeep: (size) => `保存為影像（佔用你的空間約 ${size}）`,
+  compositeKeepNoRoom: "你的空間已沒有位置保存它。",
+  compositeKept: "拼圖已保存到你的影像中，設為私人。",
+  compositeEdit: "修改拼圖",
+  compositeBusy: "另一張拼圖正在製作：請稍後再試。",
+  compositeTimedOut: "拼圖耗時過長：請選擇「用於螢幕」或減少影像。",
+  compositeFailed: "無法製作拼圖。請稍後再試。",
+  compositeKeepFailed: "無法保存拼圖。請稍後再試。",
+  compositeDefaultTitle: (date) => `${date} 的拼圖`,
+  compositeFileStem: "拼圖",
+  // 「每個系列一個影像」（CAPTURES-SERIES-2）。
+  seriesMain: "目標的主影像",
+  seriesSecondary: "次要系列",
+  seriesMakeMain: "設為目標的主影像",
+  seriesCount: (n) => `此影像含有 ${n} 個曝光系列`,
+  seriesSeparate: "依系列拆分",
+  seriesSeparateTitle: "依系列拆分此影像？",
+  seriesItem: (name, duration, images) =>
+    `${name}（${duration ? `${duration}，` : ""}${images} 張圖像）`,
+  seriesSeparateMixed: (n, list) =>
+    `此影像含有 ${n} 個未合併疊加的曝光系列：${list}。`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${leaving} 的系列將成為同一工作階段、同一目標下的獨立影像，連同其 ${images} 張圖像。原影像保留 ${kept} 的系列。不會刪除任何內容；「重新合併」可復原拆分。`,
+  seriesSeparateKeeps: "你的標題、備註與公開設定保留在原影像上。",
+  seriesSeparateConfirm: "拆分",
+  seriesRegroup: "重新合併",
 };
 
 const ru = {
@@ -2698,6 +3605,7 @@ const ru = {
   // The free space says it is a limit.
   add: "Добавить снимок",
   open: "Открыть снимок",
+  thumbnailPending: "Миниатюра готовится",
   // The title of a capture that has no target.
   noTarget: "Снимок без названия",
   night: (date) => `Ночь на ${date}`,
@@ -2735,7 +3643,7 @@ const ru = {
   tryLater: "Повторите попытку чуть позже.",
   emptyTitle: "Снимков пока нет",
   emptyBody:
-    "Они приходят через Astro Sync с вашего компьютера, через PlanAstro на телефоне или через эту страницу.",
+    "Они приходят через Astro Sync с вашего компьютера, через OmnAstro на телефоне или через эту страницу.",
   retired: "Убран из публичной галереи.",
   allCaptures: "Все снимки",
   captureLabel: (title) => `Снимок ${title}`,
@@ -2816,7 +3724,34 @@ const ru = {
   fileMain: "Файл основного изображения, без изменений.",
   fileInfo:
     "Это файл в том виде, в каком он был отправлен, с метаданными. Галереи показывают только его копию без местоположения и никогда не предлагают скачивание.",
+  linearZone: "Линейный файл",
+  linearKind: (kind, bits) => `${kind}, ${bits} бит`,
+  downloadLinear: (kind, size) =>
+    `Скачать (${[kind, size].filter(Boolean).join(", ")})`,
+  linearLine:
+    "Без растяжки, для обработки в другой программе: доступен для скачивания, никогда не показывается в галерее.",
+  linearInfo:
+    "Калиброванный и выровненный стек в том виде, в каком его создал Astro Sync, без растяжки. Учитывается в занятом месте и никогда не предлагается публике.",
+  deleteAttachment: "Удалить этот файл",
+  deleteAttachmentTitle: "Удалить этот файл?",
+  deleteAttachmentBody: (file, size) =>
+    `Линейный файл (${[file, size].filter(Boolean).join(", ")}) будет удалён из вашего пространства.`,
+  deleteAttachmentKeeps: (size) =>
+    `Снимок и его изображения не изменятся. Освободится ${size}.`,
   addVariant: "Добавить вариант",
+  // The line « Orientation » of the zone « Fichier » (CAPTURES-PORTAL-02).
+  orientationTitle: "Ориентация",
+  orientationHelp:
+    "Основное изображение, варианты и публичное изображение поворачиваются вместе. Скачанный файл остаётся оригиналом.",
+  rotateLeft: "Повернуть влево",
+  rotateRight: "Повернуть вправо",
+  orientationState: (turn) =>
+    turn === 90
+      ? "Повёрнуто на 90° вправо"
+      : turn === 180
+        ? "Повёрнуто на 180°"
+        : "Повёрнуто на 90° влево",
+  orientationReset: "Вернуть исходную ориентацию",
   stateZone: "Состояние",
   draftLine: "Черновик: снимок ещё не завершён.",
   finalize: "Завершить этот снимок",
@@ -2943,6 +3878,13 @@ const ru = {
   dropHere: "Перетащите изображение сюда",
   chooseFile: "Выбрать файл",
   addedAsDraft: "Он будет добавлен закрытым черновиком.",
+  // The Astro Sync invitation of « Ajouter une capture » (the words of the
+  // mobile app's Astro Sync panel of « Mes captures » where they exist).
+  astroSyncInviteTitle: "Astro Sync отправляет ваши ночи за вас",
+  astroSyncInviteBody:
+    "Он находит ваши ночи в ваших папках, складывает ваши кадры, а затем отправляет изображение в ваше пространство со статистикой ночи и решением неба. Бесплатно и с открытым кодом. Статистика, показываемая онлайн, зависит от вашего предложения.",
+  astroSyncInviteLink: "Узнать об Astro Sync",
+  astroSyncInviteHide: "Скрыть",
   nightLabel: "Ночь",
   integrationLabel: "Накопление",
   newTarget: "Новый объект",
@@ -2997,6 +3939,72 @@ const ru = {
   filingPickExisting: "Выбрать существующий сеанс",
   // A public capture also leaves the public gallery when deleted.
   deletePublicNote: "Он также исчезнет из публичной галереи.",
+  // « Composer une planche ».
+  compositeOpen: "Собрать планшет",
+  compositeSelected: (count) => `Выбрано: ${count}`,
+  compositeSelectedOf: (total, max) => `из ${total} · не больше ${max}`,
+  compositeSelectAll: "Выбрать все",
+  compositeCompose: "Собрать",
+  compositeSelect: (title) => `Выбрать ${title}`,
+  compositeNoImage: "Нет изображения: собирать нечего",
+  compositeNotShowable: "Этот файл нельзя показать: собирать нечего",
+  compositeLimit: (max) => `не больше ${max} изображений`,
+  compositeGrid: "Сетка",
+  compositeGridAuto: "Автоматически",
+  compositeCaption: "Подпись под каждым изображением",
+  compositeCaptionBoth: "Название и обозначение",
+  compositeCaptionName: "Только название",
+  compositeCaptionNone: "Без подписи",
+  compositeTitleLabel: "Заголовок планшета (необязательно)",
+  compositeSize: "Размер",
+  compositeSizeScreen: (px) => `Для экрана · ${px}`,
+  compositeSizePrint: (px) => `Для печати · ${px}`,
+  compositeFormat: "Формат",
+  compositeFormatBoth: "PNG и TIFF",
+  compositeEstimate: (size) => `Примерный размер: ${size}`,
+  compositeNote:
+    "Чёрный фон, 8 бит. Изображения — общие копии ваших снимков; оригиналы не меняются. Маленький знак OmnAstro стоит в правом нижнем углу.",
+  compositePrivate:
+    "Личные снимки остаются личными: файл принадлежит только вам.",
+  compositePreview: (count, columns, rows) =>
+    `Предпросмотр: изображений — ${count}, сетка ${columns} × ${rows} · в порядке выбора`,
+  compositeGenerate: "Создать",
+  compositeWorking: "Сборка…",
+  compositeWorkingNote: "Около десяти секунд. «Закрыть» отменяет сборку.",
+  compositeReady: (dimensions, count) =>
+    `Планшет готов · ${dimensions} · изображений: ${count}`,
+  compositeNotKept:
+    "Файл не хранится на сервере: скачайте его или сохраните планшет как снимок.",
+  compositeDownload: (format, size) => `Скачать ${format} (${size})`,
+  compositeKeep: (size) =>
+    `Сохранить как снимок (≈ ${size} вашего пространства)`,
+  compositeKeepNoRoom: "В вашем пространстве нет места, чтобы его сохранить.",
+  compositeKept: "Планшет сохранён среди ваших снимков как личный.",
+  compositeEdit: "Изменить состав",
+  compositeBusy: "Сейчас собирается другой планшет: попробуйте чуть позже.",
+  compositeTimedOut:
+    "Сборка заняла слишком много времени: выберите «Для экрана» или меньше изображений.",
+  compositeFailed: "Не удалось собрать планшет. Попробуйте позже.",
+  compositeKeepFailed: "Не удалось сохранить планшет. Попробуйте позже.",
+  compositeDefaultTitle: (date) => `Планшет от ${date}`,
+  compositeFileStem: "планшет",
+  // «Один снимок на серию» (CAPTURES-SERIES-2).
+  seriesMain: "Основной снимок объекта",
+  seriesSecondary: "Дополнительная серия",
+  seriesMakeMain: "Сделать этот снимок основным для объекта",
+  seriesCount: (n) => `Серий кадров в этом снимке: ${n}`,
+  seriesSeparate: "Разделить по сериям",
+  seriesSeparateTitle: "Разделить этот снимок по сериям?",
+  seriesItem: (name, duration, images) =>
+    `${name} (${duration ? `${duration}, ` : ""}изображений: ${images})`,
+  seriesSeparateMixed: (n, list) =>
+    `В этом снимке серии кадров, которые не сложены вместе (${n}): ${list}.`,
+  seriesSeparateEffect: (leaving, count, images, kept) =>
+    `${count > 1 ? `Серии ${leaving} становятся отдельными снимками` : `Серия ${leaving} становится отдельным снимком`} в том же сеансе и с тем же объектом, вместе со своими изображениями (${images}). Исходный снимок сохраняет серию ${kept}. Ничего не удаляется; «Объединить» отменяет разделение.`,
+  seriesSeparateKeeps:
+    "Ваши названия, заметки и настройки публикации остаются у исходного снимка.",
+  seriesSeparateConfirm: "Разделить",
+  seriesRegroup: "Объединить",
 };
 
 export const capturesCopy = {

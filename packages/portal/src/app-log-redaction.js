@@ -6,8 +6,9 @@
  *
  * The client sanitizes every text and every field of an entry before it
  * queues it; the service checks every entry of a batch again
- * ({@link findUnsafeAppLogEntry}) and refuses the batch at the first entry
- * that still holds such a value, never storing it.
+ * ({@link findUnsafeAppLogEntry}); it cleans a raw entry of an older version
+ * itself ({@link redactAppLogEntry}) and refuses the batch only at an entry
+ * that still holds such a value after that, never storing it.
  *
  * - {@link redactAppLogText} replaces, in a free text (a message, a stack,
  *   a route), what is recognised anywhere: a PEM block, a bearer or a keyed
@@ -39,6 +40,10 @@ export const APP_LOG_PLACEHOLDERS = Object.freeze({
   network: "[réseau]",
   place: "[coord]",
   removed: "[retiré]",
+  time: "[heure]",
+  path: "[chemin]",
+  device: "[appareil]",
+  journalPlace: "[lieu]",
 });
 
 // The lists are written as one string each: they are field names of the
@@ -83,7 +88,57 @@ const IPV6_FULL =
 const IPV6_SHORT =
   /(?<![0-9A-Za-z:])(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?(?![0-9A-Za-z:])/g;
 const DECIMAL = /(?<![0-9.:])[-+]?\d{1,3}\.\d{3,}(?![0-9.])/g;
-const DEGREES = /\d{1,3}\s?°\s?\d{1,2}\s?['′]/g;
+const DEGREES =
+  /\d{1,3}\s?°\s?\d{1,2}\s?['′](?:\s?\d{1,2}(?:\.\d+)?(?:″|''))?/g;
+
+// The rules for device frames, hosts and paths, the same as the
+// application applies before it queues an entry.
+const PLACE_FRAME = /(?<![A-Za-z0-9_])(:S(?:LO|LA|ev|t|g))[ ]?[^#\s"']*(#?)/g;
+const TIME_FRAME =
+  /(?<![A-Za-z0-9_])(:S(?:UT|L|C|G))(?![A-Za-z])[ ]?[^#\s"']*(#?)/g;
+const PLACE_METHOD =
+  /("method"\s*:\s*"(?:set_user_location|pi_set_location|set_location|pi_set_time|set_time|setTime|setTimezone|set_timezone)")[^\r\n]*/g;
+const KEYED_PLACE =
+  /(?<![A-Za-z])(latitude|longitude|lat|lon|lng|long|elev|site_?(?:latitude|longitude|lat|lon|lng|elevation|elev|altitude|height)|gps_?(?:lat|lon|lng|alt)\w*)(["']?\s*[:=]\s*["']?)[-+]?\d+(?:[.,]\d+)?/gi;
+const KEYED_PLACE_SPACE =
+  /(?<![A-Za-z])(latitude|longitude|lat|lon|lng)\s+[-+]?\d+[.,]\d+/gi;
+const KEYED_PLACE_NAME =
+  /(?<![A-Za-z])(place_?name|site_?name|location_?name|plan_?name)(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s"',;&)]+)/gi;
+const INDI_PLACE = /(name=["'](?:LAT|LONG|ELEV)["'][^>]*>)\s*[^<\s]+/g;
+const ZONE_NAME =
+  /(?<![A-Za-z/])(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\/[A-Z][A-Za-z_+-]+(?:\/[A-Za-z_]+)?/g;
+const URL_ADDRESS =
+  /\b((?:https?|wss?|rtsp|ftp):\/\/)([^\s/?#"'<>)[\]]+)([^\s?#"'<>)\]]*)(\?[^\s"'<>)]*)?(#[^\s"'<>)]*)?/gi;
+const LOCAL_HOST =
+  /\b[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*\.(?:local|lan|home|internal|localdomain|home\.arpa)\b/gi;
+const HOST_LOOKUP = /(host lookup:\s*)(["'])[^"']*\2/gi;
+const PATH =
+  /(?<![A-Za-z0-9_.-])(?:file:\/\/)?(?:\/(?:Users|home|var\/mobile|var\/folders|var\/containers|private\/var|data\/(?:user|data|app)|storage|sdcard|Volumes|tmp|mnt)\/[^\s"'<>)\]]*|[A-Za-z]:\\[^\s"'<>)\]]*)/g;
+const KEYED_NETWORK =
+  /(?<![A-Za-z])(ssid|bssid|wifi_?name|network_?name|host_?name)(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s"',;&)]+)/gi;
+const KEYED_DEVICE =
+  /(?<![A-Za-z])(device_?name|computer_?name|phone_?name|owner|user_?name|nick_?name)(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s"',;&)]+)/gi;
+const DEVICE_OWNER =
+  /\b[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]*['’]s\s+(?:iPhone|iPad|iPod|MacBook(?:\s(?:Pro|Air))?|iMac|Mac(?:\s(?:mini|Studio|Pro))?|Pixel(?:\s\d+\w*)?|Galaxy(?:\s\w+)?|phone|tablet|laptop|computer|PC|Apple Watch)\b|\b(?:iPhone|iPad|iPod|MacBook(?:\s(?:Pro|Air))?|iMac|Mac(?:\s(?:mini|Studio|Pro))?|Apple Watch)\s+(?:de|d['’]|von|di|del|van)\s?[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+/g;
+const ACCESS_POINT =
+  /\b(?:Seestar|S50|S30|DWARF_?(?:II|3)?|DWARFLAB|Vespera|ASIAIR|Stellina)[-_][0-9A-Fa-f]{4,}\b/gi;
+const COMMA_DECIMAL = /(?<![0-9.,:])[-+]?\d{1,3},\d{4,}(?![0-9]|,\d|\.\d)/g;
+const DECIMAL_PAIR =
+  /(?<![0-9.,:])[-+]?\d{1,3}\.\d{2}\s*[,;]\s*[-+]?\d{1,3}\.\d{2}(?![0-9.])/g;
+const LETTERS_DMS =
+  /(?<![A-Za-z0-9])\d{1,3}d\s?\d{1,2}m(?:\s?\d{1,2}(?:\.\d+)?s)?(?![A-Za-z0-9])/g;
+
+/** The project's own domains: the current one, then the former one. */
+const OWN_DOMAINS = ["omnastro.space", "planastro.space"];
+
+/** The hosts of the hosted service: public, kept in a text. */
+const publicHost = (authority) => {
+  if (authority.includes("@")) return false;
+  const host = authority.toLowerCase().replace(/:\d+$/, "");
+  return OWN_DOMAINS.some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
+  );
+};
 
 /** A run that is a key's, not a word: a digit and a letter at least. */
 const isKeyRun = (run) => /\d/.test(run) && /[A-Za-z]/.test(run);
@@ -119,6 +174,83 @@ function redact(text, found) {
     (whole) => whole.endsWith(APP_LOG_PLACEHOLDERS.secret),
   );
   replace(EMAIL, "identity", APP_LOG_PLACEHOLDERS.identity);
+  // A web address first: its host and its query go with it.
+  replace(
+    URL_ADDRESS,
+    "network",
+    (_whole, scheme, _authority, path) =>
+      `${scheme}${APP_LOG_PLACEHOLDERS.network}${path}`,
+    (whole) => publicHost(whole.replace(/^[a-z]+:\/\//i, "").split(/[/?#]/)[0]),
+  );
+  replace(
+    HOST_LOOKUP,
+    "network",
+    (_whole, lead) => `${lead}'${APP_LOG_PLACEHOLDERS.network}'`,
+    (whole) => whole.endsWith("'[réseau]'") || whole.endsWith('"[réseau]"'),
+  );
+  replace(LOCAL_HOST, "network", APP_LOG_PLACEHOLDERS.network);
+  replace(PATH, "place", APP_LOG_PLACEHOLDERS.path);
+  replace(
+    PLACE_METHOD,
+    "place",
+    (_whole, method) =>
+      `${method},"params":"${/time/i.test(method) ? APP_LOG_PLACEHOLDERS.time : APP_LOG_PLACEHOLDERS.journalPlace}"}`,
+    (whole) => /"params":"\[(?:lieu|heure)\]"\}$/.test(whole),
+  );
+  replace(
+    PLACE_FRAME,
+    "place",
+    (_whole, command, end) =>
+      `${command}${APP_LOG_PLACEHOLDERS.journalPlace}${end}`,
+    (whole) => /^:S(?:LO|LA|ev|t|g)\[lieu\]#?$/.test(whole),
+  );
+  replace(
+    TIME_FRAME,
+    "place",
+    (_whole, command, end) => `${command}${APP_LOG_PLACEHOLDERS.time}${end}`,
+    (whole) => /^:S(?:UT|L|C|G)\[heure\]#?$/.test(whole),
+  );
+  replace(
+    INDI_PLACE,
+    "place",
+    (_whole, lead) => `${lead}${APP_LOG_PLACEHOLDERS.journalPlace}`,
+    (whole) => /\[lieu\]$/.test(whole),
+  );
+  replace(
+    KEYED_PLACE,
+    "place",
+    (_whole, key, separator) =>
+      `${key}${separator}${APP_LOG_PLACEHOLDERS.place}`,
+  );
+  replace(
+    KEYED_PLACE_SPACE,
+    "place",
+    (_whole, key) => `${key} ${APP_LOG_PLACEHOLDERS.place}`,
+  );
+  replace(
+    KEYED_PLACE_NAME,
+    "place",
+    (_whole, key, separator) =>
+      `${key}${separator}${APP_LOG_PLACEHOLDERS.removed}`,
+    (whole) => whole.endsWith("]"),
+  );
+  replace(ZONE_NAME, "place", APP_LOG_PLACEHOLDERS.journalPlace);
+  replace(
+    KEYED_NETWORK,
+    "network",
+    (_whole, key, separator) =>
+      `${key}${separator}${APP_LOG_PLACEHOLDERS.network}`,
+    (whole) => whole.endsWith("]"),
+  );
+  replace(
+    KEYED_DEVICE,
+    "identity",
+    (_whole, key, separator) =>
+      `${key}${separator}${APP_LOG_PLACEHOLDERS.device}`,
+    (whole) => whole.endsWith("]"),
+  );
+  replace(DEVICE_OWNER, "identity", APP_LOG_PLACEHOLDERS.device);
+  replace(ACCESS_POINT, "network", APP_LOG_PLACEHOLDERS.network);
   replace(MAC, "network", APP_LOG_PLACEHOLDERS.network);
   replace(IPV4, "network", APP_LOG_PLACEHOLDERS.network);
   replace(IPV6_FULL, "network", APP_LOG_PLACEHOLDERS.network);
@@ -134,6 +266,13 @@ function redact(text, found) {
     APP_LOG_PLACEHOLDERS.secret,
     (match) => !isKeyRun(match),
   );
+  replace(DECIMAL_PAIR, "place", APP_LOG_PLACEHOLDERS.place);
+  replace(
+    COMMA_DECIMAL,
+    "place",
+    APP_LOG_PLACEHOLDERS.place,
+    (match) => Math.abs(Number(match.replace(",", "."))) > 180,
+  );
   replace(
     DECIMAL,
     "place",
@@ -141,6 +280,7 @@ function redact(text, found) {
     (match) => Math.abs(Number(match)) > 180,
   );
   replace(DEGREES, "place", APP_LOG_PLACEHOLDERS.place);
+  replace(LETTERS_DMS, "place", APP_LOG_PLACEHOLDERS.place);
   return text;
 }
 
@@ -235,6 +375,9 @@ export const APP_LOG_INCIDENT_MARKS = Object.freeze([
   "[réseau]",
   "[plan]",
   "[lieu]",
+  APP_LOG_PLACEHOLDERS.time,
+  APP_LOG_PLACEHOLDERS.path,
+  APP_LOG_PLACEHOLDERS.device,
 ]);
 
 /** The texts of an incident's header, each checked as a free text. */
@@ -302,6 +445,68 @@ export function findUnsafeAppLogEntry(entry) {
     }
   }
   return APP_LOG_RULES.filter((rule) => found.has(rule));
+}
+
+/**
+ * The service's own cleaning of one entry, the same rules as the phone's exit
+ * function: a batch an older version of the application sent raw is kept
+ * cleaned, so that its diagnostic is not lost. Every text goes through
+ * {@link redactAppLogText} (a route through {@link redactAppLogRoute}), every
+ * field list through {@link sanitizeAppLogFields}. Returns a new entry; the
+ * input is not touched.
+ */
+export function redactAppLogEntry(entry) {
+  if (!isObject(entry)) return entry;
+  const text = (value) =>
+    typeof value === "string" ? redactAppLogText(value) : value;
+  const crumbs = (list) =>
+    Array.isArray(list)
+      ? list.map((crumb) =>
+          isObject(crumb)
+            ? {
+                ...crumb,
+                ...(typeof crumb.name === "string"
+                  ? { name: redactAppLogText(crumb.name) }
+                  : {}),
+                ...(crumb.fields === undefined
+                  ? {}
+                  : { fields: sanitizeAppLogFields(crumb.fields) }),
+              }
+            : crumb,
+        )
+      : list;
+  const cleaned = { ...entry };
+  for (const key of ["event", "message", "stack"])
+    if (key in cleaned) cleaned[key] = text(cleaned[key]);
+  if (isObject(entry.diagnostic)) {
+    cleaned.diagnostic = {};
+    for (const [key, value] of Object.entries(entry.diagnostic))
+      cleaned.diagnostic[key] =
+        key === "route" && typeof value === "string"
+          ? redactAppLogRoute(value)
+          : text(value);
+  }
+  if ("breadcrumbs" in cleaned) cleaned.breadcrumbs = crumbs(entry.breadcrumbs);
+  if ("debugTrail" in cleaned) cleaned.debugTrail = crumbs(entry.debugTrail);
+  if (isObject(entry.incident)) {
+    const incident = { ...entry.incident };
+    for (const key of INCIDENT_TEXTS)
+      if (key in incident) incident[key] = text(incident[key]);
+    if (incident.params !== undefined)
+      incident.params = sanitizeAppLogFields(incident.params);
+    if (Array.isArray(incident.lines))
+      incident.lines = incident.lines.map((line) => {
+        if (!isObject(line)) return line;
+        const clean = { ...line };
+        for (const key of ["name", "channel", "code"])
+          if (key in clean) clean[key] = text(clean[key]);
+        if (clean.fields !== undefined)
+          clean.fields = sanitizeAppLogFields(clean.fields);
+        return clean;
+      });
+    cleaned.incident = incident;
+  }
+  return cleaned;
 }
 
 /** The rule a removed key falls under, for the refusal's names. */

@@ -8,6 +8,7 @@ import {
   observationSessionFailure,
   requireObservationSessionService,
 } from "../../../../../../lib/v1/observation-session-service.js";
+import { asksForWeather } from "../../../../../../lib/v1/include-weather.js";
 import { v1Error, v1Json } from "../../../../../../lib/v1/response.js";
 import { readJsonBody } from "portal/api/json-body.js";
 import { syntheticSessionRefusal } from "../../../../../../lib/v1/synthetic-session.js";
@@ -73,6 +74,7 @@ export async function GET(request, { params }) {
       since: url.searchParams.get("since"),
       limit: url.searchParams.get("limit"),
       includeReplaced: url.searchParams.get("includeReplaced") === "true",
+      includeWeather: asksForWeather(url),
     });
     return v1Json(page);
   } catch (error) {

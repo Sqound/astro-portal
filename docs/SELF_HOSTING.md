@@ -3,7 +3,7 @@
 Astro Portal (`apps/portal-oss`) is your astrophotography gallery (originals
 served without
 recompression), the journal and debriefing of your sessions, the night
-planner with its sky map, and the server the PlanAstro mobile
+planner with its sky map, and the server the OmnAstro mobile
 application and Astro Sync connect to as a **private server**. A
 private server is one person's: its owner signs in, visitors see what the
 owner publishes.

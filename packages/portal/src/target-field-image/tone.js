@@ -1,7 +1,7 @@
 // The tone curve of hips2fits' `asinh` stretch on the colour JPEG tiles of
 // CDS/P/DSS2/color, one 256-entry table per channel (red, green, blue): what
-// the portal applies to a cutout it cuts itself from the tiles (the second
-// recourse, `cutout.js`) so it reads like the one hips2fits returns.
+// the portal applies to the field image it cuts from its own tiles
+// (`cutout.js`) so it keeps the look the thumbnails were first made with.
 // Fitted on 2026-10-29 against reference cutouts (pixels of the
 // portal's own hips2fits thumbnails against the same field cut from the
 // tiles; correlation 0.90-0.99, mean level within 1-12 grey levels).

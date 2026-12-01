@@ -3,7 +3,10 @@ import { useState } from "react";
 import { WebDialog } from "portal/components/dialog/WebDialog.js";
 import { message as portalMessage } from "portal/i18n.js";
 import { offersCopy, PlanExistsOffersCard } from "../offers-slot.js";
-import { quickPlanMessage as message } from "../quick-plan-messages.js";
+import {
+  countedKey,
+  quickPlanMessage as message,
+} from "../quick-plan-messages.js";
 
 /**
  * The sentence that opens the dialog of a night that already has a plan: the
@@ -112,7 +115,7 @@ export function PlanExistsCards({
             : m("planExistsEraseTitle"),
           <>
             <p>
-              {m("planExistsSummary", {
+              {m(countedKey("planExistsSummary", data.count), {
                 name: data.name,
                 date: data.date,
                 count: data.count,
@@ -235,9 +238,12 @@ export function PlanExistsDialog({
         >
           <p>
             {m(
-              data.synchronized
-                ? "planExistsConfirmSync"
-                : "planExistsConfirmLocal",
+              countedKey(
+                data.synchronized
+                  ? "planExistsConfirmSync"
+                  : "planExistsConfirmLocal",
+                data.count,
+              ),
               { date: data.date, count: data.count },
             )}
           </p>
@@ -287,7 +293,7 @@ export function PlannerPlanExistsDialog({
         data={{ taken: true, tonight }}
         locale={locale}
         open={{
-          summary: m("planExistsSummary", {
+          summary: m(countedKey("planExistsSummary", plan.count), {
             name: plan.name,
             date,
             count: plan.count,

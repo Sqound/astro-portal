@@ -1,0 +1,998 @@
+{
+  "stars": {
+    "677": {
+      "en": "Alpheratz",
+      "ja": "アルフェラッツ",
+      "ru": "Альферац",
+      "zh-Hans": "壁宿二",
+      "zh-Hant": "壁宿二",
+      "a": ["Sirrah"]
+    },
+    "746": {
+      "en": "Caph",
+      "ja": "カフ",
+      "ru": "Каф",
+      "zh-Hans": "王良一",
+      "zh-Hant": "王良一",
+      "a": ["Al Sanam al Nakah"]
+    },
+    "1067": { "en": "Algenib" },
+    "1562": { "en": "Deneb Kaitos Shemali", "a": ["Schemali", "Deneb Kaitos"] },
+    "2081": {
+      "en": "Ankaa",
+      "ja": "アンカア",
+      "ru": "Анкаа",
+      "zh-Hans": "火鸟六",
+      "zh-Hant": "火鳥六",
+      "a": ["Nair al Zaurak"]
+    },
+    "3179": {
+      "en": "Schedar",
+      "ja": "シェダル",
+      "ru": "Шедар",
+      "zh-Hans": "王良四",
+      "zh-Hant": "王良四",
+      "a": ["Shedar", "Shedir"]
+    },
+    "3419": {
+      "en": "Diphda",
+      "ja": "ディフダ",
+      "ru": "Дифда",
+      "zh-Hans": "土司空",
+      "zh-Hant": "土司空",
+      "a": ["Deneb Kaitos"]
+    },
+    "4427": {
+      "en": "Cih",
+      "ja": "ツィ",
+      "ru": "Цих",
+      "zh-Hans": "策",
+      "zh-Hant": "策",
+      "a": ["Navi"]
+    },
+    "5165": { "en": "Alrial III" },
+    "5348": { "en": "Wurren" },
+    "5364": { "en": "Dheneb", "a": ["Deneb Algenubi"] },
+    "5447": {
+      "en": "Mirach",
+      "ja": "ミラク",
+      "ru": "Мирах",
+      "zh-Hans": "奎宿九",
+      "zh-Hant": "奎宿九"
+    },
+    "6537": { "en": "Al Naymat I" },
+    "6686": { "en": "Ruchbah", "a": ["Ksora", "Rucbar"] },
+    "6867": { "en": "Alrial V" },
+    "7097": { "en": "Alpherg", "a": ["Kullat Nunu"] },
+    "7588": {
+      "en": "Achernar",
+      "ja": "アケルナル",
+      "ru": "Ахернар",
+      "zh-Hans": "水委一",
+      "zh-Hant": "水委一"
+    },
+    "8102": { "en": "Al Naymat II" },
+    "8198": { "en": "Torcular", "a": ["Torcularis Septentrionalis"] },
+    "8645": { "en": "Baten Kaitos" },
+    "8796": {
+      "en": "Mothallah",
+      "a": ["Caput Trianguli", "Methallah", "Rasalmudallah"]
+    },
+    "8832": { "en": "Mesarthim" },
+    "8886": { "en": "Segin" },
+    "8903": { "en": "Sheratan" },
+    "9487": { "en": "Alrescha", "a": ["Al Rescha", "Alrischa", "Alrisha"] },
+    "9640": {
+      "en": "Almach",
+      "ja": "アルマク",
+      "ru": "Альмах",
+      "zh-Hans": "天大将军一",
+      "zh-Hant": "天大將軍一",
+      "a": ["Alamak"]
+    },
+    "9884": {
+      "en": "Hamal",
+      "ja": "ハマル",
+      "ru": "Гамаль",
+      "zh-Hans": "娄宿三",
+      "zh-Hant": "婁宿三"
+    },
+    "10064": { "en": "Mizan" },
+    "10324": { "en": "Al Kaff al Jidhmah I" },
+    "10826": { "en": "Mira", "a": ["Mira Ceti"] },
+    "11345": { "en": "Sadr al Kaitos I" },
+    "11484": { "en": "Al Kaff al Jidhmah II" },
+    "11767": {
+      "en": "Polaris",
+      "ja": "ポラリス",
+      "de": "Polarstern",
+      "es": "Estrella Polar",
+      "it": "Stella Polare",
+      "ru": "Полярная",
+      "zh-Hans": "勾陈一",
+      "zh-Hant": "勾陳一",
+      "a": ["Alrucaba", "Cinosura", "Cynosura"]
+    },
+    "11783": { "en": "Sadr al Kaitos II" },
+    "12387": { "en": "Al Kaff al Jidhmah III" },
+    "12390": { "en": "Sadr al Kaitos III" },
+    "12706": {
+      "en": "Kaffaljidhma",
+      "a": ["Al Kaff al Jidhmah", "Kafalgidma"]
+    },
+    "12770": { "en": "Sadr al Kaitos IV" },
+    "12828": { "en": "Al Kaff al Jidhmah IV" },
+    "13209": { "en": "Bharani", "a": ["Nair al Butain"] },
+    "13268": { "en": "Miram" },
+    "13701": { "en": "Azha" },
+    "13847": { "en": "Acamar" },
+    "13954": { "en": "Menkar", "a": ["Menkab"] },
+    "14135": { "en": "Menkar" },
+    "14354": { "en": "Gorgonea Tertia" },
+    "14576": {
+      "en": "Algol",
+      "ja": "アルゴル",
+      "ru": "Алголь",
+      "zh-Hans": "大陵五",
+      "zh-Hant": "大陵五",
+      "a": ["Gorgonea Prima", "Gorgona"]
+    },
+    "14879": { "en": "Dalim" },
+    "15197": { "en": "Zibal" },
+    "15863": {
+      "en": "Mirfak",
+      "ja": "ミルファク",
+      "ru": "Мирфак",
+      "zh-Hans": "天船三",
+      "zh-Hant": "天船三",
+      "a": ["Marfak", "Alchemb"]
+    },
+    "16537": { "en": "Ran" },
+    "17378": { "en": "Rana" },
+    "17448": { "en": "Atik", "a": ["Alatik"] },
+    "17847": { "en": "Atlas" },
+    "18246": { "en": "Atik", "a": ["Menkhib"] },
+    "18614": { "en": "Menkib" },
+    "20042": { "en": "Beemim I" },
+    "20205": { "en": "Prima Hyadum", "a": ["Hyadum I"] },
+    "20455": { "en": "Secunda Hyadum", "a": ["Hyadum II"] },
+    "20535": { "en": "Beemim", "a": ["Theemim", "Beemim II"] },
+    "20889": { "en": "Ain", "a": ["Oculus Boreus"] },
+    "20894": { "en": "Chamukuy", "a": ["Hyadum IV"] },
+    "21393": { "en": "Theemin" },
+    "21421": {
+      "en": "Aldebaran",
+      "fr": "Aldébaran",
+      "ja": "アルデバラン",
+      "es": "Aldebarán",
+      "pt-BR": "Aldebarã",
+      "ru": "Альдебаран",
+      "zh-Hans": "毕宿五",
+      "zh-Hant": "畢宿五",
+      "a": ["Cor Tauri", "Parilicium"]
+    },
+    "21594": { "en": "Sceptrum" },
+    "22449": { "en": "Tabit" },
+    "22509": { "en": "Al Taj I" },
+    "22549": { "en": "Al Taj II" },
+    "22845": { "en": "Al Taj IV" },
+    "23015": { "en": "Hassaleh", "a": ["Kabalinan"] },
+    "23123": { "en": "Al Taj V" },
+    "23453": { "en": "Saclateni", "a": ["Haedus I", "Haedus", "Sadatoni"] },
+    "23875": { "en": "Cursa", "a": ["Dhalim"] },
+    "23972": { "en": "Kursi al Jauzah II" },
+    "24436": {
+      "en": "Rigel",
+      "ja": "リゲル",
+      "ru": "Ригель",
+      "zh-Hans": "参宿七",
+      "zh-Hant": "參宿七",
+      "a": ["Algebar"]
+    },
+    "24608": {
+      "en": "Capella",
+      "ja": "カペラ",
+      "de": "Kapella",
+      "pt-BR": "Capela",
+      "ru": "Капелла",
+      "zh-Hans": "五车二",
+      "zh-Hant": "五車二",
+      "a": ["Alhajoth", "Goat Star"]
+    },
+    "25336": {
+      "en": "Bellatrix",
+      "ja": "ベラトリックス",
+      "ru": "Беллатрикс",
+      "zh-Hans": "参宿五",
+      "zh-Hant": "參宿五",
+      "a": ["Amazon Star"]
+    },
+    "25428": {
+      "en": "Elnath",
+      "ja": "エルナト",
+      "ru": "Эльнатх",
+      "zh-Hans": "五车五",
+      "zh-Hant": "五車五",
+      "a": ["El Nath", "Nath"]
+    },
+    "25606": { "en": "Nihal" },
+    "25930": {
+      "en": "Mintaka",
+      "ja": "ミンタカ",
+      "ru": "Минтака",
+      "zh-Hans": "参宿三",
+      "zh-Hant": "參宿三"
+    },
+    "25985": { "en": "Arneb", "a": ["Arsh"] },
+    "26207": { "en": "Meissa", "a": ["Heka"] },
+    "26311": {
+      "en": "Alnilam",
+      "ja": "アルニラム",
+      "ru": "Альнилам",
+      "zh-Hans": "参宿二",
+      "zh-Hant": "參宿二"
+    },
+    "26451": { "en": "Tianguan" },
+    "26634": { "en": "Phact", "a": ["Phaet", "Phakt", "Phad"] },
+    "26727": {
+      "en": "Alnitak",
+      "ja": "アルニタク",
+      "ru": "Альнитак",
+      "zh-Hans": "参宿一",
+      "zh-Hant": "參宿一"
+    },
+    "27072": { "en": "Kursi al Jabbar" },
+    "27366": {
+      "en": "Saiph",
+      "fr": "Saïph",
+      "ja": "サイフ",
+      "ru": "Сайф",
+      "zh-Hans": "参宿六",
+      "zh-Hant": "參宿六"
+    },
+    "27628": { "en": "Wazn", "a": ["Wezn"] },
+    "27654": { "en": "Arsh al Jauzah" },
+    "27989": {
+      "en": "Betelgeuse",
+      "fr": "Bételgeuse",
+      "ja": "ベテルギウス",
+      "de": "Beteigeuze",
+      "ru": "Бетельгейзе",
+      "zh-Hans": "参宿四",
+      "zh-Hant": "參宿四",
+      "a": ["Al Mankib", "Betelgeux", "Martial Star"]
+    },
+    "28360": {
+      "en": "Menkalinan",
+      "ja": "メンカリナン",
+      "ru": "Менкалинан",
+      "zh-Hans": "五车三",
+      "zh-Hant": "五車三"
+    },
+    "28380": { "en": "Mahasim", "a": ["Bogardus"] },
+    "29655": { "en": "Propus", "a": ["Tejat Prior", "Praepes"] },
+    "29807": { "en": "Kurud II" },
+    "30122": { "en": "Furud" },
+    "30324": {
+      "en": "Mirzam",
+      "ja": "ミルザム",
+      "ru": "Мирзам",
+      "zh-Hans": "军市一",
+      "zh-Hant": "軍市一",
+      "a": ["Murzim", "Murzam"]
+    },
+    "30343": { "en": "Tejat", "a": ["Tejat Posterior", "Calx"] },
+    "30438": {
+      "en": "Canopus",
+      "ja": "カノープス",
+      "ru": "Канопус",
+      "zh-Hans": "老人",
+      "zh-Hant": "老人",
+      "a": ["Suhel"]
+    },
+    "30883": { "en": "Nucatai" },
+    "31681": {
+      "en": "Alhena",
+      "ja": "アルヘナ",
+      "ru": "Альхена",
+      "zh-Hans": "井宿三",
+      "zh-Hant": "井宿三",
+      "a": ["Almeisan"]
+    },
+    "32246": { "en": "Mebsuta", "a": ["Melucta", "Meboula"] },
+    "32349": {
+      "en": "Sirius",
+      "ja": "シリウス",
+      "es": "Sirio",
+      "it": "Sirio",
+      "pt-BR": "Sírius",
+      "ru": "Сириус",
+      "zh-Hans": "天狼",
+      "zh-Hant": "天狼",
+      "a": ["Canicula", "Aschere"]
+    },
+    "32362": { "en": "Alzirr", "a": ["Al Zirr"] },
+    "33152": { "en": "Udra" },
+    "33579": {
+      "en": "Adhara",
+      "ja": "アダーラ",
+      "ru": "Адара",
+      "zh-Hans": "弧矢七",
+      "zh-Hant": "弧矢七",
+      "a": ["Adara"]
+    },
+    "33856": { "en": "Nganurganity" },
+    "33977": { "en": "Al Zara" },
+    "34045": { "en": "Muliphein", "a": ["Mirza", "Isis"] },
+    "34088": { "en": "Mekbuda" },
+    "34444": {
+      "en": "Wezen",
+      "ja": "ウェズン",
+      "ru": "Везен",
+      "zh-Hans": "弧矢一",
+      "zh-Hant": "弧矢一",
+      "a": ["Alwazn", "Al Wazor"]
+    },
+    "35550": { "en": "Wasat" },
+    "35904": {
+      "en": "Aludra",
+      "ja": "アルドラ",
+      "ru": "Алудра",
+      "zh-Hans": "弧矢二",
+      "zh-Hant": "弧矢二"
+    },
+    "36188": { "en": "Gomeisa", "a": ["Algomeyla", "Gomelza"] },
+    "36850": {
+      "en": "Castor",
+      "ja": "カストル",
+      "de": "Kastor",
+      "it": "Castore",
+      "ru": "Кастор",
+      "zh-Hans": "北河二",
+      "zh-Hant": "北河二",
+      "a": ["Apollo"]
+    },
+    "37279": {
+      "en": "Procyon",
+      "ja": "プロキオン",
+      "de": "Prokyon",
+      "es": "Proción",
+      "it": "Procione",
+      "ru": "Процион",
+      "zh-Hans": "南河三",
+      "zh-Hant": "南河三",
+      "a": ["Elgomaisa", "Antecanis"]
+    },
+    "37826": {
+      "en": "Pollux",
+      "ja": "ポルックス",
+      "it": "Polluce",
+      "pt-BR": "Pólux",
+      "ru": "Поллукс",
+      "zh-Hans": "北河三",
+      "zh-Hant": "北河三",
+      "a": ["Hercules [star]"]
+    },
+    "39429": {
+      "en": "Naos",
+      "ja": "ナオス",
+      "ru": "Наос",
+      "zh-Hans": "弧矢增廿二",
+      "zh-Hant": "弧矢增二十二"
+    },
+    "39757": { "en": "Tureis" },
+    "39953": {
+      "en": "Regor",
+      "ja": "レゴール",
+      "ru": "Регор",
+      "zh-Hans": "天社一",
+      "zh-Hant": "天社一",
+      "a": ["Suhail al Muhlif"]
+    },
+    "40526": { "en": "Tarf", "a": ["Al Tarf"] },
+    "41037": {
+      "en": "Avior",
+      "ja": "アヴィオール",
+      "ru": "Авиор",
+      "zh-Hans": "海石一",
+      "zh-Hant": "海石一"
+    },
+    "41075": { "en": "Alsciaukat", "a": ["Mabsuthat", "Shaukah"] },
+    "41704": { "en": "Muscida" },
+    "42313": { "en": "Minazal I" },
+    "42402": { "en": "Minchir", "a": ["Minkalshuja", "Al Minliar al Shuja"] },
+    "42799": { "en": "Minazal II" },
+    "42806": { "en": "Asellus Borealis" },
+    "42911": { "en": "Asellus Australis" },
+    "42913": {
+      "en": "Alsephina",
+      "ja": "アルセフィナ",
+      "ru": "Альзефина",
+      "zh-Hans": "天社三",
+      "zh-Hant": "天社三"
+    },
+    "43103": { "en": "Zubanah" },
+    "43109": { "en": "Ashlesha", "a": ["Minazal III"] },
+    "43234": { "en": "Minazal IV" },
+    "43813": { "en": "Minazal V" },
+    "44066": { "en": "Acubens", "a": ["Sertan"] },
+    "44127": { "en": "Talitha", "a": ["Talita", "Dnoces"] },
+    "44471": {
+      "en": "Alkaphrah",
+      "a": ["Kafzatania", "Al Kaprah", "Talitha Australis"]
+    },
+    "44816": {
+      "en": "Suhail",
+      "ja": "スハイル",
+      "ru": "Сухаиль",
+      "zh-Hans": "天纪",
+      "zh-Hant": "天紀",
+      "a": ["Alsuhail"]
+    },
+    "45238": {
+      "en": "Miaplacidus",
+      "ja": "ミアプラキドゥス",
+      "ru": "Миаплацид",
+      "zh-Hans": "南船五",
+      "zh-Hant": "南船五"
+    },
+    "45556": {
+      "en": "Aspidiske",
+      "ja": "アスピディスケ",
+      "ru": "Аспидиске",
+      "zh-Hans": "海石二",
+      "zh-Hant": "海石二",
+      "a": ["Turais", "Scutulum"]
+    },
+    "45941": {
+      "en": "Markeb",
+      "ja": "マルケブ",
+      "ru": "Маркеб",
+      "zh-Hans": "天社五",
+      "zh-Hant": "天社五"
+    },
+    "46390": {
+      "en": "Alphard",
+      "ja": "アルファルド",
+      "ru": "Альфард",
+      "zh-Hans": "星宿一",
+      "zh-Hant": "星宿一",
+      "a": ["Kalbelaphard", "Cor Hydrae"]
+    },
+    "46509": { "en": "Ukdah I" },
+    "46733": { "en": "Alhaud IV" },
+    "46776": { "en": "Ukdah II" },
+    "46853": { "en": "Alhaud V" },
+    "47908": { "en": "Algenubi", "a": ["Ras Elased Australis", "Ras Elased"] },
+    "48319": { "en": "Alhaud VI" },
+    "48356": { "en": "Zhang" },
+    "48402": { "en": "Alhaud VII" },
+    "48455": { "en": "Rasalas", "a": ["Alshemali", "Ras Elased Borealis"] },
+    "49583": { "en": "Al Jabhah", "a": ["Chort", "Coxa"] },
+    "49669": {
+      "en": "Regulus",
+      "fr": "Régulus",
+      "ja": "レグルス",
+      "es": "Régulo",
+      "it": "Regolo",
+      "ru": "Регул",
+      "zh-Hans": "轩辕十四",
+      "zh-Hant": "軒轅十四",
+      "a": ["Cor Leonis", "Rex", "Kabeleced"]
+    },
+    "50335": { "en": "Adhafera", "a": ["Aldhafera"] },
+    "50372": { "en": "Tania Borealis" },
+    "50583": {
+      "en": "Algieba",
+      "ja": "アルギエバ",
+      "ru": "Альгиеба",
+      "zh-Hans": "轩辕十二",
+      "zh-Hant": "軒轅十二",
+      "a": ["Al Geiba"]
+    },
+    "50801": { "en": "Tania Australis" },
+    "53229": { "en": "Praecipua" },
+    "53740": { "en": "Alkes" },
+    "53910": {
+      "en": "Merak",
+      "ja": "メラク",
+      "ru": "Мерак",
+      "zh-Hans": "天璇",
+      "zh-Hant": "天璇",
+      "a": ["Mirak"]
+    },
+    "54061": {
+      "en": "Dubhe",
+      "ja": "ドゥーベ",
+      "ru": "Дубхе",
+      "zh-Hans": "天枢",
+      "zh-Hant": "天樞",
+      "a": ["Dubb", "Ak", "Dubh"]
+    },
+    "54682": { "en": "Al Sharasif", "a": ["Al Sharasif II"] },
+    "54872": { "en": "Zosma", "a": ["Al Haratan", "Duhr", "Zubra"] },
+    "54879": { "en": "Chertan", "a": ["Al Haratan", "Coxa", "Chort"] },
+    "56211": { "en": "Giausar", "a": ["Nodus Secundus"] },
+    "57399": { "en": "Taiyangshou", "a": ["Al Kaphrah"] },
+    "57632": {
+      "en": "Denebola",
+      "ja": "デネボラ",
+      "es": "Denébola",
+      "ru": "Денебола",
+      "zh-Hans": "五帝座一",
+      "zh-Hant": "五帝座一",
+      "a": ["Deneb Aleet"]
+    },
+    "58001": {
+      "en": "Phecda",
+      "ja": "フェクダ",
+      "ru": "Фекда",
+      "zh-Hans": "天玑",
+      "zh-Hant": "天璣",
+      "a": ["Phad", "Phekda"]
+    },
+    "59199": { "en": "Alchiba", "a": ["Al Chiba", "Alchita"] },
+    "59316": { "en": "Minkar" },
+    "59747": { "en": "Imai" },
+    "59774": { "en": "Megrez", "a": ["Kaffa"] },
+    "59803": { "en": "Gienah", "a": ["Gienah Corvi", "Gienah Ghurab"] },
+    "60718": {
+      "en": "Acrux",
+      "ja": "アクルックス",
+      "ru": "Акрукс",
+      "zh-Hans": "十字架二",
+      "zh-Hant": "十字架二"
+    },
+    "60742": { "en": "Al Dafirah" },
+    "60965": { "en": "Algorab" },
+    "61084": {
+      "en": "Gacrux",
+      "ja": "ガクルックス",
+      "ru": "Гакрукс",
+      "zh-Hans": "十字架一",
+      "zh-Hant": "十字架一"
+    },
+    "61317": { "en": "Chara", "a": ["Asterion"] },
+    "61359": { "en": "Kraz" },
+    "61932": {
+      "en": "Muhlifain",
+      "ja": "ムリフェイン",
+      "ru": "Мухлифайн",
+      "zh-Hans": "库楼七",
+      "zh-Hant": "庫樓七"
+    },
+    "61941": { "en": "Porrima", "a": ["Antevorta", "Arich"] },
+    "62434": {
+      "en": "Mimosa",
+      "ja": "ミモザ",
+      "ru": "Мимоза",
+      "zh-Hans": "十字架三",
+      "zh-Hant": "十字架三",
+      "a": ["Becrux"]
+    },
+    "62956": {
+      "en": "Alioth",
+      "ja": "アリオト",
+      "ru": "Алиот",
+      "zh-Hans": "玉衡",
+      "zh-Hant": "玉衡",
+      "a": ["Aliath"]
+    },
+    "63090": { "en": "Minelauva", "a": ["Auva"] },
+    "63125": { "en": "Cor Caroli" },
+    "63608": {
+      "en": "Vindemiatrix",
+      "a": ["Almuredin", "Provindemiator", "Protrigetrix"]
+    },
+    "64241": { "en": "Diadem", "a": ["Diadema"] },
+    "65378": {
+      "en": "Mizar",
+      "ja": "ミザール",
+      "ru": "Мицар",
+      "zh-Hans": "开阳",
+      "zh-Hant": "開陽",
+      "a": ["Alcor"]
+    },
+    "65474": {
+      "en": "Spica",
+      "ja": "スピカ",
+      "de": "Spika",
+      "ru": "Спика",
+      "zh-Hans": "角宿一",
+      "zh-Hant": "角宿一",
+      "a": ["Azimech", "Alaraph"]
+    },
+    "66249": { "en": "Heze" },
+    "67301": {
+      "en": "Alkaid",
+      "ja": "アルカイド",
+      "ru": "Алькаид",
+      "zh-Hans": "摇光",
+      "zh-Hant": "搖光",
+      "a": ["Benetnasch"]
+    },
+    "67927": { "en": "Muphrid" },
+    "68002": { "en": "Alnair", "a": ["Baten Kentaurus"] },
+    "68702": {
+      "en": "Hadar",
+      "ja": "ハダル",
+      "ru": "Хадар",
+      "zh-Hans": "马腹一",
+      "zh-Hant": "馬腹一",
+      "a": ["Agena"]
+    },
+    "68756": { "en": "Thuban", "a": ["Adib", "Al Tinnin"] },
+    "68933": {
+      "en": "Menkent",
+      "ja": "メンケント",
+      "ru": "Менкент",
+      "zh-Hans": "库楼三",
+      "zh-Hant": "庫樓三"
+    },
+    "69427": { "en": "Kang", "a": ["Algafar I"] },
+    "69673": {
+      "en": "Arcturus",
+      "ja": "アークトゥルス",
+      "de": "Arktur",
+      "es": "Arturo",
+      "it": "Arturo",
+      "pt-BR": "Arcturo",
+      "ru": "Арктур",
+      "zh-Hans": "大角",
+      "zh-Hant": "大角"
+    },
+    "69701": { "en": "Syrma" },
+    "71075": { "en": "Seginus", "a": ["Haris"] },
+    "71683": {
+      "en": "Rigil Kentaurus",
+      "ja": "リギル・ケンタウルス",
+      "ru": "Ригиль Кентаурус",
+      "zh-Hans": "南门二",
+      "zh-Hant": "南門二",
+      "a": ["Toliman", "Rigel Kentaurus", "Bungula"]
+    },
+    "71957": { "en": "Rijl al Awwa", "a": ["Rigilawwa"] },
+    "72105": {
+      "en": "Izar",
+      "ja": "イザル",
+      "ru": "Изар",
+      "zh-Hans": "梗河一",
+      "zh-Hant": "梗河一",
+      "a": ["Pulcherrima", "Mirak", "Mirac"]
+    },
+    "72607": {
+      "en": "Kochab",
+      "ja": "コカブ",
+      "ru": "Кохаб",
+      "zh-Hans": "北极二",
+      "zh-Hant": "北極二"
+    },
+    "72622": {
+      "en": "Zubenelgenubi",
+      "a": ["Zuben el Genubi", "Zuben Elgenubi", "Zubenelgenubi II"]
+    },
+    "73555": { "en": "Nekkar" },
+    "73714": { "en": "Brachium", "a": ["Zuben Acrabi", "Cornu"] },
+    "74666": { "en": "Thiba" },
+    "74785": {
+      "en": "Zubeneschamali",
+      "a": ["Zuben Eschamali", "Zuben Elschemali"]
+    },
+    "75097": { "en": "Pherkad" },
+    "75458": { "en": "Edasich", "a": ["Ed Asich", "Al Dhihi"] },
+    "75695": { "en": "Nusakan" },
+    "76267": {
+      "en": "Gemma",
+      "ja": "アルフェッカ",
+      "ru": "Альфекка",
+      "a": ["Alphecca", "Gnosia", "Ashtaroth"]
+    },
+    "76276": { "en": "Nasak Yamani I" },
+    "76333": {
+      "en": "Zubenelhakrabi",
+      "a": ["Zuben Elakrab", "Zuben Elakribi"]
+    },
+    "77055": { "en": "Akfa Farkadain" },
+    "77070": {
+      "en": "Unukalhai",
+      "a": ["Cor Serpentis", "Unuk al Hay", "Unuk Elhaia"]
+    },
+    "77233": { "en": "Chow", "a": ["Nasak Shamiya I"] },
+    "77450": { "en": "Gudja" },
+    "77622": { "en": "Nasak Yamani II" },
+    "78072": { "en": "Nasak Shamiya II" },
+    "78265": { "en": "Fang", "a": ["Nur"] },
+    "78401": {
+      "en": "Dschubba",
+      "ja": "ジュバ",
+      "ru": "Джубба",
+      "zh-Hans": "房宿三",
+      "zh-Hant": "房宿三",
+      "a": ["Iclarkrau"]
+    },
+    "78820": { "en": "Acrab", "a": ["Graffias", "Grafias", "Grassias"] },
+    "79822": { "en": "Anwa Farkadain" },
+    "79882": { "en": "Yed Posterior" },
+    "80170": { "en": "Nasak Shamiya III" },
+    "80331": { "en": "Athebyne", "a": ["Al Dhibain Prior", "Dhibain"] },
+    "80763": {
+      "en": "Antares",
+      "fr": "Antarès",
+      "ja": "アンタレス",
+      "ru": "Антарес",
+      "zh-Hans": "心宿二",
+      "zh-Hant": "心宿二",
+      "a": ["Cor Scorpii", "Vespertilio", "Kalb al Akrab"]
+    },
+    "80816": { "en": "Kornephoros", "a": ["Antilicus", "Rutilicus"] },
+    "81266": { "en": "Paikauhale", "a": ["Al Niyat", "Alniyat II"] },
+    "81377": { "en": "Saik" },
+    "82080": { "en": "Circitores" },
+    "82273": {
+      "en": "Atria",
+      "ja": "アトリア",
+      "ru": "Атрия",
+      "zh-Hans": "三角形三",
+      "zh-Hant": "三角形三"
+    },
+    "82396": {
+      "en": "Larawag",
+      "ja": "ララワグ",
+      "ru": "Лараваг",
+      "zh-Hans": "尾宿二",
+      "zh-Hant": "尾宿二"
+    },
+    "82514": { "en": "Xamidimura", "a": ["Tali al Shaulah I"] },
+    "83895": {
+      "en": "Aldhibah",
+      "a": ["Al Dhibain Posterior", "Dhibah", "Nodus I"]
+    },
+    "84012": {
+      "en": "Sabik",
+      "ja": "サビク",
+      "ru": "Сабик",
+      "zh-Hans": "宋",
+      "zh-Hant": "宋"
+    },
+    "84379": { "en": "Sarin" },
+    "85670": { "en": "Rastaban", "a": ["Alwaid", "Asuia"] },
+    "85693": { "en": "Maasym", "a": ["Masym"] },
+    "85822": { "en": "Yildun", "a": ["Vildiur", "Pherkard"] },
+    "85829": { "en": "Kuma" },
+    "85927": {
+      "en": "Shaula",
+      "ja": "シャウラ",
+      "ru": "Шаула",
+      "zh-Hans": "尾宿八",
+      "zh-Hant": "尾宿八"
+    },
+    "86032": {
+      "en": "Rasalhague",
+      "ja": "ラスアルハゲ",
+      "ru": "Рас Альхаг",
+      "zh-Hans": "候",
+      "zh-Hant": "候",
+      "a": ["Ras Alhague"]
+    },
+    "86228": {
+      "en": "Sargas",
+      "ja": "サルガス",
+      "ru": "Саргас",
+      "zh-Hans": "尾宿五",
+      "zh-Hant": "尾宿五"
+    },
+    "86670": {
+      "en": "Girtab",
+      "ja": "ギルタブ",
+      "ru": "Гиртаб",
+      "zh-Hans": "尾宿六",
+      "zh-Hant": "尾宿六",
+      "a": ["Mula"]
+    },
+    "86742": { "en": "Cebalrai", "a": ["Kelb Alrai"] },
+    "87073": { "en": "Girtab" },
+    "87585": { "en": "Grumium", "a": ["Genam", "Nodus I"] },
+    "87833": {
+      "en": "Eltanin",
+      "ja": "エルタニン",
+      "ru": "Эльтанин",
+      "zh-Hans": "天棓四",
+      "zh-Hant": "天棓四",
+      "a": ["Etamin", "Taurt"]
+    },
+    "88635": { "en": "Alnasl", "a": ["Nushaba", "Al Nasl", "Nash"] },
+    "89341": { "en": "Polis", "a": ["Al Thalimain", "Alnam"] },
+    "89642": { "en": "Hamalwarid", "a": ["Arkab"] },
+    "89931": {
+      "en": "Kaus Media",
+      "a": ["Kaus Meridionalis", "Media", "Kaus Medius"]
+    },
+    "89937": { "en": "Alahakan" },
+    "90185": {
+      "en": "Kaus Australis",
+      "ja": "カウス・アウストラリス",
+      "it": "Kaus Australe",
+      "ru": "Каус Аустралис",
+      "zh-Hans": "箕宿三",
+      "zh-Hant": "箕宿三"
+    },
+    "90496": { "en": "Kaus Borealis", "a": ["Al Thalimain"] },
+    "91262": {
+      "en": "Vega",
+      "fr": "Véga",
+      "ja": "ベガ",
+      "de": "Wega",
+      "ru": "Вега",
+      "zh-Hans": "织女一",
+      "zh-Hant": "織女一",
+      "a": ["Fidis", "Harp star"]
+    },
+    "91971": { "en": "Nasr Alwaki I" },
+    "92041": { "en": "Namalsadirah I" },
+    "92420": { "en": "Sheliak" },
+    "92855": {
+      "en": "Nunki",
+      "ja": "ヌンキ",
+      "ru": "Нунки",
+      "zh-Hans": "斗宿四",
+      "zh-Hant": "斗宿四",
+      "a": ["Sadira"]
+    },
+    "92946": { "en": "Alya" },
+    "93194": { "en": "Sulafat", "a": ["Jugum"] },
+    "93244": { "en": "Deneb al Okab Borealis", "a": ["Deneb el Okab"] },
+    "93506": { "en": "Ascella" },
+    "93747": {
+      "en": "Okab",
+      "a": ["Deneb al Okab Australis", "Deneb el Okab"]
+    },
+    "93805": { "en": "Al Thalimain Prior", "a": ["Al Thalimain I"] },
+    "93864": { "en": "Namalsadirah II" },
+    "94114": { "en": "Meridiana", "a": ["Alfecca Meridiana"] },
+    "94376": { "en": "Altais", "a": ["Al Tais", "Nodus II", "Nodus Secundus"] },
+    "94648": { "en": "Athafi II" },
+    "94779": { "en": "Fawaris I" },
+    "95294": { "en": "Arkab Posterior" },
+    "95347": { "en": "Rukbat", "a": ["Alrami"] },
+    "95501": { "en": "Almizan I", "a": ["Deneb Okab"] },
+    "95771": { "en": "Anser" },
+    "95947": { "en": "Albireo" },
+    "96757": { "en": "Sham" },
+    "97165": { "en": "Fawaris", "a": ["Fawaris II"] },
+    "97278": { "en": "Tarazed", "a": ["Reda"] },
+    "97433": { "en": "Tyl" },
+    "97649": {
+      "en": "Altair",
+      "fr": "Altaïr",
+      "ja": "アルタイル",
+      "de": "Atair",
+      "ru": "Альтаир",
+      "zh-Hans": "河鼓二",
+      "zh-Hant": "河鼓二",
+      "a": ["Atair"]
+    },
+    "97804": { "en": "Almizan II" },
+    "98036": { "en": "Alshain", "a": ["Alschairn"] },
+    "98688": { "en": "Terebellum IV" },
+    "99473": { "en": "Almizan III" },
+    "100064": { "en": "Algedi", "a": ["Secunda Giedi", "Gredi", "Giedi"] },
+    "100345": { "en": "Dabih", "a": ["Dabih Major"] },
+    "100453": {
+      "en": "Sadr",
+      "ja": "サドル",
+      "ru": "Садр",
+      "zh-Hans": "天津一",
+      "zh-Hant": "天津一",
+      "a": ["Sadir"]
+    },
+    "100751": {
+      "en": "Peacock",
+      "ja": "ピーコック",
+      "it": "Pavone",
+      "ru": "Павлин",
+      "zh-Hans": "孔雀十一",
+      "zh-Hant": "孔雀十一"
+    },
+    "101421": { "en": "Aldulfin", "a": ["Deneb Dulfim"] },
+    "101769": { "en": "Rotanev", "a": ["Venator"] },
+    "101772": { "en": "Persian" },
+    "101958": { "en": "Sualocin", "a": ["Svalocin"] },
+    "102098": {
+      "en": "Deneb",
+      "ja": "デネブ",
+      "ru": "Денеб",
+      "zh-Hans": "天津四",
+      "zh-Hant": "天津四",
+      "a": ["Arided", "Aridif", "Arrioph"]
+    },
+    "102281": { "en": "Al Ukud" },
+    "102488": {
+      "en": "Aljanah",
+      "ja": "アルジェナー",
+      "ru": "Альджанах",
+      "zh-Hans": "天津九",
+      "zh-Hant": "天津九",
+      "a": ["Gienah Cygni", "Al Janah"]
+    },
+    "102532": { "en": "Al Salib" },
+    "102618": { "en": "Albali" },
+    "104732": { "en": "Fawaris III" },
+    "104987": { "en": "Kitalpha" },
+    "105199": {
+      "en": "Alderamin",
+      "ja": "アルデラミン",
+      "es": "Alderamín",
+      "ru": "Альдерамин",
+      "zh-Hans": "天钩五",
+      "zh-Hant": "天鉤五"
+    },
+    "106032": { "en": "Alfirk" },
+    "106278": { "en": "Sadalsuud", "a": ["Sadalsud"] },
+    "106985": { "en": "Nashira" },
+    "107315": {
+      "en": "Enif",
+      "ja": "エニフ",
+      "ru": "Эниф",
+      "zh-Hans": "危宿三",
+      "zh-Hant": "危宿三",
+      "a": ["Os Pegasi", "Fom", "Fumalfaras"]
+    },
+    "107556": { "en": "Deneb Algedi", "a": ["Deneb Algiedi", "Scheddi"] },
+    "108085": { "en": "Aldhanab", "a": ["Al Dhanab", "Deneb Hut"] },
+    "109074": { "en": "Sadalmelik", "a": ["Sadalmelek"] },
+    "109268": {
+      "en": "Alnair",
+      "fr": "Alnaïr",
+      "ja": "アルナイル",
+      "ru": "Альнаир",
+      "zh-Hans": "鹤一",
+      "zh-Hant": "鶴一",
+      "a": ["Al Na'ir", "Al Nair"]
+    },
+    "109427": { "en": "Biham" },
+    "110003": { "en": "Ancha" },
+    "110395": { "en": "Sadachbia", "a": ["Sadalachbia"] },
+    "110960": { "en": "Sadaltager", "a": ["Alsad"] },
+    "111188": { "en": "Fum al Hui" },
+    "112029": { "en": "Homam", "a": ["Al Hammam"] },
+    "112122": {
+      "en": "Tiaki",
+      "ja": "ティアキ",
+      "ru": "Тиаки",
+      "zh-Hans": "鹤二",
+      "zh-Hant": "鶴二",
+      "a": ["Deneb Alnahr"]
+    },
+    "112158": { "en": "Matar" },
+    "112440": { "en": "Sadalnazi" },
+    "112447": { "en": "Suudalnujum" },
+    "112748": { "en": "Sadalbari", "a": ["Sa'd al Bari'"] },
+    "112961": { "en": "Hydor" },
+    "113136": { "en": "Skat" },
+    "113368": {
+      "en": "Fomalhaut",
+      "ja": "フォーマルハウト",
+      "ru": "Фомальгаут",
+      "zh-Hans": "北落师门",
+      "zh-Hant": "北落師門",
+      "a": ["Thalim", "Os Piscis Meridiani", "Os Piscis Notii"]
+    },
+    "113881": {
+      "en": "Scheat",
+      "ja": "シェアト",
+      "ru": "Шеат",
+      "zh-Hans": "室宿二",
+      "zh-Hant": "室宿二",
+      "a": ["Seat Alpheras"]
+    },
+    "113963": {
+      "en": "Markab",
+      "ja": "マルカブ",
+      "ru": "Маркаб",
+      "zh-Hans": "室宿一",
+      "zh-Hant": "室宿一",
+      "a": ["Yed Alpheras", "Marchab"]
+    },
+    "116727": { "en": "Errai", "a": ["Alrai"] }
+  }
+}

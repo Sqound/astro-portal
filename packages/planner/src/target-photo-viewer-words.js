@@ -14,6 +14,7 @@ import { skyCultureArtCredit, skyPictureKindOf } from "portal/sky-pictures.js";
 import { targetArcminLabel } from "./target-facts-model.js";
 import { tonightTargetNames } from "./tonight-overview.js";
 import { fill } from "./wind-section.js";
+import { magnitudeReading, magnitudeValueKey } from "./magnitude-band.js";
 
 const text = (value) => {
   const written = value === null || value === undefined ? "" : String(value);
@@ -49,11 +50,7 @@ export function targetPhotoViewerWords({
     name: target.name,
     objects: target.objects,
   });
-  const magnitude = [
-    target.integratedMagnitude,
-    target.magnitude,
-    card.magnitude,
-  ].find(finite);
+  const magnitude = magnitudeReading(target, card);
   const size = Array.isArray(target.apparentSizeArcmin)
     ? targetArcminLabel(target.apparentSizeArcmin, locale)
     : text(target.apparentSizeLabel) || text(card.apparentSizeLabel) || "";
@@ -65,13 +62,13 @@ export function targetPhotoViewerWords({
     text(card.constellation);
   const chips = [
     type,
-    magnitude === undefined
+    magnitude === null
       ? null
-      : say("targetPhotoViewerMagnitude", {
+      : say(magnitudeValueKey(magnitude, "targetPhotoViewerMagnitude"), {
           value: new Intl.NumberFormat(locale, {
             minimumFractionDigits: 1,
             maximumFractionDigits: 1,
-          }).format(magnitude),
+          }).format(magnitude.value),
         }),
     size || null,
     // A constellation's own name is not repeated as a chip.

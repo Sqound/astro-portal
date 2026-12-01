@@ -98,6 +98,12 @@ function placeNameOf(place) {
  */
 export function TargetScoreExplained({
   score = null,
+  // The visual malus of the suggestion the dialog is opened from, taken off
+  // the night's total (`visualShownScore`).
+  visualMalus = 0,
+  // VISUAL-SUGGEST-VERDICT-03: hard under this sky for the preview (with
+  // `visualMode`, the title of the note is the line's mention).
+  visualDifficult = false,
   card,
   date,
   locale,
@@ -144,6 +150,9 @@ export function TargetScoreExplained({
   const night = useTargetNight({ card, context, locale });
   const sheet = targetScoreSheet({
     score,
+    visualMalus,
+    visualDifficult,
+    visualMode,
     card,
     locale,
     timeZone: effectiveZone,
@@ -305,7 +314,20 @@ export function TargetScoreExplained({
               <span className="planner-target-score-muted">{sheet.outOf}</span>
             </p>
             <div>
-              <p className="planner-target-score-verdict">{sheet.verdict}</p>
+              <p
+                className={`planner-target-score-verdict${sheet.verdictHard ? " is-hard" : ""}`}
+                data-testid="target-score-verdict"
+              >
+                {sheet.verdict}
+              </p>
+              {sheet.visualMalus ? (
+                <p
+                  className="planner-target-score-short"
+                  data-testid="target-score-visual-malus"
+                >
+                  {sheet.visualMalus}
+                </p>
+              ) : null}
               {sheet.shortWindow ? (
                 <p
                   className="planner-target-score-short"

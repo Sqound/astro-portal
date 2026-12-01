@@ -1,18 +1,20 @@
-// The HYG star catalogue of the sky annotations: put in place by the server
-// (fetched, checked against its SHA-256, kept where the annotations read it)
-// and read without ever keeping an empty answer.
+// The HYG star catalogue of the sky annotations: shipped with the service
+// (`examples/star-catalogue/`, never fetched) and read without ever keeping an
+// empty answer.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import {
+  HYG_CATALOG_BYTES,
+  HYG_CATALOG_LICENCE,
   HYG_CATALOG_SHA256,
-  HYG_CATALOG_URL,
-  ensureHygCatalog,
-  hygDownloadEnabled,
-} from "../dist/sky-annotations/hyg-catalog-install.js";
+  HYG_CATALOG_SOURCE,
+} from "../dist/sky-annotations/hyg-catalog.js";
 import { createHygStarsSource } from "../dist/sky-annotations/hyg-stars-source.js";
 
 const CSV = [
@@ -32,118 +34,56 @@ async function inDirectory(fn) {
   }
 }
 
-/** A `fetch` answering `text` (or an error status), counting its calls. */
-function fakeFetch(text, { status = 200 } = {}) {
-  const calls = [];
-  const fetchImplementation = async (url, init) => {
-    calls.push({ url: String(url), init });
-    return new Response(status === 200 ? text : "nope", { status });
-  };
-  return { fetchImplementation, calls };
-}
+const shipped = fileURLToPath(
+  new URL("../../../examples/star-catalogue/", import.meta.url),
+);
 
-test("the catalogue is fetched from the author's repository, at a fixed commit, against a fixed SHA-256", () => {
-  assert.match(
-    HYG_CATALOG_URL,
-    /^https:\/\/raw\.githubusercontent\.com\/astronexus\/HYG-Database\/[0-9a-f]{40}\/hyg\/CURRENT\/hygdata_v41\.csv$/,
+test("the catalogue ships with the service: the author's file, unchanged, with its licence and credits", async () => {
+  const bytes = gunzipSync(await readFile(join(shipped, "hyg_v41.csv.gz")));
+  assert.equal(bytes.length, HYG_CATALOG_BYTES);
+  assert.equal(
+    createHash("sha256").update(bytes).digest("hex"),
+    HYG_CATALOG_SHA256,
   );
-  assert.match(HYG_CATALOG_SHA256, /^[0-9a-f]{64}$/);
+  assert.match(
+    HYG_CATALOG_SOURCE,
+    /^https:\/\/github\.com\/astronexus\/HYG-Database\/blob\/[0-9a-f]{40}\/hyg\/CURRENT\/hygdata_v41\.csv$/,
+  );
+  assert.match(HYG_CATALOG_LICENCE, /CC BY-SA 4\.0/);
+  const credits = await readFile(join(shipped, "CREDITS.md"), "utf8");
+  for (const words of [
+    "David Nash",
+    "CC BY-SA 4.0",
+    HYG_CATALOG_SHA256,
+    HYG_CATALOG_SOURCE.match(/[0-9a-f]{40}/)[0],
+  ])
+    assert.ok(credits.includes(words), words);
 });
 
-test("a missing catalogue is fetched, verified and put in place; the folder is made; no partial file stays", async () => {
-  await inDirectory(async (directory) => {
-    const path = join(directory, "astrometry", "catalogs", "hyg_v41.csv");
-    const { fetchImplementation, calls } = fakeFetch(CSV);
-    const outcome = await ensureHygCatalog({
-      path,
-      url: "https://example.test/hyg.csv",
-      sha256: sha256(CSV),
-      fetchImplementation,
-      enabled: true,
-    });
-    assert.deepEqual(outcome, { status: "installed", bytes: CSV.length });
-    assert.equal(await readFile(path, "utf8"), CSV);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, "https://example.test/hyg.csv");
-    assert.deepEqual(await readdir(join(directory, "astrometry", "catalogs")), [
-      "hyg_v41.csv",
-    ]);
+test("the shipped file is read as it is: the named stars are there", async () => {
+  const stars = createHygStarsSource({
+    path: join(shipped, "hyg_v41.csv.gz"),
   });
+  const found = await stars();
+  assert.ok(found.length > 100_000, `${found.length} stars`);
+  const labels = new Set(
+    found.filter((star) => star.named).map((star) => star.label),
+  );
+  for (const name of ["Sirius", "Vega", "Mirach"])
+    assert.ok(labels.has(name), name);
 });
 
-test("a file with another digest, an error answer or a failed transfer installs nothing and leaves nothing", async () => {
-  await inDirectory(async (directory) => {
-    const path = join(directory, "catalogs", "hyg_v41.csv");
-    const wrong = await ensureHygCatalog({
-      path,
-      sha256: sha256("another file"),
-      fetchImplementation: fakeFetch(CSV).fetchImplementation,
-      enabled: true,
-    });
-    assert.equal(wrong.status, "failed");
-    assert.match(wrong.reason, /SHA-256/);
-    const refused = await ensureHygCatalog({
-      path,
-      sha256: sha256(CSV),
-      fetchImplementation: fakeFetch(CSV, { status: 404 }).fetchImplementation,
-      enabled: true,
-    });
-    assert.deepEqual(refused, {
-      status: "failed",
-      reason: "the source answered 404",
-    });
-    const down = await ensureHygCatalog({
-      path,
-      sha256: sha256(CSV),
-      fetchImplementation: async () => {
-        throw new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } });
-      },
-      enabled: true,
-    });
-    assert.deepEqual(down, { status: "failed", reason: "ENOTFOUND" });
-    assert.deepEqual(await readdir(join(directory, "catalogs")), []);
-  });
-});
-
-test("a catalogue already there is kept without a request; the download can be switched off; force fetches again", async () => {
-  await inDirectory(async (directory) => {
-    const path = join(directory, "hyg_v41.csv");
-    const fetched = fakeFetch(CSV);
-    const settings = {
-      path,
-      sha256: sha256(CSV),
-      fetchImplementation: fetched.fetchImplementation,
-    };
-    assert.deepEqual(await ensureHygCatalog({ ...settings, enabled: false }), {
-      status: "disabled",
-    });
-    await writeFile(path, "operator's own copy");
-    assert.deepEqual(await ensureHygCatalog({ ...settings, enabled: true }), {
-      status: "present",
-    });
-    assert.equal(fetched.calls.length, 0);
-    assert.equal(await readFile(path, "utf8"), "operator's own copy");
-    const again = await ensureHygCatalog({
-      ...settings,
-      enabled: true,
-      force: true,
-    });
-    assert.equal(again.status, "installed");
-    assert.equal(await readFile(path, "utf8"), CSV);
-  });
-});
-
-test("ASTRO_PORTAL_HYG_DOWNLOAD=off (or 0, false, no) stops the download; anything else leaves it on", () => {
-  for (const value of ["off", "OFF", "0", "false", "no", " off "])
-    assert.equal(
-      hygDownloadEnabled({ ASTRO_PORTAL_HYG_DOWNLOAD: value }),
-      false,
-    );
-  for (const value of [undefined, "", "on", "1", "true"])
-    assert.equal(
-      hygDownloadEnabled({ ASTRO_PORTAL_HYG_DOWNLOAD: value }),
-      true,
-    );
+test("no code of the service fetches the catalogue any more", async () => {
+  for (const file of [
+    "../src/sky-annotations/hyg-catalog.js",
+    "../src/sky-annotations/hyg-stars-source.js",
+    "../../portal-app/src/server/start.js",
+    "../../portal-app/src/lib/config.server.js",
+  ]) {
+    const source = await readFile(new URL(file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /raw\.githubusercontent\.com/, file);
+    assert.doesNotMatch(source, /HYG_DOWNLOAD|ensureHygCatalog/, file);
+  }
 });
 
 test("without the file the source answers null, says so once, remembers nothing, and finds the file when it comes", async () => {

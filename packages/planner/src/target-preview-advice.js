@@ -226,23 +226,31 @@ export function targetPreviewPosedFilters(resolved) {
 }
 
 /**
- * The badge « ★ Idéal » at the end of the equipment line (VISUAL-SIM-03,
- * rule (c)): the verdict of the equipment shown (`status`) is `suitable`
- * and the filter posed (`filters`, see `targetPreviewPosedFilters`; none:
- * fine) does not dim the target — the best of them has a gain of zero or
- * more (the verdict itself takes a filter that dims the target off, so
- * its `filterFamily` cannot say it). Kept even when a generic filter would
- * do better: it judges the equipment shown, not the catalogue. `null`
- * without a verdict (no sky known) and in photo (the caller passes no
- * status). `{ text }`.
+ * The badge at the head of the settings grid (TARGET-VISIBILITY-02):
+ * - « ★ Idéal » (`kind: "ideal"`) only when the tier of the pair chosen is
+ *   `visible` (`targetPreviewVisibility`'s `tier`; a verdict `status` of
+ *   `suitable` from an older caller counts as visible) and the filter posed
+ *   (`filters`, see `targetPreviewPosedFilters`; none: fine) does not dim
+ *   the target — the best of them has a gain of zero or more;
+ * - « Meilleur réglage de votre matériel » (`kind: "best"`) when the tier is
+ *   not visible and the pair chosen is already the best of « Mon matériel »
+ *   (`ownChosen`): nothing one owns does better;
+ * - `null` otherwise (no verdict: no sky known, photo).
+ * `{ kind, text }`.
  */
 export function targetPreviewIdealBadge({
   target,
+  tier = null,
   status = null,
+  ownChosen = false,
   filters = [],
   locale,
 }) {
-  if (status !== "suitable") return null;
+  const shown = tier ?? (status === "suitable" ? "visible" : null);
+  if (shown !== "visible")
+    return shown && ownChosen
+      ? { kind: "best", text: message(locale, "targetPreviewBestSetup") }
+      : null;
   if (
     filters.length &&
     Math.max(
@@ -252,7 +260,7 @@ export function targetPreviewIdealBadge({
     ) < 0
   )
     return null;
-  return { text: message(locale, "targetPreviewIdealBadge") };
+  return { kind: "ideal", text: message(locale, "targetPreviewIdealBadge") };
 }
 
 /**
@@ -355,6 +363,9 @@ export function targetPreviewPhotoAdvice({
   telescopeName = "",
   integratedCamera = false,
   cameraOwned = false,
+  // The equipment is the app's example, not the person's: the
+  // sentences say « le matériel par défaut », never « votre … ».
+  defaultEquipment = false,
   locale,
 }) {
   if (!target || !resolved || resolved.mode === "visual") return null;
@@ -443,7 +454,13 @@ export function targetPreviewPhotoAdvice({
           focal: decimal(advice.telescope.focalLengthMm, locale, 0),
         }),
       );
-    else if (!fits && advice.generic)
+    // « Aucun télescope de votre matériel… » says nothing when the person has
+    // no equipment and the example's is shown.
+    else if (
+      !fits &&
+      advice.generic &&
+      !(defaultEquipment && telescopes.length === 0)
+    )
       sentences.push(
         fill(message(locale, "targetPreviewPhotoNoTelescope"), bounds),
       );
@@ -455,11 +472,19 @@ export function targetPreviewPhotoAdvice({
       );
     focal = {
       title: fits
-        ? fill(message(locale, "targetPreviewPhotoFocalFits"), {
-            ...bounds,
-            sensor,
-            focal: decimal(focalChosen, locale, 0),
-          })
+        ? fill(
+            message(
+              locale,
+              defaultEquipment
+                ? "targetPreviewPhotoFocalFitsDefault"
+                : "targetPreviewPhotoFocalFits",
+            ),
+            {
+              ...bounds,
+              sensor,
+              focal: decimal(focalChosen, locale, 0),
+            },
+          )
         : fill(message(locale, "targetPreviewPhotoFocal"), {
             ...bounds,
             sensor,
@@ -488,9 +513,13 @@ export function targetPreviewPhotoAdvice({
         fill(
           message(
             locale,
-            current.inApertureRange
-              ? "targetPreviewPhotoApertureYoursFits"
-              : "targetPreviewPhotoApertureYours",
+            defaultEquipment
+              ? current.inApertureRange
+                ? "targetPreviewPhotoApertureDefaultFits"
+                : "targetPreviewPhotoApertureDefault"
+              : current.inApertureRange
+                ? "targetPreviewPhotoApertureYoursFits"
+                : "targetPreviewPhotoApertureYours",
           ),
           { ratio: decimal(ratio, locale) },
         ),

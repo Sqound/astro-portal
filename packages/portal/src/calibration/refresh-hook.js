@@ -1,3 +1,5 @@
+import { deferUntilCommitted } from "../persistence/ambient-transaction.js";
+
 /**
  * The seam between the writes of a space's sky-background values and the
  * project's calibration set (docs/CONTRIBUTION_RULES.md): every write that
@@ -39,6 +41,15 @@ export function calibrationRefresherRegistered() {
 export async function calibrationValuesChanged(tenantId) {
   const refresher = globalThis[registryKey];
   if (typeof refresher !== "function" || !tenantId) return;
+  // Inside `inOneTransaction` (persistence/ambient-transaction.js): once the
+  // transaction has committed, and once for the space.
+  if (
+    deferUntilCommitted(
+      () => calibrationValuesChanged(tenantId),
+      `calibration:${tenantId}`,
+    )
+  )
+    return;
   try {
     await refresher(String(tenantId));
   } catch (error) {

@@ -1,12 +1,19 @@
-import { find } from "geo-tz";
+import { find } from "geo-tz/all";
 import { distinctPlaceResults } from "./place-results.js";
 import { geocoderLanguage } from "astro-contracts/locales";
 import { placeCoordinates } from "./state.js";
+import { createGeocoderChain } from "./geocoder-chain.js";
+import { GEOCODER_USER_AGENT } from "./geocoder-http.js";
+import { PHOTON_SPACING_MS, photonRequest } from "./geocoder-photon.js";
+import {
+  NOMINATIM_SPACING_MS,
+  nominatimEnabled,
+  nominatimReverse,
+  nominatimSearch,
+} from "./geocoder-nominatim.js";
+import { offlineReverse, offlineSearch } from "./geocoder-offline.js";
 
-const cache = new Map();
 const elevationCache = new Map();
-let lastLookup = 0;
-let queue = Promise.resolve();
 export function timeZoneForCoordinates(value) {
   const coordinates = placeCoordinates(value);
   if (!coordinates) throw new Error("Invalid geographic coordinates.");
@@ -28,8 +35,7 @@ export async function terrainElevationForCoordinates(value, request = fetch) {
   url.searchParams.set("longitude", String(coordinates.longitude));
   const response = await request(url, {
     headers: {
-      "User-Agent":
-        "Astro-Portal/1.0 (+https://github.com/sqound/astro-portal)",
+      "User-Agent": GEOCODER_USER_AGENT,
       accept: "application/json",
     },
     signal: AbortSignal.timeout(10000),
@@ -50,15 +56,15 @@ export async function terrainElevationForCoordinates(value, request = fetch) {
   return result;
 }
 // A leading comma-separated segment that opens with a digit is the street
-// line `photon()` below builds from `[housenumber, street]`, never a place
-// name.
+// line every geocoder stage builds from `[housenumber, street]`, never a
+// place name.
 const STREET_LINE = /^\d/;
 
 /**
  * The place name to *suggest* for a resolved position, alongside the full
  * label the caller already gets in `name`/`locality`.
  *
- * `photon()` flattens every geocoder component into one comma-joined label
+ * Every geocoder stage flattens its components into one comma-joined label
  * (`[name, housenumber + street, city || district, state, country]`); a full
  * postal address is a poor default name for an observing site, so this stops
  * at the finest *place* level the label still carries — the named
@@ -82,60 +88,6 @@ export function suggestedPlaceName(label) {
   return STREET_LINE.test(parts[0]) ? parts[1] : parts[0];
 }
 
-async function photon(path, parameters) {
-  const base =
-    process.env.ASTRO_PORTAL_GEOCODER_URL || "https://photon.komoot.io/";
-  const url = new URL(path, base.endsWith("/") ? base : base + "/");
-  url.search = new URLSearchParams(parameters).toString();
-  const key = url.href;
-  const cached = cache.get(key);
-  if (cached && cached.expires > Date.now()) return cached.value;
-  if (cache.size > 250) cache.delete(cache.keys().next().value);
-  // Only explicit searches / completed position choices, never autocomplete.
-  // Bound traffic across visitors and keep address queries out of application logs.
-  const lookup = queue.then(async () => {
-    const delay = Math.max(0, 1100 - (Date.now() - lastLookup));
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-    lastLookup = Date.now();
-    const response = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "Astro-Portal/1.0 (+https://github.com/sqound/astro-portal)",
-        accept: "application/json",
-      },
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok)
-      throw new Error("Address search is temporarily unavailable.");
-    const payload = await response.json();
-    const value = (payload.features || [])
-      .map((feature) => {
-        const [longitude, latitude] = feature.geometry?.coordinates || [];
-        if (!placeCoordinates({ latitude, longitude })) return null;
-        const p = feature.properties || {};
-        const street = [p.housenumber, p.street].filter(Boolean).join(" ");
-        const name = [
-          ...new Set(
-            [p.name, street, p.city || p.district, p.state, p.country].filter(
-              Boolean,
-            ),
-          ),
-        ].join(", ");
-        return {
-          ...timeZoneForCoordinates({ latitude, longitude }),
-          name,
-          locality: name,
-          shortName: suggestedPlaceName(name),
-        };
-      })
-      .filter(Boolean)
-      .slice(0, 10);
-    cache.set(key, { value, expires: Date.now() + 30 * 60 * 1000 });
-    return value;
-  });
-  queue = lookup.catch(() => {});
-  return lookup;
-}
 /**
  * The `lang` parameter of a place-name request for a reader of `locale`: the
  * registry's `geocoder` attribute (the languages the service accepts), else
@@ -154,19 +106,168 @@ const SEARCH_KEPT = 6;
 
 export { distinctPlaceResults };
 
-export async function searchPlannerPlaces(query, locale = "en") {
+const DEFAULT_TIMEOUT_MS = 3000;
+
+/** How long one stage may take before the next one is tried
+ * (`ASTRO_PORTAL_GEOCODER_TIMEOUT_MS`, three seconds, at most ten). */
+function geocoderTimeoutMs(env) {
+  const configured = Number(env.ASTRO_PORTAL_GEOCODER_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured >= 20
+    ? Math.min(configured, 10000)
+    : DEFAULT_TIMEOUT_MS;
+}
+
+const keyOfSearch = (operation, { q, locale }) =>
+  `${operation}\u0000${q}\u0000${placeNameLanguageParameters(locale).lang ?? ""}`;
+
+/**
+ * The stages, best first. Photon, then the public OpenStreetMap Nominatim
+ * (switch it off with `ASTRO_PORTAL_GEOCODER_FALLBACK=disabled`), then the
+ * gazetteer on disk (towns and villages only; skipped when it is absent).
+ */
+const STAGES = [
+  {
+    id: "photon",
+    enabled: () => true,
+    gate: { spacingMs: PHOTON_SPACING_MS, serial: false },
+    breaker: true,
+    cacheKey: (operation, args) =>
+      operation === "search"
+        ? keyOfSearch(operation, args)
+        : `${operation}\u0000${args.latitude}\u0000${args.longitude}\u0000${placeNameLanguageParameters(args.locale).lang ?? ""}`,
+    call: (operation, args, env, timeoutMs) =>
+      operation === "search"
+        ? photonRequest(
+            env,
+            "api/",
+            {
+              q: args.q,
+              limit: String(args.limit),
+              ...placeNameLanguageParameters(args.locale),
+            },
+            { timeoutMs },
+          )
+        : photonRequest(
+            env,
+            "reverse",
+            {
+              lat: String(args.latitude),
+              lon: String(args.longitude),
+              limit: "1",
+              ...placeNameLanguageParameters(args.locale),
+            },
+            { timeoutMs },
+          ),
+  },
+  {
+    id: "nominatim",
+    enabled: nominatimEnabled,
+    gate: { spacingMs: NOMINATIM_SPACING_MS, serial: true },
+    breaker: true,
+    cacheKey: (operation, args) =>
+      operation === "search"
+        ? `${operation}\u0000${args.q}\u0000${args.locale}`
+        : `${operation}\u0000${args.latitude.toFixed(3)}\u0000${args.longitude.toFixed(3)}\u0000${args.locale}`,
+    call: (operation, args, env, timeoutMs) =>
+      operation === "search"
+        ? nominatimSearch(env, args, { timeoutMs })
+        : nominatimReverse(env, args, { timeoutMs }),
+  },
+  {
+    id: "offline",
+    enabled: () => true,
+    call: (operation, args, env) =>
+      operation === "search"
+        ? offlineSearch(env, args)
+        : offlineReverse(env, args),
+  },
+];
+
+let runtime = {};
+let chain = null;
+
+function geocoder() {
+  chain ??= createGeocoderChain({
+    stages: STAGES,
+    timeoutMs: geocoderTimeoutMs,
+    ...runtime,
+  });
+  return chain;
+}
+
+/**
+ * Test seam: a clock, a sleep and a log sink for the stages' gates, breakers
+ * and caches, which start afresh. Call with no argument to go back to the
+ * real ones.
+ */
+export function useGeocoderRuntimeForTests(options = {}) {
+  runtime = options;
+  chain = null;
+}
+
+/** How many answers each stage gave and why it failed otherwise: counters
+ * only, never a text or a position. */
+export function geocoderStatistics() {
+  return geocoder().statistics();
+}
+
+/**
+ * Turns what a stage found into the shape every client gets: the position's
+ * time zone, the full label as `name` and `locality`, and the short name. A
+ * place without a position or a time zone is left out.
+ */
+function completedPlaces(candidates) {
+  const places = [];
+  for (const candidate of candidates) {
+    const { latitude, longitude, name } = candidate;
+    if (!placeCoordinates({ latitude, longitude })) continue;
+    let zoned;
+    try {
+      zoned = timeZoneForCoordinates({ latitude, longitude });
+    } catch {
+      continue;
+    }
+    places.push({
+      ...zoned,
+      name,
+      locality: name,
+      shortName: suggestedPlaceName(name),
+    });
+  }
+  return places;
+}
+
+/**
+ * Like `searchPlannerPlaces`, with the stage that answered
+ * (`photon`, `nominatim` or `offline`) beside the results.
+ */
+export async function searchPlannerPlacesDetailed(query, locale = "en") {
   const q = String(query || "").trim();
   if (q.length < 2 || q.length > 240)
     throw new Error("Enter an address or place name (2–240 characters).");
-  return distinctPlaceResults(
-    await photon("api/", {
-      q,
-      limit: String(SEARCH_ASKED),
-      ...placeNameLanguageParameters(locale),
-    }),
-  ).slice(0, SEARCH_KEPT);
+  const answer = await geocoder().run("search", {
+    q,
+    locale,
+    limit: SEARCH_ASKED,
+  });
+  return {
+    results: distinctPlaceResults(completedPlaces(answer.candidates)).slice(
+      0,
+      SEARCH_KEPT,
+    ),
+    source: answer.source,
+  };
 }
-export async function resolvePlannerPlace(
+
+export async function searchPlannerPlaces(query, locale = "en") {
+  return (await searchPlannerPlacesDetailed(query, locale)).results;
+}
+
+/**
+ * Like `resolvePlannerPlace`, with the stage that named the position
+ * (`source`, `null` when nothing did) beside the place.
+ */
+export async function resolvePlannerPlaceDetailed(
   value,
   locale = "en",
   reverse = false,
@@ -190,17 +291,28 @@ export async function resolvePlannerPlace(
     }
   }
   const geographic = { ...resolved, elevation, elevationSource };
-  if (!reverse) return geographic;
+  if (!reverse) return { place: geographic, source: null };
   try {
-    const results = await photon("reverse", {
-      lat: String(resolved.latitude),
-      lon: String(resolved.longitude),
-      limit: "1",
-      ...placeNameLanguageParameters(locale),
+    const answer = await geocoder().run("reverse", {
+      latitude: resolved.latitude,
+      longitude: resolved.longitude,
+      locale,
     });
-    return { ...results[0], ...geographic };
+    const [named] = completedPlaces(answer.candidates);
+    return {
+      place: { ...named, ...geographic },
+      source: named ? answer.source : null,
+    };
   } catch {
     // A geocoder outage must not prevent saving a precisely selected GPS point.
-    return geographic;
+    return { place: geographic, source: null };
   }
+}
+
+export async function resolvePlannerPlace(
+  value,
+  locale = "en",
+  reverse = false,
+) {
+  return (await resolvePlannerPlaceDetailed(value, locale, reverse)).place;
 }

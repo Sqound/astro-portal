@@ -2,10 +2,13 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { staticDataDir } from "./config.server.js";
+import { createTtlMemo } from "portal/ttl-memo.js";
 import {
   defaultStaticDataDocuments,
+  retiredNameFragments,
   validateStaticDataPayload,
 } from "./static-data-defaults.js";
+import { createStaticDataMerger } from "./static-data-merge.js";
 import {
   createDatabaseDriver,
   databaseDriver,
@@ -13,6 +16,7 @@ import {
 import { applyMigrations } from "portal/persistence/migration-runner.js";
 
 const now = () => new Date().toISOString();
+const merger = createStaticDataMerger({ retiredNameFragments });
 const documentDirectory = (directory = staticDataDir) =>
   join(directory, "documents");
 const manifestPath = (directory = staticDataDir) =>
@@ -106,12 +110,22 @@ async function writeAtomically(path, content) {
   await rename(temporary, path);
 }
 
-async function modifiedAt(path) {
-  try {
-    return (await stat(path)).mtimeMs;
-  } catch {
-    return 0;
-  }
+/**
+ * When a file was last modified, `0` when it is absent. Kept for half a
+ * minute (`ASTRO_PORTAL_FILE_CHECK_CACHE_MS`): the seeding check runs for
+ * every catalogue read, and each `stat` of a share is a billed open. A
+ * package replaced on the disk is seen when the memo expires.
+ */
+const modifiedAtMemo = createTtlMemo({ maxEntries: 16 });
+
+function modifiedAt(path) {
+  return modifiedAtMemo.get(path, async () => {
+    try {
+      return (await stat(path)).mtimeMs;
+    } catch {
+      return 0;
+    }
+  });
 }
 
 /**
@@ -160,8 +174,10 @@ export async function createStaticDataRepository({
       for (const seed of seeds) {
         const dataKey = key(seed.key);
         validateStaticDataPayload(dataKey, seed.payload);
-        const source = payload(seed.payload);
-        const sourceRevision = revisionFor(seed.payload);
+        const builtIn = defaults.find((item) => item.key === dataKey)?.payload;
+        const cleanedSeed = merger.cleanSeed(seed.payload, builtIn);
+        const source = payload(cleanedSeed);
+        const sourceRevision = revisionFor(cleanedSeed);
         const row = (
           await transaction.query(
             "SELECT * FROM static_data_documents WHERE data_key = ?",
@@ -187,21 +203,36 @@ export async function createStaticDataRepository({
           );
           continue;
         }
-        if (row.source_revision === sourceRevision) continue;
-        const untouched = row.payload_json === row.source_payload_json;
+        // One rule for every document (static-data-merge.js): an entry the
+        // instance still holds as its seed gave it follows the new seed, an
+        // entry an administrator edited stays. It runs on every seeding, not
+        // only when the seed's revision changed: a retired name is replaced
+        // wherever it is found.
+        const { payload: merged, source: cleaned } = merger.mergeDocument({
+          source: parseJson(row.source_payload_json, {}),
+          current: parseJson(row.payload_json, {}),
+          incoming: seed.payload,
+          builtIn,
+        });
+        const nextSource = payload(cleaned);
+        const nextPayload = payload(merged);
+        if (
+          row.source_revision === revisionFor(cleaned) &&
+          row.payload_json === nextPayload.serialized &&
+          row.source_payload_json === nextSource.serialized
+        )
+          continue;
         await transaction.run(
           `UPDATE static_data_documents SET
             title = ?, schema_version = ?, source_payload_json = ?,
-            payload_json = CASE WHEN ? THEN ? ELSE payload_json END,
-            source_revision = ?, updated_at = ?
+            payload_json = ?, source_revision = ?, updated_at = ?
            WHERE data_key = ?`,
           [
             title(seed.title),
             Number(seed.schemaVersion) || 1,
-            source.serialized,
-            untouched ? 1 : 0,
-            source.serialized,
-            sourceRevision,
+            nextSource.serialized,
+            nextPayload.serialized,
+            revisionFor(cleaned),
             timestamp,
             dataKey,
           ],

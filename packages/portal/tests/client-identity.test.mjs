@@ -40,7 +40,7 @@ test("a value that is not of the form is ignored whole", () => {
     null,
     "",
     "planastro-ios",
-    "PlanAstro-iOS/1.0.4",
+    "OmnAstro-iOS/1.0.4",
     "planastro-ios/1.0.4 (iOS 18.1",
     "planastro-ios/1.0.4 (iOS 18.1) extra",
     "planastro-ios/1.0 4",

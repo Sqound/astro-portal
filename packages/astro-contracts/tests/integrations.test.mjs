@@ -140,14 +140,15 @@ test("the list: integrations with their computed total, and the totals by filter
   });
 });
 
-test("the refusals: multi_night_not_active names analysis.progression, integration_outside_night gives the night's date", () => {
-  assertValid(integration, {
-    error: {
-      code: "multi_night_not_active",
-      message: "The multi-night plans of Astro Sync are not active.",
-    },
-    capability: "analysis.progression",
-  });
+test("the refusals: multi_night_not_active names planner.mosaic (analysis.progression on an older service), integration_outside_night gives the night's date", () => {
+  for (const capability of ["planner.mosaic", "analysis.progression"])
+    assertValid(integration, {
+      error: {
+        code: "multi_night_not_active",
+        message: "The multi-night plans of Astro Sync are not active.",
+      },
+      capability,
+    });
   assertValid(integration, {
     error: {
       code: "integration_outside_night",
@@ -158,7 +159,7 @@ test("the refusals: multi_night_not_active names analysis.progression, integrati
   });
   assertInvalid(integration, {
     error: { code: "multi_night_not_active", message: "x" },
-    capability: "planner.mosaic",
+    capability: "analysis.logs",
   });
 });
 

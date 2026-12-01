@@ -41,7 +41,7 @@ export async function countOf(executor, sql, params) {
 
 /**
  * The technical ceiling on a space's active devices, checked in the
- * transaction that would add one: every application counts (PlanAstro,
+ * transaction that would add one: every application counts (OmnAstro,
  * Astro Sync, a paired phone), revoking a device makes room again. An
  * installation the space already knows is never refused by it — its caller
  * simply does not ask.

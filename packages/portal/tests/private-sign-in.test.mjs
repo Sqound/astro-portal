@@ -14,6 +14,7 @@ import {
 } from "../dist/auth/modes.js";
 import { clearSignInExtensions } from "../dist/auth/sign-in-extension.js";
 import { MailDeliveryError } from "../dist/mail/errors.js";
+import { mailDeliveriesSettled } from "../dist/mail/queue.js";
 import { createSmtpSender } from "../dist/mail/smtp.js";
 import { createAuthenticationRepository } from "../dist/persistence/authentication-repository.js";
 import { createDatabaseDriver } from "../dist/persistence/database.js";
@@ -192,6 +193,42 @@ test("smtp: a message reaches the mail server with its sender, recipient, subjec
   }
 });
 
+test("smtp: a blind copy is a recipient of the envelope only, never a header of the message", async () => {
+  const smtp = await fakeSmtpServer();
+  try {
+    const sender = createSmtpSender({
+      url: `smtp://vous%40example.com:app%2Fpass@127.0.0.1:${smtp.port}`,
+      from: "Astro Portal <vous@example.com>",
+      allowInsecure: true,
+    });
+    await sender.send({
+      to: "testeur@example.com",
+      bcc: "equipe@example.com",
+      subject: "A reply to your feedback",
+      text: "Thanks.",
+      html: "<p>Thanks.</p>",
+    });
+    sender.close();
+    assert.equal(smtp.received.length, 1);
+    const [message] = smtp.received;
+    assert.deepEqual(
+      [...message.to].sort(),
+      ["equipe@example.com", "testeur@example.com"],
+      "both are recipients of the envelope",
+    );
+    const body = readable(message.data);
+    assert.match(body, /^To: testeur@example\.com$/m);
+    assert.doesNotMatch(body, /^Bcc:/im, "no Bcc header");
+    assert.doesNotMatch(
+      body,
+      /equipe@example\.com/,
+      "the copy is nowhere in the message",
+    );
+  } finally {
+    await smtp.close();
+  }
+});
+
 test("smtp: STARTTLS is required on port 587 unless the relay is allowed insecure, and a failure names no address", async () => {
   const smtp = await fakeSmtpServer();
   try {
@@ -306,6 +343,9 @@ test("email-code: the installation sends its code at once; then only the owner's
       headers,
     });
     assert.equal(sent.email, "vous@example.com");
+    // The message waits in the queue of the e-mail and leaves right after
+    // the answer (mail/queue.js).
+    await mailDeliveriesSettled();
     assert.equal(smtp.received.length, 1);
     const first = readable(smtp.received[0].data);
     assert.deepEqual(smtp.received[0].to, ["vous@example.com"]);
@@ -316,7 +356,7 @@ test("email-code: the installation sends its code at once; then only the owner's
     // The installation is a web page: the message names the page, not the app,
     // and has no button to open it.
     assert.match(first, /page de connexion d’Astro Portal/);
-    assert.doesNotMatch(first, /\/auth\/link#|PlanAstro/);
+    assert.doesNotMatch(first, /\/auth\/link#|OmnAstro/);
     const account = await installation.confirm({
       bootstrapSecret: "the-bootstrap-secret",
       email: "vous@example.com",
@@ -347,6 +387,7 @@ test("email-code: the installation sends its code at once; then only the owner's
       language: "en",
       origin: "192.0.2.12",
     });
+    await mailDeliveriesSettled();
     assert.equal(smtp.received.length, 2);
     const second = readable(smtp.received[1].data);
     // The subject carries the code (a MIME word: its space is a no-break

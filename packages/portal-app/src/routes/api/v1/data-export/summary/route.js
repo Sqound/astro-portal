@@ -6,7 +6,7 @@ import {
 import { v1Json } from "../../../../../lib/v1/response.js";
 
 /**
- * `GET /v1/data-export/summary[?date=AAAA-MM-JJ]`: the counts of the six
+ * `GET /v1/data-export/summary[?date=AAAA-MM-JJ]`: the counts of the seven
  * boxes of « Exporter mes données » for the credential's own space, and
  * the bytes each adds to the file — what the web section shows before the
  * export (api/data-export.schema.json `summary`).

@@ -1,17 +1,19 @@
 import { optionalDeviceV1Access } from "../../../../../lib/v1/access.js";
 import { v1Error, v1Json } from "../../../../../lib/v1/response.js";
-import { searchPlannerPlaces } from "portal/planner/location.server.js";
+import { searchPlannerPlacesDetailed } from "portal/planner/location.server.js";
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 240;
 
 /**
- * Public free-text address search: the same throttled, cached Photon lookup
- * (searchPlannerPlaces) the web planner's location route performs for its
- * "search" operation — identical minimum length, result cap and 30-minute
- * cache, since both call the same function. A supplied bearer must still be
- * valid — see optionalDeviceV1Access. Unlike place resolution, a provider
- * outage here has no degraded result to fall back to, so it answers 503.
+ * Public free-text address search: the same lookup (searchPlannerPlaces: Photon,
+ * then the public Nominatim, then the local gazetteer of towns and villages)
+ * the web planner's location route performs for its "search" operation —
+ * identical minimum length, result cap and 30-minute cache, since both call
+ * the same function. A supplied bearer must still be valid — see
+ * optionalDeviceV1Access. The body never says which stage answered (the
+ * response contract has no such field); the `X-Geocoder-Source` header does.
+ * When every stage fails there is no degraded result, so it answers 503.
  */
 export async function GET(request) {
   const access = await optionalDeviceV1Access(request, { synchronize: false });
@@ -26,11 +28,11 @@ export async function GET(request) {
       ),
     );
   try {
-    const results = await searchPlannerPlaces(
+    const { results, source } = await searchPlannerPlacesDetailed(
       params.get("q"),
       params.get("locale") || "en",
     );
-    return v1Json({ results });
+    return v1Json({ results }, { headers: { "X-Geocoder-Source": source } });
   } catch (error) {
     return v1Error(
       Object.assign(new Error("Address search is temporarily unavailable."), {

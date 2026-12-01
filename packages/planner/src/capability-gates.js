@@ -33,9 +33,9 @@ import { planStatus } from "./planner.js";
 export const HELD_COPY = {
   fr: {
     planLimit:
-      "Ce service n’autorise qu’un plan par nuit. Un autre plan pour cette nuit ne peut pas être créé ici.",
+      "Ce service n’autorise qu’un seul plan à la fois par nuit. Terminez ou supprimez le plan en cours pour en créer un autre.",
     planLimitLocal:
-      "Plusieurs plans pour une même nuit ne sont pas disponibles avec ce service.",
+      "Plusieurs plans en même temps pour une même nuit ne sont pas disponibles avec ce service.",
     mosaic: "Les mosaïques ne sont pas disponibles avec ce profil de service.",
     multiNight:
       "Les plans multi-nuits ne sont pas disponibles avec ce profil de service.",
@@ -46,9 +46,9 @@ export const HELD_COPY = {
   },
   en: {
     planLimit:
-      "This service allows one plan per night. Another plan for this night cannot be created here.",
+      "This service allows one plan at a time per night. Finish or delete the current plan to create another.",
     planLimitLocal:
-      "Multiple plans for the same night are not available with this service.",
+      "Several plans at once for the same night are not available with this service.",
     mosaic: "Mosaics are not available with this service profile.",
     multiNight:
       "Multi-night plans are not available with this service profile.",
@@ -59,9 +59,9 @@ export const HELD_COPY = {
   },
   ja: {
     planLimit:
-      "このサービスでは、1つの夜につき1つのプランを作成できます。この夜に別のプランを作成することはできません。",
+      "このサービスでは、1晩に同時に持てるプランは1つです。別のプランを作るには、進行中のプランを終了するか削除してください。",
     planLimitLocal:
-      "このサービスでは、同じ夜に複数のプランを作成することはできません。",
+      "このサービスでは、同じ夜に複数のプランを同時に持つことはできません。",
     mosaic: "このサービスプロファイルでは、モザイクを利用できません。",
     multiNight:
       "このサービスプロファイルでは、複数夜のプランを利用できません。",
@@ -72,9 +72,9 @@ export const HELD_COPY = {
   },
   de: {
     planLimit:
-      "Dieser Dienst erlaubt einen Plan pro Nacht. Ein weiterer Plan für diese Nacht kann hier nicht erstellt werden.",
+      "Dieser Dienst erlaubt nur einen Plan gleichzeitig pro Nacht. Schließe den laufenden Plan ab oder lösche ihn, um einen weiteren zu erstellen.",
     planLimitLocal:
-      "Mehrere Pläne für dieselbe Nacht sind mit diesem Dienst nicht verfügbar.",
+      "Mehrere Pläne gleichzeitig für dieselbe Nacht sind mit diesem Dienst nicht verfügbar.",
     mosaic: "Mosaike sind mit diesem Dienstprofil nicht verfügbar.",
     multiNight: "Mehrnachtpläne sind mit diesem Dienstprofil nicht verfügbar.",
     browserPlanHeld:
@@ -84,9 +84,9 @@ export const HELD_COPY = {
   },
   es: {
     planLimit:
-      "Este servicio permite un plan por noche. No se puede crear otro plan para esta noche aquí.",
+      "Este servicio permite un solo plan a la vez por noche. Termina o elimina el plan en curso para crear otro.",
     planLimitLocal:
-      "Varios planes para una misma noche no están disponibles con este servicio.",
+      "Varios planes a la vez para una misma noche no están disponibles con este servicio.",
     mosaic: "Los mosaicos no están disponibles con este perfil de servicio.",
     multiNight:
       "Los planes de varias noches no están disponibles con este perfil de servicio.",
@@ -97,9 +97,9 @@ export const HELD_COPY = {
   },
   it: {
     planLimit:
-      "Questo servizio consente un piano per notte. Qui non è possibile creare un altro piano per questa notte.",
+      "Questo servizio consente un solo piano alla volta per notte. Concludi o elimina il piano in corso per crearne un altro.",
     planLimitLocal:
-      "Più piani per la stessa notte non sono disponibili con questo servizio.",
+      "Più piani contemporaneamente per la stessa notte non sono disponibili con questo servizio.",
     mosaic: "I mosaici non sono disponibili con questo profilo di servizio.",
     multiNight:
       "I piani su più notti non sono disponibili con questo profilo di servizio.",
@@ -110,9 +110,9 @@ export const HELD_COPY = {
   },
   "pt-BR": {
     planLimit:
-      "Este serviço permite um plano por noite. Não é possível criar outro plano para esta noite aqui.",
+      "Este serviço permite um plano por vez por noite. Conclua ou exclua o plano em andamento para criar outro.",
     planLimitLocal:
-      "Vários planos para a mesma noite não estão disponíveis com este serviço.",
+      "Vários planos ao mesmo tempo para a mesma noite não estão disponíveis com este serviço.",
     mosaic: "Os mosaicos não estão disponíveis com este perfil de serviço.",
     multiNight:
       "Planos de várias noites não estão disponíveis com este perfil de serviço.",
@@ -122,16 +122,18 @@ export const HELD_COPY = {
       "Este serviço sincroniza no máximo 1.000 planos pendentes. Não é possível criar mais um plano aqui.",
   },
   "zh-Hans": {
-    planLimit: "此服务每晚允许一个计划，无法在此为同一夜晚再创建计划。",
-    planLimitLocal: "此服务不支持为同一夜晚创建多个计划。",
+    planLimit:
+      "此服务每晚同一时间只允许一个计划：结束或删除当前计划后即可创建另一个。",
+    planLimitLocal: "此服务不支持同一夜晚同时有多个计划。",
     mosaic: "此服务配置不支持马赛克。",
     multiNight: "此服务配置不支持多夜计划。",
     browserPlanHeld: "此计划保留在此浏览器上：它不在你的空间中。",
     planGuard: "此服务最多同步1,000个待执行计划，无法在此再创建计划。",
   },
   "zh-Hant": {
-    planLimit: "此服務每晚允許一個計畫，無法在此為同一夜晚再建立計畫。",
-    planLimitLocal: "此服務不支援為同一夜晚建立多個計畫。",
+    planLimit:
+      "此服務每晚同一時間只允許一個計畫：結束或刪除目前的計畫後即可建立另一個。",
+    planLimitLocal: "此服務不支援同一夜晚同時有多個計畫。",
     mosaic: "此服務設定檔不提供拼接功能。",
     multiNight: "此服務設定檔不支援多夜計畫。",
     browserPlanHeld: "此計畫保留在此瀏覽器上：它不在你的空間中。",
@@ -139,8 +141,9 @@ export const HELD_COPY = {
   },
   ru: {
     planLimit:
-      "Этот сервис допускает один план на ночь. Здесь нельзя создать другой план на эту ночь.",
-    planLimitLocal: "Несколько планов на одну ночь недоступны в этом сервисе.",
+      "Этот сервис допускает только один план за раз на ночь. Завершите или удалите текущий план, чтобы создать другой.",
+    planLimitLocal:
+      "Несколько планов одновременно на одну ночь недоступны в этом сервисе.",
     mosaic: "Мозаики недоступны в этом профиле сервиса.",
     multiNight: "Планы на несколько ночей недоступны в этом профиле сервиса.",
     browserPlanHeld:
@@ -184,7 +187,12 @@ export function pendingPlanLimit(capabilities) {
   return limit >= 1 ? Math.floor(limit) : Infinity;
 }
 
-/** Available guard slots, restricted to one for a held-back night. */
+/**
+ * Available guard slots, restricted to one for a held-back night. Only a plan
+ * still planned or running holds a night (« one plan at a time for a
+ * night », NIGHT-SEQ): a pending plan whose night was closed on a device
+ * (`closedAs`, kept until its debriefing) frees it, as the service reads it.
+ */
 export const pendingPlanSlots = ({ capabilities, plans, date }) => {
   const guard = Math.max(
     0,
@@ -195,14 +203,19 @@ export const pendingPlanSlots = ({ capabilities, plans, date }) => {
     guard,
     ordinaryPlans(plans).some(
       (plan) =>
-        planStatusCountsTowardNight(planStatus(plan)) && plan.date === date,
+        planStatusCountsTowardNight(planStatus(plan), plan.closedAs) &&
+        plan.date === date,
     )
       ? 0
       : 1,
   );
 };
 
-/** One shared preflight for creation and a pending plan's date change. */
+/**
+ * One shared preflight for creation and a pending plan's date change. Each
+ * plan's `closedAs` goes with it (NIGHT-SEQ-2): a plan closed on a phone and
+ * not yet debriefed no longer holds its night on the web either.
+ */
 export function planCreationGate({
   capabilities,
   plans,
@@ -215,6 +228,7 @@ export function planCreationGate({
     plans: ordinaryPlans(plans).map((plan) => ({
       ...plan,
       status: planStatus(plan),
+      closedAs: plan.closedAs,
     })),
     date,
     planId,

@@ -50,7 +50,7 @@ filters and mode, with the following additional inputs:
 | `excluded`        | Previously proposed target ids to leave out.                                                                                                                                                                                                                                              |
 | `history`         | `{ id, date, outcome, mode?, acquiredMinutes?, plannedMinutes?, noteThen? }`, one row per target and night; `done` is captured in imaging, `done` and `observed` in visual. `partial` and `abandoned` never mark a capture; a `partial` row counts, at what was done, in the malus below. |
 | `continuing`      | `{ id, acquiredMinutes, goalMinutes, projectName }`; unfinished goals rank first, by score among themselves.                                                                                                                                                                              |
-| `excludeCaptured` | Defaults to false: a captured target stays in the pool and pays a malus (below). True leaves the captured targets out and ranks without any malus.                                                                                                                                        |
+| `excludeCaptured` | Defaults to false: a captured target stays in the pool with its last time, without a malus (below). True leaves the captured targets out.                                                                                                                                                 |
 | `noteNow`         | Tonight's note (0 to 100) for the night, place and slot suggested for; absent or unknown, tonight's sky brings no credit.                                                                                                                                                                 |
 | `date`            | The night's civil date, to count the age of the last time; defaults to the date of the night's start.                                                                                                                                                                                     |
 | `tier`            | Positive decade number; defaults to 1. The displayed position is 1–10, 11–20, etc.                                                                                                                                                                                                        |
@@ -65,7 +65,7 @@ whatever the switch says. Continuing targets
 carry `group: "continue"` and their `progress`; the others carry `group: "night"`.
 A target already at its goal has no priority.
 
-**The malus of a target already done.** A target with a last time (its most
+**The malus of a target already done.** Since 30/11/2026 it no longer orders the ranking: a target already done ranks by its note like the others, carries its last time with `malus: 0`, and only `excludeCaptured` leaves it out. The rule below is kept for the line and the shared fixture `suggestion-malus`. A target with a last time (its most
 recent `done`, `partial` or, in visual, `observed` row) pays
 `40 × done × age × (1 − lift)` points, to a tenth, taken off its percentage of
 tonight's suitability to rank it (never under 0). `done` is what was done, 0 to

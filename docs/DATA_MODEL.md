@@ -484,6 +484,37 @@ custom fields, never the private inventory.
 This schema uses UUID/text/UTC/JSON fields and ordinary relations only, so its
 repository API can be carried to PostgreSQL without changing catalogue files.
 
+## Captures: one capture per series of poses (migration 138)
+
+A series of poses is the light frames of one night and one target taken with
+the same filter, exposure, gain and binning; they are stacked together and
+never with another exposure. When an upload declares its series
+(`uploadMetadata.series`), the service keeps **one capture per session,
+target and series** (`packages/portal/src/captures/capture-series.js`):
+
+- `captures.series_json` the series (`frames`, `totalSeconds` included),
+  `captures.series_key` its key (filter without case, exposure, gain,
+  binning), `captures.generated_title_json` the title the service writes from
+  it in each language (« M45 · 429 × 30 s · 3 h 34 »), apart from the owner's
+  title; `capture_variants.series_json` the series each image was sent with;
+- the main capture of a target in a session is the owner's choice
+  (`captures.target_main`, « Faire de cette capture la principale de la
+  cible »), else the longest series in total, the oldest at equal time;
+- `capture.count_limit` counts **one capture per session and target**,
+  whatever its series; a capture without a session or a target, and the image
+  of a multi-night plan, count alone;
+- the lines of « Intégrations » of a capture of a series are the measured
+  steps of its own series; the total of a target in the Journal stays the sum
+  of the night's steps;
+- « Séparer par série » moves the images of each other series of a capture
+  sent before into the capture of that series or a new one
+  (`captures.split_from_id`, `capture_variants.split_from_capture_id`);
+  « Regrouper » brings them back. No file moves or is deleted.
+
+Every capture stored before keeps `NULL` and the rule of before: an upload
+without a series goes to the main capture of its target, the only one while
+nothing sent a series.
+
 ## Captures: visibility and the two checks
 
 A capture (`captures`) is **private** by default (`visibility`): seen in its
@@ -515,7 +546,7 @@ capture public when they want.
 The automatic check runs after each upload, once per capture, on the server
 (`packages/portal/src/captures/capture-processing.js`; the captures left
 without a result are taken again at startup, every hour and when their owner
-lists them). The rule in force (`sky-check-3`,
+lists them). The rule in force (`sky-check-4`,
 `packages/portal/src/sky-check/rule.js`) has four outcomes: the sky or a
 landscape (`sky`, publishable at once), a person (stored `undetermined` with
 the reason `person_detected`) and neither a sky nor a landscape
@@ -543,6 +574,21 @@ and a private gallery serve: JPEG, 8 bits, sRGB, without EXIF, XMP or IPTC,
 need (the capture made public, or first shown in a private gallery); only a
 raster image that is not a camera's raw file can have one. The original is
 never modified. Deleting a capture, or its space, removes its derived files.
+
+**The orientation of a capture.** `captures.orientation` (`INTEGER NOT NULL
+DEFAULT 0`, migration 137) is the quarter turns the owner gives the **whole**
+capture, clockwise: 0 (as shot), 90, 180 or 270, written by `PATCH
+/v1/manage/captures/{id}` or `PATCH /v1/captures/{id}` `{ orientation }` (web
+and phone, one change per call, refused in the read-only window). It is a
+display instruction: **the original is never rewritten** (same bytes, same
+SHA-256, so Astro Sync's deduplication is unchanged) and no derived file is
+rewritten either — the thumbnail and the shared copy of the main image and of
+every variant are turned when they are served (`sharp`, the stored file
+stays as it is), the public gallery's addresses carry `o=<turn>` so that no
+kept copy of before the turn is shown again, and the viewers turn the sky
+annotations the same way (the pixel size the gallery gives is the turned
+file's). Astro Sync never sends an orientation; an image it sends later is
+drawn with the capture's. Deleting a capture deletes it with its row.
 
 **The owner's own tags.** `capture_tags` holds the tags the owner gives a
 capture in « Mon espace » → « Captures »: `capture_id`, `tenant_id` and
@@ -578,7 +624,52 @@ Each space (`organizations`) has a private gallery:
 `portal_access` is the access list of the third mode of a server that opens
 spaces: one row per space and normalised address. The table stays in the
 schema, empty and unused, on a private server (no destructive migration); its
-rows are written by the hosted service alone.
+rows are written by the hosted service alone. It is the list of the space's
+default gallery: `gallery_id` names it, and a row without one (written
+before the galleries, or by an older version of the code) opens it too.
+Every version of the code before migration 156 reads a row of it as an
+invitation to the whole space, so an invitation to another gallery is never
+written there.
+
+`gallery_access` (migration 157) is the list of every other gallery: the
+same columns, `gallery_id` required, one row per gallery and normalised
+address (`UNIQUE (gallery_id, email)`). No older version reads it: whatever
+version answers, a person on it opens that gallery, and never « Toutes mes
+captures » nor another gallery. Written by the hosted service alone (no
+screen invites to another gallery yet); deleted with its gallery and with
+the space. The way back is `GALLERY_INVITATIONS_ROLLBACK`, also the start of
+`PRIVATE_GALLERIES_ROLLBACK`.
+
+## Several private galleries of a space
+
+Since migration 156 a space has several private galleries
+(`persistence/gallery-repository.js`):
+
+- `galleries`: one row per gallery — `token` (its own address, random,
+  unique across every gallery), `name` (80 characters at most) and
+  `name_refused_at`, `mode` (`none`, `link`, `open` — reached from the
+  owner's public page, its public captures only — or a composition's
+  `invited`), `content` (`all`: every capture, as before; `selection`: the
+  rows of `gallery_items`), `position`, its dates. `is_default = 1` marks the
+  space's default gallery (« Toutes mes captures », id `default:` and the
+  space's id): it is the gallery of before, at the same address, `all`
+  until its owner makes it a selection (and back: its choice is kept), never
+  deleted.
+- `gallery_items`: the captures a selection shows (`gallery_id`,
+  `capture_id`, `tenant_id`, `position`, `added_at`); a capture may be in
+  several galleries. Deleting a capture deletes its rows; « Regrouper » hands
+  them to the capture its images go back to.
+- Until a later migration removes them, the columns `portal_token`,
+  `portal_mode`, `portal_name` and `portal_name_refused_at` of
+  `organizations` hold the default gallery too: every change is written
+  there first, then in `galleries`, and when the two differ the columns win
+  (an older version of the code may have written them during a deployment).
+  A gallery `open` reads `none` there. The way back from 156 is
+  `PRIVATE_GALLERIES_ROLLBACK` (`migrations.ts`).
+- A composition may limit how many galleries a space serves
+  (`galleryLimit` of its gallery mode): the galleries beyond the limit, in
+  their order of creation and never the default one, are served as
+  `none` until the limit allows them again; nothing is deleted.
 
 ## Messages of the private galleries, and the tables of a team
 

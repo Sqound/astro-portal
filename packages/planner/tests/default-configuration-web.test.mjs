@@ -83,7 +83,7 @@ test("stage 2 says what differs, with « Reprendre » and « Enregistrer comme�
   });
   assert.equal(
     differs.sentence.replace(/ /g, " "),
-    "Diffère de ma configuration par défaut : télescope, caméra, monture.",
+    "Différence avec ma configuration par défaut : télescope, caméra, monture.",
   );
   assert.equal(differs.restore, true);
   assert.equal(differs.saveAs, true);
@@ -114,7 +114,7 @@ test("stage 2 says what differs, with « Reprendre » and « Enregistrer comme�
   );
   assert.match(
     squash(markup),
-    /Diffère de ma configuration par défaut : télescope\. Reprendre ma configuration par défaut Enregistrer comme configuration par défaut/,
+    /Différence avec ma configuration par défaut : télescope\. Reprendre ma configuration par défaut Enregistrer comme configuration par défaut/,
   );
   // No frame class, "Reprendre" is the only
   // link, and the saving is a secondary with an icon, never a link and never a

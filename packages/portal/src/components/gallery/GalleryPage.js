@@ -6,6 +6,11 @@ import { LoadingState } from "portal/components/LoadingState.js";
 import { taxonomyLabel } from "astro-core/catalog-taxonomy.js";
 import { formatDuration } from "portal/format.js";
 import { PersonalSkyMap } from "./PersonalSkyMap.js";
+import {
+  WelcomeBlock,
+  dismissWelcome,
+  useWelcomeDismissed,
+} from "./WelcomeBlock.js";
 import { localizedTag } from "./gallery-tags.js";
 import {
   GalleryCaptureCard,
@@ -25,6 +30,7 @@ import {
   gallerySourceOf,
   latestFinishedNightId,
   publicCaptureHref,
+  publicGalleryEmptyActionKey,
   publicGalleryEmptyHref,
   galleryViewFromRoute,
   galleryRestoreTargetCount,
@@ -89,6 +95,10 @@ export function GalleryPage({
   // `ASTRO_PORTAL_GALLERY_SOURCE`'s default) or `files` (the operator's
   // file gallery, unchanged).
   source = "files",
+  // What the server decided for the person who asks
+  // (`portal/gallery-welcome.js`): the welcome block of a visitor, `null`
+  // for a member, for the file gallery and for a server that signs nobody in.
+  welcome = null,
 }) {
   const fromCaptures = gallerySourceOf(source) === "captures";
   const noTarget = capturesCopyFor(locale).noTarget;
@@ -114,6 +124,11 @@ export function GalleryPage({
   // Who reads the empty public gallery: « Publier une capture » for a
   // signed-in person, « Créer mon espace » for a visitor.
   const [authentication, setAuthentication] = useState(null);
+  // The block is in the page while the visitor has not closed it; the
+  // closing is the browser's own (`WelcomeBlock.js`).
+  const welcomeClosed = useWelcomeDismissed();
+  const showWelcome = Boolean(welcome) && !welcomeClosed;
+  const focusTitleAfterClose = useRef(false);
   const sentinel = useRef(null);
   const loadingRef = useRef(false);
   const generationRef = useRef(0);
@@ -121,6 +136,14 @@ export function GalleryPage({
   useEffect(() => {
     setView(galleryViewFromRoute(initialView));
   }, [initialView]);
+
+  // The cross removes the focused button: the focus goes to the page's
+  // heading, never to the top of the document.
+  useEffect(() => {
+    if (showWelcome || !focusTitleAfterClose.current) return;
+    focusTitleAfterClose.current = false;
+    document.getElementById("gallery-title")?.focus();
+  }, [showWelcome]);
 
   useEffect(() => {
     const sync = () =>
@@ -363,7 +386,25 @@ export function GalleryPage({
 
   return (
     <>
-      <h1 className="visually-hidden">{message(locale, "galleryTitle")}</h1>
+      {showWelcome ? (
+        <>
+          <WelcomeBlock
+            locale={locale}
+            welcome={welcome}
+            onClose={() => {
+              focusTitleAfterClose.current = true;
+              dismissWelcome();
+            }}
+          />
+          <h2 id="gallery-title" tabIndex={-1} className="visually-hidden">
+            {message(locale, "galleryTitle")}
+          </h2>
+        </>
+      ) : (
+        <h1 id="gallery-title" tabIndex={-1} className="visually-hidden">
+          {message(locale, "galleryTitle")}
+        </h1>
+      )}
       <div className="page-navigation gallery-page-navigation">
         <GalleryTools
           locale={locale}
@@ -418,12 +459,18 @@ export function GalleryPage({
           <EmptyState
             className="gallery-empty"
             sentence={message(locale, "publicGalleryEmptySentence")}
-            actionLabel={message(
-              locale,
-              authentication?.authenticated
-                ? "publicGalleryPublishCapture"
-                : "publicGalleryCreateSpace",
-            )}
+            // The block's own button leads where this one does: one button
+            // at a time.
+            actionLabel={
+              showWelcome
+                ? undefined
+                : message(
+                    locale,
+                    authentication?.authenticated
+                      ? "publicGalleryPublishCapture"
+                      : publicGalleryEmptyActionKey(authentication),
+                  )
+            }
             actionIcon={authentication?.authenticated ? <UploadIcon /> : null}
             actionHref={publicGalleryEmptyHref(locale, {
               signedIn: Boolean(authentication?.authenticated),

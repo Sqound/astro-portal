@@ -1,16 +1,13 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { stellariumCode, stellariumLocales } from "astro-contracts/locales";
+import { stellariumLocales } from "astro-contracts/locales";
 import { serviceDir } from "../../../../../../lib/config.server.js";
+import { loadStellariumDictionary } from "../../../../../../lib/stellarium-dictionaries.server.js";
 
-const sourceRoot =
-  "https://stellarium.sfo2.cdn.digitaloceanspaces.com/i18n/v1/skyculture/";
 const westernCultureRoot = path.join(
   serviceDir,
   "public/vendor/stellarium/skydata/skycultures/western",
 );
-
-const dictionaries = new Map();
 
 function safeAssetPath(parts) {
   // The engine activates its built-in western culture only when the source
@@ -26,21 +23,6 @@ function safeAssetPath(parts) {
   )
     ? assetPath
     : null;
-}
-
-async function loadDictionary(locale) {
-  if (!dictionaries.has(locale)) {
-    dictionaries.set(
-      locale,
-      fetch(`${sourceRoot}${stellariumCode(locale)}.json`, {
-        next: { revalidate: 604800 },
-      }).then(async (response) => {
-        if (!response.ok) throw new Error("Translations unavailable");
-        return response.json();
-      }),
-    );
-  }
-  return dictionaries.get(locale);
 }
 
 export async function GET(_request, { params }) {
@@ -65,8 +47,8 @@ export async function GET(_request, { params }) {
       });
     }
 
-    const [dictionary, culture] = await Promise.all([
-      loadDictionary(locale),
+    const [{ dictionary }, culture] = await Promise.all([
+      loadStellariumDictionary(locale),
       Promise.resolve(JSON.parse(asset)),
     ]);
     // Stellarium-Web renders western-constellation labels from `native` names

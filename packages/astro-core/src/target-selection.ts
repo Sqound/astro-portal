@@ -178,5 +178,13 @@ export function correctedSourceTarget<T extends { id?: unknown }>(
 ): T {
   const set = correctionsById.get(String(target?.id ?? ""));
   if (!set) return target;
-  return { ...target, ...structuredClone(set) } as T;
+  const corrected: Record<string, unknown> = {
+    ...target,
+    ...structuredClone(set),
+  };
+  // A corrected magnitude is a V magnitude (visual: Wikidata's P1215 or the
+  // published visual value), unless the correction names its band.
+  if ("magnitude" in set && !("magnitudeBand" in set))
+    corrected.magnitudeBand = corrected.magnitude === null ? null : "V";
+  return corrected as T;
 }

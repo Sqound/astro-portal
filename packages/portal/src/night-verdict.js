@@ -120,6 +120,29 @@ function clearWindow(rows, end) {
   };
 }
 
+// The outlook the verdict carries: only an uncertain one with a direction,
+// whole, in this order; `null` otherwise.
+function nightOutlook(outlook) {
+  if (!outlook || outlook.uncertain !== true) return null;
+  const model = (entry) =>
+    entry && typeof entry.model === "string" && Number.isFinite(entry.score)
+      ? { model: entry.model, score: entry.score }
+      : null;
+  const low = model(outlook.low);
+  const high = model(outlook.high);
+  if (!low || !high) return null;
+  return {
+    direction:
+      outlook.direction === "better" || outlook.direction === "worse"
+        ? outlook.direction
+        : null,
+    usable: outlook.usable,
+    models: outlook.models,
+    low,
+    high,
+  };
+}
+
 /**
  * The verdict of the night.
  *
@@ -164,6 +187,12 @@ export function nightVerdict({
             ? { uncertainBy: forecast.uncertainBy }
             : {}),
         }
+      : {}),
+    // The models split on whether the night is usable (the outlook of
+    // `summarizeAstronomyForecast`): said apart from the score, which it
+    // never changes.
+    ...(nightOutlook(forecast?.outlook)
+      ? { outlook: nightOutlook(forecast.outlook) }
       : {}),
     kind:
       level === "variable" ? (window ? "variable-window" : "variable") : level,

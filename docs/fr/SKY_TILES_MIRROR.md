@@ -45,7 +45,15 @@ changement de table, pas une réécriture.
 GET /api/v1/sky-tiles/{survey}/Norder{n}/Dir{d}/Npix{p}.{jpg|png}   une tuile miroir
 GET /api/v1/sky-tiles/{survey}/Norder{n}/Chunk{c}/{pix}.tar         une archive agrégée
 GET /api/v1/sky-tiles/{survey}/properties                          le fichier properties HiPS du relevé
+GET /api/v1/sky-tiles/{survey}/Norder{n}/Allsky.{jpg|png}           l'aperçu du ciel entier de l'ordre n ≤ 3
 ```
+
+L'aperçu du ciel entier (`Allsky`, une grille de tuiles réduites) est ce
+qu'un lecteur HiPS lit pour ses vues les plus larges : le moteur Stellarium de
+la carte du web le demande en premier. Il est obtenu une fois auprès des
+racines du relevé et gardé comme une tuile (immuable, dans le budget
+d'octets) : 0,8 Mo pour le DSS couleur à l'ordre 3, 1,1 Mo pour le DSS2 rouge
+(mesuré le 16/11/2026 par l'IRSA).
 
 `{survey}` est résolu **uniquement** dans la table serveur
 `skyBackdropSurveys` — jamais concaténé depuis la requête — et `[...path]`
@@ -55,8 +63,7 @@ touche le système de fichiers ou le réseau : traversée de chemin, ordre
 au-delà du `maxOrder` du relevé, `pix` hors bornes pour son ordre, `Dir`
 incohérent avec `pix`, extension ne correspondant pas au format du relevé, et
 adresse d'archive malformée sont tous refusés en `404`
-`sky_tiles_path_invalid`, sur le même modèle que la liste blanche par regex
-de `packages/portal-app/src/routes/api/stellarium/milkyway/[...path]/route.js`.
+`sky_tiles_path_invalid`, sur le modèle d'une liste blanche par regex ancrée.
 
 ### Agrégation en archives
 
@@ -228,7 +235,12 @@ plutôt que de relancer immédiatement.
 Une tuile pas encore en cache est récupérée à la volée (pas d'état
 `building` pour une seule tuile — récupérer une tuile est une seule requête,
 pas des milliers) ; un amont qui échoue durablement répond le même
-`sky_tiles_upstream_unavailable`.
+`sky_tiles_upstream_unavailable`. La réponse n'attend jamais plus de 25 s
+(`ASTRO_PORTAL_SKY_TILE_REQUEST_DEADLINE_MS`), attente d'une place vers
+l'amont comprise : au-delà, `503` `sky_tiles_upstream_unavailable` avec
+`Retry-After: 30`, pendant que la récupération continue et laisse la tuile sur
+le disque pour la requête suivante. L'app accorde 30 s au miroir du service
+pour une tuile : elle lit donc cette réponse au lieu d'abandonner d'elle-même.
 
 Une archive est toujours construite à partir des tuiles déjà présentes dans
 le cache du miroir lorsqu'elles y sont : parcourir la carte (qui récupère des
@@ -239,13 +251,27 @@ que la navigation a déjà mis en cache.
 
 Tout ici est de la configuration, pas une constante figée :
 
-- **Un sémaphore unique, global au processus**, partagé par chaque
-  récupération de tuile et chaque construction d'archive —
+- **Un sémaphore unique, global au processus**, pour les hôtes des relevés,
+  partagé par chaque récupération de tuile et chaque construction d'archive —
   `ASTRO_PORTAL_SKY_TILE_MIRROR_CONCURRENCY` (défaut `4`). Une archive en
   cours de construction n'ouvre jamais plus de connexions vers le CDS que
   cette limite ne le permet, quel que soit le nombre de tuiles qu'il lui
-  reste à récupérer ; une requête de tuile et une construction d'archive se
-  partagent le même budget.
+  reste à récupérer.
+- **Des places réservées aux découpes du ciel, dans cette limite.** Les
+  routes de tuiles et les archives prennent au plus `concurrency - cutoutSlots`
+  places (`ASTRO_PORTAL_SKY_TILE_CUTOUT_SLOTS`, la moitié par défaut, donc 2
+  sur 4, et toujours au moins une pour elles), les découpes peuvent les
+  prendre toutes. Un relevé en échec répété (chaque requête gardant sa place
+  jusqu'à son délai) ne fait donc jamais attendre les découpes derrière lui,
+  et le total vers les hôtes publics reste `concurrency` : rien n'est ajouté,
+  les places sont seulement partagées autrement. Les routes de tuiles et les
+  archives ont, vers les hôtes publics, la moitié des places d'avant quand les
+  découpes ne demandent rien : une préparation de palier en arrière-plan qui
+  doit y puiser peut prendre jusqu'à deux fois plus de temps.
+- **La racine supplémentaire a ses propres places**
+  (`ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_CONCURRENCY`, défaut `8`) : c'est l'hôte
+  de téléchargement de l'instance, pas un relevé public, et ses réponses comme
+  ses `404` ne prennent jamais une place publique.
 - Un **`User-Agent` auto-identifiant** :
   `astro-portal/<version> (self-hosted HiPS mirror; +<dépôt public de ce
 projet>)` par défaut, surchargeable par `ASTRO_PORTAL_UPSTREAM_USER_AGENT`.
@@ -281,6 +307,9 @@ upstreamRoot: "https://alasky.cds.unistra.fr/DSS/DSSColor/", // conservé : upst
 upstreamRoots: [
   "https://alasky.cds.unistra.fr/DSS/DSSColor/",
   "https://alaskybis.cds.unistra.fr/DSS/DSSColor/",
+  "https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/color/", // IRSA (Caltech)
+  "https://stpubdata.s3.us-east-1.amazonaws.com/mast/skybackgrounds/DSSColor/", // STScI (MAST)
+  "https://casda.csiro.au/hips/DSS2/color/", // CSIRO (CASDA)
   "https://skies.esac.esa.int/DSSColor/", // ESASky, le dernier recours
 ],
 ```
@@ -318,21 +347,83 @@ lent (environ 7 s par requête), d'où sa dernière place ; les disjoncteurs
 ci-dessous écartent les deux hôtes morts du CDS après leurs trois premiers
 échecs, et chaque tuile suivante va droit à ESASky.
 
-**Le relevé DSS2 rouge (`dss2-red`) n'a pas de troisième racine.** Le relevé
-du mode visuel (`CDS/P/DSS2/red`, `DSS/DSS2Merged/` sur les deux hôtes du
-CDS, JPEG, ordre 9, tuiles de 512 px, mêmes attribution et licences que le
+**L'IRSA (Caltech), avant ESASky.** Le 16/11/2026, l'hôte principal du CDS
+répondait sa page de panne (`404`), le second rien, et ESASky n'acceptait pas
+non plus de connexion. L'IRSA sert un miroir public du même HiPS sous un autre
+chemin, `https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/color/` (et
+`.../red/`), et non `.../DSS/DSSColor/`. Son `properties` couleur déclare
+`creator_did = ivo://CDS/P/DSS2/color`, `hips_order = 9`, des tuiles JPEG de
+512 px, `hips_version = 1.4`, `hips_release_date = 2019-05-07T10:55Z` et
+`hips_status = public mirror unclonable`, avec `obs_copyright = Digitized Sky
+Survey - STScI/NASA, Colored & Healpixed by CDS` et `hips_copyright =
+CNRS/Unistra`. Trois tuiles d'ordre 5 comparées octet pour octet à des tuiles
+que le CDS nous avait servies : identiques. Il répond en moins d'une seconde,
+donc il est interrogé avant ESASky (environ 7 s). `unclonable` demande de ne
+pas copier le relevé entier : le miroir lui-même ne va chercher que les
+tuiles demandées, et les archives du pack n'en sont qu'une petite part. Les
+tuiles qu'un hébergeur dépose dans un [stockage d'objets devant le
+miroir](#stockage-dobjets-devant-le-miroir) viennent de sa propre copie, et
+cette copie est sa question.
+
+**Le STScI et le CSIRO, après l'IRSA.** L'annuaire du CDS lui-même
+(`https://alasky.cds.unistra.fr/MocServer/query?ID=CDS/P/DSS2/color&get=record`,
+qui répondait encore le 16/11/2026 quand les tuiles ne répondaient plus)
+nomme deux autres miroirs publics du relevé couleur : la copie MAST du STScI
+sur Amazon S3
+(`https://stpubdata.s3.us-east-1.amazonaws.com/mast/skybackgrounds/DSSColor/`)
+et CASDA du CSIRO (`https://casda.csiro.au/hips/DSS2/color/`). Leurs deux
+`properties` (lus le 16/11/2026) disent la même chose que celui de l'IRSA sur
+ce qui compte (`creator_did = ivo://CDS/P/DSS2/color`, ordre 9, JPEG de
+512 px, équatorial, version 1.4, publié le 2019-05-07T10:55Z, `public mirror
+unclonable`), et trois tuiles (`Norder3/Dir0/Npix100.jpg`,
+`Norder5/Dir0/Npix4321.jpg`, `Norder9/Dir1000000/Npix1000123.jpg`) étaient
+identiques octet pour octet sur les trois hôtes. Mesuré ce jour-là depuis le
+Mac : IRSA 0,5 à 0,7 s, STScI 0,6 à 0,8 s, CASDA 0,6 à 1,1 s par tuile. Ils
+viennent après l'IRSA, dans cet ordre, et avant ESASky. L'annuaire ne nomme
+aucun autre miroir du relevé rouge que l'IRSA.
+
+**Le relevé DSS2 rouge (`dss2-red`) a l'IRSA pour troisième racine.** Le
+relevé du mode visuel (`CDS/P/DSS2/red`, `DSS/DSS2Merged/` sur les deux hôtes
+du CDS, JPEG, ordre 9, tuiles de 512 px, mêmes attribution et licences que le
 relevé couleur) figure aussi dans la table, pour les découpes du ciel (voir
 [Découpes du ciel](#découpes-du-ciel)). ESASky n'en a pas de copie
 (`https://skies.esac.esa.int/DSS2Merged/properties` répondait `404` le
-29/10/2026) : tant que les deux hôtes du CDS sont muets, seules les tuiles
-déjà dans le cache de ce miroir sont servies. Il n'entre jamais dans le pack
-hors ligne : le composant `sky-backdrop` du pack ne nomme que
-`defaultSkyBackdropSurveyId` (`dss-colour`), et rien ne parcourt toute la
-table.
+29/10/2026), mais l'IRSA si : `.../data/hips/CDS/DSS2/red/properties` déclare
+`creator_did = ivo://CDS/P/DSS2/red`, ordre 9, `jpeg fits`, version 1.4,
+publié le 2019-05-07T10:59Z, et son `hipsgen_params` nomme le dossier de
+sortie `DSS/DSS2Merged` du CDS lui-même, c'est-à-dire le relevé des deux
+premières racines. Il n'entre jamais dans le pack hors ligne : le composant
+`sky-backdrop` du pack ne nomme que `defaultSkyBackdropSurveyId`
+(`dss-colour`), et rien ne parcourt toute la table.
 
-**Aucun relevé grand champ n'est mis en miroir.** CTA-FRAM (le relevé grand
-champ du planificateur) reste hors de cette table : ses conditions de
-redistribution ne sont pas tranchées, et les découpes n'en ont pas besoin.
+**Le relevé grand champ (`cta-fram-colour`) est relayé, et copié une fois.**
+CTA-FRAM couleur (`fzu.cz/P/CTA-FRAM/survey/color`, © Institut de physique de
+l'Académie tchèque des sciences ; relevé de S. Karpov), le fond des cartes
+au-delà de 18°, n'a pas d'autre hôte que les deux du CDS
+(`fzu.cz/fzu.cz_P_CTA-FRAM_survey_color/`) : tuiles **PNG** de 512 px, 480 à
+560 Kio chacune, tout le ciel jusqu'à l'ordre 5, que l'annuaire donne comme
+`public master clonableOnce`. Il figure dans la table pour que ses tuiles
+soient servies par ce miroir : une tuile est relayée depuis le CDS quand il
+répond, et servie depuis le cache sans rien demander à personne quand elle y
+est déjà. Le relevé doit être copié une fois, depuis le CDS quand il répondra
+de nouveau, et ses tuiles **déposées** dans le cache, aux chemins du miroir :
+
+```text
+<ASTRO_PORTAL_SKY_TILE_MIRROR_DIR>/tiles/cta-fram-colour/Norder{k}/Dir{d}/Npix{p}.png
+<ASTRO_PORTAL_SKY_TILE_MIRROR_DIR>/properties/cta-fram-colour/properties
+```
+
+Le fichier `properties` les accompagne : la carte du web le demande pour
+choisir entre CTA-FRAM et le DSS couleur au-delà de 18°. Le dépôt compte dans
+`ASTRO_PORTAL_SKY_TILE_MIRROR_MAX_BYTES` comme toute tuile : les ordres 0 à 3
+(1 020 tuiles, environ 0,5 Go) couvrent tout ce que lisent les cartes et les
+découpes ; tout le relevé jusqu'à l'ordre 5 fait environ 8 Go, au-delà des
+4 Gio par défaut, et serait évincé si le budget n'est pas relevé avant.
+D'ici là, le CDS muet, une tuile répond `404` `sky_tiles_tile_absent` (ou
+`503` le temps d'attendre son hôte de secours), personne d'autre n'est
+interrogé, et ses découpes se replient sur `dss-colour` (voir
+[Découpes du ciel](#découpes-du-ciel)). Il n'entre jamais dans le pack hors
+ligne.
 
 **Deux délais indépendants**, tous deux configurables, parce qu'un hôte qui
 ne répond jamais du tout et un hôte qui se connecte mais reste bloqué en
@@ -340,7 +431,7 @@ cours de réponse appellent des budgets différents :
 
 | Variable                                   |  Défaut | Rôle                                                                                              |
 | ------------------------------------------ | ------: | ------------------------------------------------------------------------------------------------- |
-| `ASTRO_PORTAL_UPSTREAM_CONNECT_TIMEOUT_MS` |  `5000` | Délai d'attente d'une tentative pour obtenir _une_ réponse avant d'abandonner cette racine        |
+| `ASTRO_PORTAL_UPSTREAM_CONNECT_TIMEOUT_MS` |  `2500` | Délai d'attente d'une tentative pour obtenir _une_ réponse avant d'abandonner cette racine        |
 | `ASTRO_PORTAL_UPSTREAM_TIMEOUT_MS`         | `20000` | Budget global de la même tentative, connexion **et** corps — un hôte qui répond mais reste bloqué |
 
 Seul le délai de connexion s'applique au mode de panne d'un hôte injoignable (rien ne
@@ -357,29 +448,57 @@ hôte (le document de conception §5, « le repli sur 429/5xx reste par hôte »
 est une exigence délibérée, pas un oubli). Ce n'est qu'une fois les
 tentatives de cet hôte épuisées, ou s'il n'a jamais répondu du tout, que le
 miroir passe à la racine suivante. Un statut HTTP permanent (autre que
-`429`/`5xx`) arrête la recherche immédiatement plutôt que d'essayer une autre
-racine — chaque miroir sert exactement les mêmes octets au même chemin (voir
-[Intégrité](#intégrité)), donc une ressource absente d'une racine ne
-réapparaîtra pas non plus sur une autre.
+`429`/`5xx`) n'est jamais retenté sur le même hôte, mais la racine suivante
+est tout de même interrogée : les miroirs servent les mêmes octets au même
+chemin (voir [Intégrité](#intégrité)), mais un hôte en panne peut répondre sa
+propre page d'erreur avec un `404` pour tous les chemins — l'hôte principal
+du CDS l'a fait le 15/11/2026 pour les deux relevés DSS, alors qu'ESASky
+servait les mêmes tuiles. La tuile n'est absente en amont que si **toutes**
+les racines ont répondu un statut permanent : la route répond alors `404`
+`sky_tiles_tile_absent`, jamais mis en cache, plutôt qu'un `5xx`. Un `404` ne
+compte pour le disjoncteur d'un hôte que s'il est prouvé page de panne
+(ci-dessous).
 
-**Un disjoncteur par hôte**, propre à une instance de miroir en cours
-d'exécution (état au niveau du module, avec la même durée de vie que le
-sémaphore de concurrence et les tables de construction d'archives
-ci-dessus), pour qu'une requête ne paie jamais plus que nécessaire le délai
-de connexion d'un hôte mort :
+**Un disjoncteur par hôte : un hôte trouvé en défaut est sauté pendant une
+période.** Un disjoncteur par hôte (une origine, c'est-à-dire schéma, nom
+d'hôte et port, pas un relevé entier : deux relevés du même hôte CDS en
+partagent un), propre à une instance de miroir en cours d'exécution : par
+processus, en mémoire. Un redémarrage repart avec tous les hôtes jugés sains,
+et chaque réplica apprend une panne de son côté, au prix d'une attente chacun.
 
-- Après **3 échecs de connexion consécutifs** contre un hôte (une origine —
-  schéma, nom d'hôte et port — pas un relevé entier ; deux relevés miroirés
-  sur le même hôte CDS partagent un seul disjoncteur), cet hôte est mis de
-  côté d'emblée — aucune tentative réseau du tout — pour une durée de repos.
-- La durée de repos démarre à **60 s** et **double à chaque nouvel échec**
-  une fois rouvert, plafonnée à **15 min** — « 1 → 15 min ».
-- **Tout succès referme entièrement le disjoncteur** et remet la durée de
-  repos à 60 s, y compris la toute première tentative rejouée juste après
-  l'expiration d'une durée de repos.
-- Une réponse `429`/`5xx` ne compte pas contre ce disjoncteur (voir
-  ci-dessus) ; une erreur réseau levée (connexion refusée, réinitialisée,
-  échec DNS, échec TLS) le fait, exactement comme un délai dépassé.
+- **Ce qui compte contre un hôte** : aucune réponse utilisable (connexion
+  refusée ou réinitialisée, échec DNS ou TLS, aucune réponse dans le délai de
+  connexion, tentative au-delà de son délai total), un `429`/`5xx` encore
+  répondu une fois ses nouvelles tentatives épuisées, et une **page de
+  panne** : un statut permanent (`404`…) pour un chemin qu'une racine
+  suivante a ensuite servi. Un refus qu'aucune racine ne contredit (une tuile
+  absente partout) n'en est pas une, pas plus qu'une réponse de la racine
+  supplémentaire autre qu'un échec de connexion (son `404` veut dire « pas
+  encore là »).
+- **Quand un hôte est en défaut** : après **2 échecs de suite** (un incident
+  réseau isolé de notre côté ne condamne pas un hôte sain), ou tout de suite
+  après une page de panne (une preuve, pas un incident). Un succès entre les
+  deux remet le compte à zéro.
+- **Pendant la période, aucune tuile ne l'interroge ni ne l'attend.** Une
+  requête qui attendait déjà sa place vers l'amont quand l'hôte a été trouvé
+  en défaut vérifie de nouveau avant d'interroger : le délai de connexion est
+  payé une fois, par les premières places, pas par chaque tuile en file.
+- **À la fin de la période, une sonde unique.** Une seule requête interroge
+  l'hôte, les autres continuent de le sauter tant que la sonde n'a pas de
+  réponse (ou l'attendent, un délai de connexion au plus, quand il ne leur
+  reste aucune autre racine saine). Un succès rétablit l'hôte pour tous et
+  remet sa période au départ, un échec ouvre aussitôt la période suivante.
+- **La période croît** : 1 min, doublée par chaque sonde qui le trouve encore
+  en défaut, jusqu'à **1 h** (1, 2, 4, 8, 16, 32, 60, 60…). Une panne courte
+  d'une source saine coûte au plus quelques minutes une fois l'hôte revenu,
+  un hôte en panne depuis des jours coûte une sonde par heure (une tuile qui
+  attend un délai de connexion, 2,5 s, avant la racine suivante).
+- **L'exploitation le voit** : une ligne de journal à l'entrée en défaut (la
+  cause et la période) et une à la sortie (la durée du défaut), et chaque
+  hôte avec un échec ou une période en cours se lit par
+  `mirror.upstreamHealth()`. Tant qu'un hôte est sauté, une tuile que les
+  autres racines refusent répond `503` `sky_tiles_upstream_unavailable`,
+  jamais `404` absente : l'hôte qui n'a pas été interrogé l'a peut-être.
 
 **Le budget de politesse reste partagé, pas par hôte.** Le sémaphore de
 concurrence unique et global au processus ci-dessus continue de plafonner
@@ -394,28 +513,27 @@ propre temps de réponse, environ 7 s) :
 
 - **Le mode de panne d'un hôte injoignable** (une racine qui ne répond jamais) : un
   délai de connexion par racine morte avant d'essayer la suivante —
-  `2 × 5 s = 10 s` la première fois qu'une requête tombe sur une racine
-  principale fraîchement morte, puis, une fois le disjoncteur ouvert après
-  trois requêtes de ce genre, effectivement **0 s** de surcoût pour chaque
-  requête suivante (la racine principale est ignorée d'emblée). Cela remplace
+  `2 × 2,5 s = 5 s` la première fois qu'une requête tombe sur deux racines
+  fraîchement mortes, puis, une fois l'hôte trouvé en défaut (deux échecs, ou
+  les premières places de tuiles simultanées), **0 s** de surcoût pour chaque
+  requête suivante, sauf une sonde à la fin de chaque période. Cela remplace
   l'ancien pire cas à hôte unique d'environ `4 × 15 s` (tentatives)
   `+ 2,1 s` (repli) ≈ **62 s** pour une seule tuile.
 - **Toutes les racines configurées en panne à la fois** répond `503`
-  `sky_tiles_upstream_unavailable` (avec un `Retry-After`) en au plus
-  `2 × 5 s = 10 s`, jamais l'ancien pire cas ci-dessus.
-- **Un hôte qui répond mais renvoie `5xx` de façon persistante** n'est pas
-  affecté par ce changement et garde son pire cas préexistant, borné par le
-  nombre de tentatives (`4` tentatives × jusqu'à `20 s` chacune + ≈`2,1 s` de
-  repli ≈ `82 s`, par hôte de ce genre) — un mode de panne d'une nature
-  différente (l'hôte est vivant) de celui que corrige cette section, mentionné
-  ici seulement pour être complet.
+  `sky_tiles_upstream_unavailable` (avec un `Retry-After`) en au plus un
+  délai de connexion par racine, jamais l'ancien pire cas ci-dessus.
+- **Un hôte qui répond mais renvoie `5xx` de façon persistante** paie ses
+  nouvelles tentatives (`4` tentatives × jusqu'à `20 s` chacune + ≈`2,1 s` de
+  repli ≈ `82 s` au pire) pour les deux premières tuiles, puis passe en défaut
+  comme un hôte muet.
 
 Chacun des délais, les trois constantes du disjoncteur et la politique de
 nouvelles tentatives sont injectables dans `createSkyTileMirror(...)`, et
 `packages/portal/tests/sky-tiles-mirror.test.mjs` exerce tout ce qui précède
 — une connexion refusée, une connexion qui reste bloquée au-delà de son
-délai, l'ouverture du disjoncteur, sa fermeture après une reprise simulée, et
-toutes les racines en panne, ainsi que le plafond de concurrence partagé —
+délai, l'entrée en défaut, la sonde unique, la période croissante, le
+rétablissement après une reprise simulée, toutes les racines en panne, les
+places des découpes et le plafond de concurrence partagé —
 contre de vraies sockets locales, jamais le CDS, avec chaque délai injecté
 pour que toute la suite s'exécute en quelques millisecondes.
 
@@ -647,41 +765,109 @@ construit. Plusieurs champs sont **observés**, pas déclarés :
 ## Découpes du ciel
 
 ```text
-GET /api/v1/sky-cutout?survey=dss-colour|dss2-red&ra={deg}&dec={deg}&fov={deg}
+GET /api/v1/sky-cutout?survey={id}&ra={deg}&dec={deg}&fov={deg}
+                      [&width={px}&height={px} | &size={px}]
+                      [&projection=TAN|STG][&rotation={deg}][&format=jpg|png]
 ```
 
-Un JPEG carré de 640 px d'un relevé du miroir autour de (`ra`, `dec`), de
-`fov` degrés de côté : la projection TAN de hips2fits, nord en haut et est à
-gauche, découpée par le portail lui-même
-(`packages/portal/src/sky-cutout/service.js`, avec `hipsCutout` de
+Une image carrée d'un relevé du miroir autour de (`ra`, `dec`) : ce que les
+apps et le web demandaient à hips2fits du CDS, découpé par le portail
+lui-même (`packages/portal/src/sky-cutout/service.js`, avec `hipsCutout` de
 `packages/portal/src/target-field-image/cutout.js`) dans les tuiles de ce
 miroir, obtenues par `ensureTile` comme toute autre tuile. Les découpes
-partagent donc le cache du miroir, ses racines amont (ESASky en dernier pour
-`dss-colour`), ses disjoncteurs et son budget de politesse. Les pixels sont
-ceux des tuiles : aucune courbe de tons. La section « Prévisualiser » de la
-fiche d'une cible y découpe son ciel (photo : `dss-colour` au champ de la
-photo ; visuel : `dss2-red` au champ vrai de l'oculaire).
+partagent donc le cache du miroir, ses racines amont, ses disjoncteurs et son
+budget de politesse ; les clients n'appellent jamais le CDS. Les pixels sont
+ceux des tuiles : aucune courbe de tons. Ses lecteurs : « Prévisualiser » sur
+la fiche d'une cible (photo : `dss-colour` au champ de la photo ; visuel :
+`dss2-red` au champ vrai de l'oculaire), les aperçus des cadrages, les
+vignettes des cibles sans photo, et les découpes de la carte de l'app (STG,
+jusqu'à 170°, 640 et 256 px) quand ses tuiles ne viennent pas.
 
-- `survey` vaut `dss-colour` (par défaut) ou `dss2-red` ; `ra` de 0 à 360,
-  `dec` de −90 à 90, `fov` de 0,02 à 20 ; tout le reste répond `400`
-  `sky_cutout_request_invalid`.
+- `survey` vaut `dss-colour` (par défaut), `dss2-red` ou `cta-fram-colour`.
+- `ra` de 0 à 360, `dec` de −90 à 90.
+- `fov` est le ciel d'un bord à l'autre par le centre, comme hips2fits le
+  mesure : le plan de l'image fait `2 tan(fov/2)` en TAN, `4 tan(fov/4)` en
+  STG (l'échelle que porte l'en-tête FITS des découpes STG de hips2fits). De
+  0,02° à 150° en TAN, à 180° en STG.
+- `width` et `height` (les noms de hips2fits, égaux : l'image est carrée) ou
+  `size` : de 16 à 1 024 px, 640 par défaut.
+- `projection` : `TAN` (gnomonique, par défaut) ou `STG` (stéréographique).
+- `rotation` : le bord haut de l'image pointe à ce nombre de degrés à l'est du
+  nord (l'angle de position d'un cadrage) ; 0 par défaut, nord en haut et est
+  à gauche. Jamais en miroir.
+- `format` : `jpg` (par défaut) ou `png`.
+- Tout le reste répond `400` `sky_cutout_request_invalid`, avec un message qui
+  nomme le paramètre.
 - La clé du cache est quantifiée : le champ à trois chiffres significatifs,
-  le centre à la puissance de dix inférieure ou égale à un pixel de sortie.
+  le centre à la puissance de dix inférieure ou égale à un pixel de sortie, la
+  rotation au dixième de degré. Un JPEG TAN de 640 px sans rotation garde le
+  nom de fichier que les découpes ont toujours eu
+  (`{survey}/{fov}/{ra}_{dec}.jpg`) ; les autres ajoutent
+  `~{projection}-{size}[-r{rotation}]` avant l'extension.
+- Au-delà de 20°, les ordres les plus bas du relevé peuvent être lus : une
+  vue de 170° prend une douzaine de tuiles d'ordre 0, pas des centaines
+  d'ordre 3.
 - Une découpe **complète** (toutes ses tuiles obtenues) est gardée sur disque
   sous `ASTRO_PORTAL_SKY_CUTOUT_DIR` (`<runtime>/sky-cutouts`) et servie
   `public, max-age=31536000, immutable` avec un `ETag` fort.
 - Une découpe **partielle** (une tuile que le miroir n'a pas pu avoir) est
   servie avec `public, max-age=60` et jamais gardée.
+- Une découpe `dss2-red` ou `cta-fram-colour` à qui il manque une tuile est
+  découpée de nouveau, entière, dans `dss-colour`, jamais mêlée à lui ; celle-ci
+  est servie quand elle est complète, et une découpe partielle dont moins des
+  trois quarts des tuiles ont été lues (quelques tuiles sur un champ noir)
+  répond `503` `sky_cutout_unavailable` à la place. Une découpe sans aucune
+  tuile se replie de la même façon, servie `public, max-age=300` avec `X-Astro-Answer: fallback`
+  (la mesure des requêtes la compte à part, sous `/api/v1/sky-cutout
+(fallback)`). Une vue large n'est donc jamais vide tant que CTA-FRAM n'est
+  pas déposé : elle est découpée dans les ordres larges du DSS couleur.
 - **Aucune tuile** répond `503` `sky_cutout_unavailable` avec `Retry-After`.
-- Une découpe `dss2-red` sans aucune tuile (ses hôtes du CDS muets et rien en
-  cache) se replie sur `dss-colour`, servie `public, max-age=300`.
+- Une réponse qui n'est pas là au bout de `ASTRO_PORTAL_SKY_CUTOUT_DEADLINE_MS`
+  (25 s, le délai des tuiles) répond `503` `sky_cutout_pending` avec
+  `Retry-After: 30` ; la découpe continue, et une découpe complète est sur le
+  disque pour la requête suivante.
 - `X-Sky-Cutout-Survey` nomme le relevé réellement servi,
-  `X-Sky-Cutout-Complete` dit `true` ou `false`.
+  `X-Sky-Cutout-Complete` dit `true` ou `false`, `X-Sky-Cutout-Size` le côté
+  en pixels.
 - `ASTRO_PORTAL_SKY_TILE_MIRROR=off` coupe aussi cette route (`404`
   `sky_cutout_disabled`).
+- **La réponse passe avant les écritures.** Une tuile récupérée pour une
+  découpe est découpée depuis les octets reçus : son écriture au cache des
+  tuiles, son compte dans les statistiques par ordre et l'éviction du budget
+  d'octets suivent la réponse, et une découpe complète est répondue avant
+  d'être écrite dans son propre cache. Une écriture qui échoue est journalisée
+  et ne laisse aucun fichier (un `.part` jamais renommé) : la réponse n'échoue
+  pas, l'`ETag` `sha256-` de la route des tuiles ne couvre toujours que des
+  fichiers entiers, et la requête suivante récupère ou découpe de nouveau.
+  Mesuré le 17/11/2026 avec un disque réseau simulé (50 ms par opération de
+  fichier) et un amont local, une découpe froide de 640 px, 9 à 12 tuiles
+  d'ordre 6, est passée de 3,3 à 4,3 s à 0,41 à 0,46 s (150 ms par
+  opération : de 8,7 à 11,7 s à 0,61 à 0,65 s).
+- Les tuiles des découpes prennent les places vers l'amont qui leur sont
+  réservées (voir [Politesse envers le CDS](#politesse-envers-le-cds)).
+- **Une découpe lente laisse une ligne** dans le journal du service, une fois
+  sa découpe et ses écritures finies, quand elle a été répondue au-delà de
+  `ASTRO_PORTAL_SKY_CUTOUT_SLOW_LOG_MS` (8 s par défaut, `0` pour toutes) ou
+  répondue `pending` ou `unavailable` : la réponse et son temps, le relevé, le
+  champ et l'ordre, l'attente d'une place de construction, ses tuiles (disque,
+  récupérées, partagées avec une autre requête, manquantes, la plus lente),
+  chaque hôte amont interrogé avec ses issues, sa plus longue attente de place
+  et sa plus longue requête, la projection avec le chargement des tuiles, la
+  composition et l'encodage, les écritures qui ont suivi, et le retard du
+  minuteur de l'échéance (un minuteur en retard, c'est une boucle
+  d'événements occupée, pas un amont lent).
 
 Le répertoire des découpes n'entre pas dans le budget d'octets du miroir ;
 une découpe pèse environ 100 Ko.
+
+**Les adresses des clients.** Les apps et le web écrivent l'adresse d'une
+découpe comme le chemin de cette route, sans hôte (`/api/v1/sky-cutout?…`) :
+le web interroge sa propre origine, l'app le service pour lequel elle est
+configurée (hébergé ou privé). Un cadrage enregistré avant porte une adresse
+hips2fits du CDS ; elle reste telle quelle dans le document (le cache disque
+de l'app connaît l'image sous cette adresse), et devient l'adresse de cette
+route, avec les mêmes paramètres, chaque fois que l'image doit être demandée
+(`legacySkyCutoutAddress`, `packages/portal/src/sky-cutout/address.js`).
 
 ## Géométrie HEALPix partagée
 
@@ -693,18 +879,77 @@ partagée (`packages/astro-contracts/fixtures/healpix-ancestor.json`), pour
 que toute autre implémentation de la même arithmétique puisse être vérifiée
 contre les mêmes valeurs.
 
+## Stockage d'objets devant le miroir
+
+Un hébergeur qui place le service derrière un hôte de téléchargement à lui
+(un cache devant le service, voir `ASTRO_PORTAL_DOWNLOAD_ORIGIN`) peut garder
+les tuiles dans un stockage d'objets que cet hôte lit avant de demander au
+service. Le service n'a pour cela besoin ni de clé ni d'adresse publique du
+stockage : il le lit par l'hôte de téléchargement.
+
+- **Ordre.** L'hôte de téléchargement répond une tuile, le `properties` d'un
+  relevé ou un aperçu `Allsky` depuis son cache, puis depuis le stockage, et
+  seulement ensuite depuis ce service, qui répond comme décrit plus haut. Une
+  réponse `200` complète du service (jamais un repli, une erreur, une absence
+  ni une plage d'octets) peut alors être copiée dans le stockage, jusqu'à un
+  ordre réglé sur l'hôte. Les archives (`.tar`) n'y vont jamais : le service
+  les construit et les sert.
+- **Clés.** La clé d'un objet est son adresse sous `/api/v1/` :
+  `sky-tiles/{relevé}/Norder{k}/Dir{d}/Npix{p}.{ext}`,
+  `sky-tiles/{relevé}/properties` et `sky-tiles/{relevé}/Norder{k}/Allsky.{ext}`,
+  `{relevé}` étant l'identifiant de la table des relevés (`dss-colour`,
+  `dss2-red`, `cta-fram-colour`), les nombres sans zéro en tête, et seulement
+  les chemins que ce miroir accepte lui-même (mêmes contrôles d'ordre, de
+  `Dir`, de `Npix` et de format que `parseSkyTileRequestPath`).
+- **Intégrité.** Les clients vérifient l'`ETag: "sha256-<hex>"` d'un
+  téléchargement ([Intégrité](#intégrité)), alors que l'ETag propre d'un
+  stockage d'objets est le plus souvent un MD5. Chaque objet porte donc son
+  SHA-256 dans la métadonnée `sha256` (hexadécimal minuscule), écrite par
+  celui qui le dépose, et l'hôte de téléchargement répond cette empreinte
+  comme `ETag`. Un objet qui ne la porte pas n'est pas servi.
+- **Les lectures du service lui-même** (découpes, image de champ,
+  construction des archives) passent par `ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT`,
+  réglée sur `https://<hôte de téléchargement>/api/v1/sky-tiles/` : cette
+  racine est demandée en premier, une fois, avec l'en-tête
+  `x-astro-sky-r2-only: 1`, auquel l'hôte répond depuis son cache et son
+  stockage seuls (`404` sinon), jamais en redemandant au service. Un `404`
+  n'y veut dire que « pas encore là » : les racines du relevé sont demandées
+  ensuite, la racine n'est pas mise de côté, et seules les racines du relevé
+  peuvent rendre une tuile absente. Non réglée, la variable ne change rien.
+- **Ordres que tient le stockage.** `ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER`
+  (non réglée par défaut : tous les ordres) est l'ordre le plus fin demandé
+  à la racine supplémentaire. À régler sur l'ordre le plus fin déposé (par
+  exemple `7` tant que les ordres 0 à 7 y sont) : une tuile plus fine va
+  droit aux racines du relevé, sans aller-retour répondu `404`. `properties`
+  est toujours demandé. Non réglée, ou autre chose qu'un entier à partir de
+  0, rien ne change.
+- **Retour arrière.** Retirer `ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT` et couper le
+  stockage sur l'hôte de téléchargement : ce miroir sert de nouveau chaque
+  tuile, depuis son disque ou ses racines amont.
+
+Ce qui est déposé dans le stockage pose les questions de licence de
+[Licences](#licences) et du statut `unclonable` ci-dessus comme le disque du
+miroir : déposer des ordres entiers, c'est copier le relevé, quel que soit
+l'endroit où la copie est gardée.
+
 ## Variables d'environnement
 
-| Variable                                   | Défaut                                                                                | Rôle                                                                                                                   |
-| ------------------------------------------ | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `ASTRO_PORTAL_SKY_TILE_MIRROR`             | activé                                                                                | `off` désactive le miroir et retire `sky-backdrop` du manifeste du pack hors ligne                                     |
-| `ASTRO_PORTAL_SKY_TILE_MIRROR_DIR`         | `<runtime>/sky-tiles`                                                                 | Répertoire du cache disque (tuiles, archives, properties, statistiques de taille observée par ordre, index d'archives) |
-| `ASTRO_PORTAL_SKY_CUTOUT_DIR`              | `<runtime>/sky-cutouts`                                                               | Cache disque des découpes du ciel complètes (voir [Découpes du ciel](#découpes-du-ciel))                               |
-| `ASTRO_PORTAL_SKY_TILE_MIRROR_MAX_BYTES`   | `4294967296` (4 Gio)                                                                  | Plafond de taille du cache ; éviction LRU au-delà, archives comprises                                                  |
-| `ASTRO_PORTAL_SKY_TILE_MIRROR_CONCURRENCY` | `4`                                                                                   | Connexions amont simultanées, globales au processus, partagées par tuiles et archives, toutes racines confondues       |
-| `ASTRO_PORTAL_UPSTREAM_USER_AGENT`         | `astro-portal/1.0 (self-hosted HiPS mirror; +https://github.com/sqound/astro-portal)` | Identification envoyée au relevé amont                                                                                 |
-| `ASTRO_PORTAL_UPSTREAM_CONNECT_TIMEOUT_MS` | `5000`                                                                                | Délai de connexion par tentative avant de basculer vers la racine `upstreamRoots` suivante                             |
-| `ASTRO_PORTAL_UPSTREAM_TIMEOUT_MS`         | `20000`                                                                               | Délai global par tentative, connexion et corps — voir [Racines amont en miroir](#racines-amont-en-miroir)              |
+| Variable                                       | Défaut                                                                                | Rôle                                                                                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ASTRO_PORTAL_SKY_TILE_MIRROR`                 | activé                                                                                | `off` désactive le miroir et retire `sky-backdrop` du manifeste du pack hors ligne                                                                   |
+| `ASTRO_PORTAL_SKY_TILE_MIRROR_DIR`             | `<runtime>/sky-tiles`                                                                 | Répertoire du cache disque (tuiles, archives, properties, statistiques de taille observée par ordre, index d'archives)                               |
+| `ASTRO_PORTAL_SKY_CUTOUT_DIR`                  | `<runtime>/sky-cutouts`                                                               | Cache disque des découpes du ciel complètes (voir [Découpes du ciel](#découpes-du-ciel))                                                             |
+| `ASTRO_PORTAL_SKY_CUTOUT_DEADLINE_MS`          | `25000`                                                                               | Attente d'une découpe du ciel avant de répondre `503` `sky_cutout_pending`                                                                           |
+| `ASTRO_PORTAL_SKY_CUTOUT_SLOW_LOG_MS`          | `8000`                                                                                | Au-delà, une découpe du ciel laisse une ligne de journal avec la durée de chaque étape (`0` : toutes) — voir [Découpes du ciel](#découpes-du-ciel)   |
+| `ASTRO_PORTAL_SKY_TILE_MIRROR_MAX_BYTES`       | `4294967296` (4 Gio)                                                                  | Plafond de taille du cache ; éviction LRU au-delà, archives comprises                                                                                |
+| `ASTRO_PORTAL_SKY_TILE_MIRROR_CONCURRENCY`     | `4`                                                                                   | Connexions amont simultanées, globales au processus, partagées par tuiles, découpes et archives, toutes racines confondues                           |
+| `ASTRO_PORTAL_SKY_TILE_CUTOUT_SLOTS`           | la moitié de la concurrence (`2`)                                                     | Parmi elles, les places que seules les découpes du ciel peuvent prendre, les routes de tuiles et les archives se partagent les autres (au moins une) |
+| `ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_CONCURRENCY` | `8`                                                                                   | Requêtes simultanées vers la racine supplémentaire, à part des places des relevés                                                                    |
+| `ASTRO_PORTAL_UPSTREAM_USER_AGENT`             | `astro-portal/1.0 (self-hosted HiPS mirror; +https://github.com/sqound/astro-portal)` | Identification envoyée au relevé amont                                                                                                               |
+| `ASTRO_PORTAL_UPSTREAM_CONNECT_TIMEOUT_MS`     | `2500`                                                                                | Délai de connexion par tentative avant de basculer vers la racine `upstreamRoots` suivante                                                           |
+| `ASTRO_PORTAL_UPSTREAM_TIMEOUT_MS`             | `20000`                                                                               | Délai global par tentative, connexion et corps — voir [Racines amont en miroir](#racines-amont-en-miroir)                                            |
+| `ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT`             | non réglée                                                                            | `/api/v1/sky-tiles/` d'un hôte de téléchargement, demandé en premier — voir [Stockage d'objets devant le miroir](#stockage-dobjets-devant-le-miroir) |
+| `ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER`   | non réglée (tous les ordres)                                                          | Ordre le plus fin demandé à la racine supplémentaire — voir [Stockage d'objets devant le miroir](#stockage-dobjets-devant-le-miroir)                 |
 
 Voir aussi [docs/fr/INSTALLATION.md](INSTALLATION.md) pour ces variables aux
 côtés de toutes les autres variables d'environnement du portail.

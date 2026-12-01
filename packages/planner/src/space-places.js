@@ -9,6 +9,7 @@
 // (`POST /v1/places/import`), each with its own identifier; a marker in the
 // browser says which were sent, so a second sign-in sends nothing again.
 import { randomUuid } from "portal/random-uuid.js";
+import { mergedPlace } from "portal/planner/place-merge.js";
 import { placeWriteBody } from "./places-client.js";
 
 export const spacePlacesCacheKey = "astro-portal:places:space:v1";
@@ -145,7 +146,7 @@ export function clearSpacePlacesCache(storage) {
  * The store of the signed-in person's places. `client` is
  * `createSpacePlacesClient()`; `onError(kind, error)` is the planner's
  * one-line notice (`kind`: `"read"`, `"write"`, `"delete"`, `"default"`,
- * `"import"`); `getSnapshot()` / `subscribe()` follow the
+ * `"merge"`, `"import"`); `getSnapshot()` / `subscribe()` follow the
  * `useSyncExternalStore` contract.
  */
 export function createSpacePlacesStore({
@@ -320,6 +321,40 @@ export function createSpacePlacesStore({
           }
           onError("delete", error);
           return { ok: false };
+        }
+      });
+    },
+    /**
+     * Merges [absorbedId] into [keptId] (PLACES-MERGE-01): the merge shows at
+     * once (the shared rule, the default place followed), the service does it
+     * in one transaction, then the space is read again (its plans to execute
+     * were repointed). Answers `true`, or `false` on a failure (told by
+     * `onError`, the list given back).
+     */
+    merge(keptId, absorbedId) {
+      const before = snapshot;
+      const kept = before.places.find((entry) => entry.id === keptId);
+      const absorbed = before.places.find((entry) => entry.id === absorbedId);
+      if (!kept || !absorbed || keptId === absorbedId)
+        return Promise.resolve(false);
+      const editedAt = now();
+      set({
+        places: withPlace(withoutPlace(before.places, absorbedId), {
+          ...mergedPlace(kept, absorbed).place,
+          editedAt: new Date(editedAt).toISOString(),
+        }),
+        defaultId: before.defaultId === absorbedId ? keptId : before.defaultId,
+      });
+      return queued(async () => {
+        try {
+          await client.merge(keptId, absorbedId, editedAt);
+          await read();
+          return true;
+        } catch (error) {
+          set({ places: before.places, defaultId: before.defaultId });
+          onError("merge", error);
+          await read();
+          return false;
         }
       });
     },

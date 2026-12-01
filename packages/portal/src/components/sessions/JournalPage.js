@@ -6,6 +6,8 @@ import { JournalControls } from "./JournalControls.js";
 import { JournalDeleted, JournalNotice } from "./JournalDeleted.js";
 import { JournalGroupCard, JournalGroupPointer } from "./JournalGroupCard.js";
 import { JournalSessionCard } from "./JournalSessionCard.js";
+import { JournalCompareProvider } from "./JournalCompare.js";
+import { comparableLines } from "./night-compare.js";
 import { JournalStatistics } from "./JournalStatistics.js";
 import { SessionsAutoRefresh } from "./SessionsAutoRefresh.js";
 import {
@@ -15,6 +17,8 @@ import {
   journalMonths,
   journalRows,
   monthHeading,
+  planLineText,
+  sharedNightKeys,
 } from "./journal-list-view.js";
 
 const StarGlyph = () => (
@@ -82,6 +86,8 @@ export function JournalPage({
   // The catalogue's picture and type of each target by id (`pictures` of the
   // service's page): what a card draws for a target it holds no capture of.
   pictures = {},
+  // What each night lived, by session id (`night-digest.js`).
+  digests = {},
   deleted = null,
   // The session page deleted its session and came here (`?deleted=1`).
   justDeleted = false,
@@ -112,10 +118,14 @@ export function JournalPage({
     filters.instrument ||
     filters.season ||
     filters.outcomes ||
-    filters.multiNightOnly,
+    filters.multiNightOnly ||
+    filters.q ||
+    filters.target ||
+    filters.place,
   );
   const empty = ready && !journal.sessions.length;
   const hiddenOnly = empty && !filtered && hiddenCount > 0;
+  const sharedNights = sharedNightKeys(journal?.sessions);
   const calendarYear = filters.year ?? journal?.years?.[0] ?? null;
   return (
     <div className="journal-page" data-status={status}>
@@ -168,6 +178,8 @@ export function JournalPage({
             filters={filters}
             years={journal.years}
             instruments={journal.instruments}
+            targets={journal.targetChoices ?? []}
+            places={journal.placeChoices ?? []}
             stats={journal.stats}
             total={journal.sessions.length}
           />
@@ -223,43 +235,50 @@ export function JournalPage({
               year={calendarYear}
             />
           ) : (
-            <section className="session-list journal-list" aria-live="polite">
-              {journalMonths(journalRows(journal)).map(({ month, rows }) => (
-                <div className="journal-month" key={month} data-month={month}>
-                  <h2 className="journal-month-heading">
-                    {monthHeading(month, locale)}
-                  </h2>
-                  {rows.map((row) =>
-                    row.kind === "group" ? (
-                      <JournalGroupCard
-                        key={`group-${row.group.projectId}`}
-                        group={row.group}
-                        items={row.items}
-                        pictures={pictures}
-                        locale={locale}
-                      />
-                    ) : row.kind === "pointer" ? (
-                      <JournalGroupPointer
-                        key={`pointer-${row.group.projectId}-${row.item.sessionId ?? row.item.planId}`}
-                        group={row.group}
-                        item={row.item}
-                        month={row.groupMonth}
-                        locale={locale}
-                      />
-                    ) : (
-                      <JournalSessionCard
-                        key={row.item.sessionId ?? row.item.planId}
-                        item={row.item}
-                        curves={curves[row.item.sessionId] ?? null}
-                        slots={promise[row.item.planId] ?? null}
-                        pictures={pictures}
-                        locale={locale}
-                      />
-                    ),
-                  )}
-                </div>
-              ))}
-            </section>
+            <JournalCompareProvider
+              lines={comparableLines(journal.sessions)}
+              locale={locale}
+            >
+              <section className="session-list journal-list" aria-live="polite">
+                {journalMonths(journalRows(journal)).map(({ month, rows }) => (
+                  <div className="journal-month" key={month} data-month={month}>
+                    <h2 className="journal-month-heading">
+                      {monthHeading(month, locale)}
+                    </h2>
+                    {rows.map((row) =>
+                      row.kind === "group" ? (
+                        <JournalGroupCard
+                          key={`group-${row.group.projectId}`}
+                          group={row.group}
+                          items={row.items}
+                          pictures={pictures}
+                          locale={locale}
+                        />
+                      ) : row.kind === "pointer" ? (
+                        <JournalGroupPointer
+                          key={`pointer-${row.group.projectId}-${row.item.sessionId ?? row.item.planId}`}
+                          group={row.group}
+                          item={row.item}
+                          month={row.groupMonth}
+                          locale={locale}
+                        />
+                      ) : (
+                        <JournalSessionCard
+                          key={row.item.sessionId ?? row.item.planId}
+                          item={row.item}
+                          curves={curves[row.item.sessionId] ?? null}
+                          digest={digests[row.item.sessionId] ?? null}
+                          slots={promise[row.item.planId] ?? null}
+                          pictures={pictures}
+                          planLine={planLineText(row.item, sharedNights)}
+                          locale={locale}
+                        />
+                      ),
+                    )}
+                  </div>
+                ))}
+              </section>
+            </JournalCompareProvider>
           )}
           {deleted?.entries?.length ? (
             <JournalDeleted

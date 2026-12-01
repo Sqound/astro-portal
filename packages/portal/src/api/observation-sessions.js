@@ -109,6 +109,7 @@ const SESSION_PILOTINGS = new Set([
   "smart_telescope",
   "assisted",
   "free",
+  "free_run",
 ]);
 
 function validExecutionId(value) {
@@ -124,7 +125,7 @@ function validPiloting(value) {
   if (typeof value !== "string" || !SESSION_PILOTINGS.has(value))
     throw new ObservationSessionError(
       "invalid_request",
-      "piloting must be one of mount, smart_telescope, assisted or free.",
+      "piloting must be one of mount, smart_telescope, assisted, free or free_run.",
     );
   return value;
 }
@@ -382,12 +383,18 @@ export async function createObservationSessionService({
       }
     },
 
-    async get({ tenantId, sessionId, includeReplaced = false }) {
+    async get({
+      tenantId,
+      sessionId,
+      includeReplaced = false,
+      includeWeather = false,
+    }) {
       try {
         const detail = await store.getSessionDetail({
           tenantId: requiredIdentifier(tenantId, "Tenant id"),
           sessionId: resourceIdentifier(sessionId, "Session id"),
           includeReplaced: includeReplaced === true,
+          includeWeather: includeWeather === true,
           timestamp: timestamp(),
         });
         if (!detail)
@@ -489,7 +496,14 @@ export async function createObservationSessionService({
       }
     },
 
-    async listEvents({ tenantId, sessionId, since, limit, includeReplaced }) {
+    async listEvents({
+      tenantId,
+      sessionId,
+      since,
+      limit,
+      includeReplaced,
+      includeWeather,
+    }) {
       try {
         const page = await store.listEvents({
           tenantId: requiredIdentifier(tenantId, "Tenant id"),
@@ -497,6 +511,7 @@ export async function createObservationSessionService({
           since: parsedSince(since),
           limit: parsedLimit(limit),
           includeReplaced: includeReplaced === true,
+          includeWeather: includeWeather === true,
           timestamp: timestamp(),
         });
         if (!page)

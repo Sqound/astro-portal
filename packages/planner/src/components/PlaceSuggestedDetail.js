@@ -3,7 +3,24 @@
 import { LoadingState } from "portal/components/LoadingState.js";
 import { WebDialog } from "portal/components/dialog/WebDialog.js";
 import { PlannerHorizonEditor } from "portal/components/planner/PlannerHorizonEditor.js";
-import { horizonTracedPointCount } from "portal/planner/horizon-mask.js";
+import {
+  horizonTracedPointCount,
+  placeHorizon,
+  placeHorizons,
+} from "portal/planner/horizon-mask.js";
+import {
+  HorizonNameDialog,
+  HorizonRemoveDialog,
+  PlaceHorizonSelector,
+  horizonNameText,
+  BinGlyph,
+  PencilGlyph,
+} from "portal/components/planner/PlaceHorizonSelector.js";
+import {
+  horizonRowFacts,
+  placeTakesAnotherHorizon,
+  shownHorizon,
+} from "portal/planner/place-horizon-edits.js";
 import { message } from "portal/i18n.js";
 import { placeDistanceKm } from "portal/planner/state.js";
 import { plannerFlowMessage as flow } from "portal/planner/flow-messages.js";
@@ -16,8 +33,11 @@ import {
   placesAltitudeLabel,
   placesDateLabel,
   placesDistanceLabel,
+  horizonOldLine,
+  horizonSurveyLine,
   placesText,
   referenceNameInSentence,
+  surveyDayLabel,
   skyComparisonSentence,
   usagePlanLabel,
   usagePlanStatusLabel,
@@ -228,12 +248,22 @@ function Figures({ locale, place, reference, owned = null }) {
 // The compact horizon map: the recorded horizon drawn as the planner draws it,
 // read only (the compact mode of the horizon editor's plot), with "N points
 // relevés" under it; a click opens the horizon, as "Voir l’horizon" does.
-function HorizonMap({ locale, mine, onOpen }) {
-  const count = horizonTracedPointCount(mine.horizonMask);
+// `mask` is the one shown (the combined mask, or one horizon), `ghosts` the
+// horizons drawn in grey behind the combined one.
+function HorizonMap({
+  locale,
+  mask,
+  ghosts = [],
+  onOpen,
+  horizon = null,
+  timeZone = "",
+}) {
+  const count = horizonTracedPointCount(mask);
   const plot = (
     <PlannerHorizonEditor
       locale={locale}
-      mask={mine.horizonMask}
+      mask={mask}
+      ghostMasks={ghosts}
       readOnly
       compact
     />
@@ -262,16 +292,154 @@ function HorizonMap({ locale, mine, onOpen }) {
           { count },
         )}
       </p>
+      {horizon &&
+        [
+          horizonSurveyLine(locale, horizon, timeZone),
+          horizonOldLine(locale, horizon),
+        ]
+          .filter(Boolean)
+          .map((line, index) => (
+            <p
+              key={line}
+              className="places-muted"
+              data-place-horizon-survey={index === 0 ? "" : undefined}
+              data-place-horizon-old={index === 1 ? "" : undefined}
+            >
+              {line}
+            </p>
+          ))}
     </>
   );
 }
 
-function HorizonCard({ locale, mine, onViewHorizon, owned = false }) {
+/** « Relevé à la main le 2 nov. · jusqu’à 30° », or « jusqu’à 30° » for a horizon whose
+ * sectors carry no survey date (also the rows of « Fusionner ces lieux »).
+ */
+export function horizonRowLine(locale, horizon, timeZone) {
+  const { highest } = horizonRowFacts(horizon);
+  return [
+    horizonSurveyLine(locale, horizon, timeZone),
+    placesText(locale, "placeHorizonRowUpTo", { altitude: highest }),
+    horizonOldLine(locale, horizon),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * The list of a place's horizons on the sheet of one of my places (planche
+ * F): each row its name and « relevé le … · jusqu’à … », the pencil that
+ * renames it and the bin that removes it (asked first; the last one empties
+ * the place's horizon), then « Relever un autre horizon », a secondary that
+ * opens the editor on a new horizon — or, at six, the line that says so.
+ * `actions`: `{ onRename(id, name), onRemove(id), onRecordAnother(),
+ * recordAnotherChip }` (the chip of « Planification avancée » while a second
+ * horizon is held back, HORIZON-RIGHTS-01).
+ */
+function HorizonList({ locale, place, actions }) {
+  const horizons = placeHorizons(place);
+  const [renaming, setRenaming] = useState(null);
+  const [removing, setRemoving] = useState(null);
+  return (
+    <div className="places-horizon-list" data-testid="place-horizon-list">
+      <ul>
+        {horizons.map((horizon) => (
+          <li key={horizon.id} data-horizon-id={horizon.id}>
+            <span className="places-horizon-row-text">
+              <strong>{horizonNameText(locale, horizon.name)}</strong>
+              <small>{horizonRowLine(locale, horizon, place.timeZone)}</small>
+            </span>
+            <button
+              type="button"
+              className="btn-link"
+              aria-label={`${message(locale, "placeHorizonRename")} · ${horizonNameText(locale, horizon.name)}`}
+              title={message(locale, "placeHorizonRename")}
+              data-testid="place-horizon-row-rename"
+              onClick={() => setRenaming(horizon)}
+            >
+              <PencilGlyph />
+            </button>
+            <button
+              type="button"
+              className="btn-link is-destructive"
+              aria-label={`${message(locale, "placeHorizonRemove")} · ${horizonNameText(locale, horizon.name)}`}
+              title={message(locale, "placeHorizonRemove")}
+              data-testid="place-horizon-row-remove"
+              onClick={() => setRemoving(horizon)}
+            >
+              <BinGlyph />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {placeTakesAnotherHorizon(place) ? (
+        <button
+          type="button"
+          className="btn-secondary places-horizon-record-another"
+          data-testid="place-horizon-record-another"
+          data-held={actions.recordAnotherChip ? "true" : undefined}
+          onClick={actions.onRecordAnother}
+        >
+          {message(locale, "placeHorizonRecordAnother")}
+          {actions.recordAnotherChip ?? null}
+        </button>
+      ) : (
+        <p className="places-muted" data-testid="place-horizon-limit">
+          {message(locale, "placeHorizonLimitReached")}
+        </p>
+      )}
+      {renaming && (
+        <HorizonNameDialog
+          locale={locale}
+          name={horizonNameText(locale, renaming.name)}
+          onCancel={() => setRenaming(null)}
+          onSave={(name) => {
+            setRenaming(null);
+            actions.onRename(renaming.id, name);
+          }}
+        />
+      )}
+      {removing && (
+        <HorizonRemoveDialog
+          locale={locale}
+          name={removing.name}
+          last={horizons.length === 1}
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => {
+            setRemoving(null);
+            actions.onRemove(removing.id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The horizon card. One horizon: « Horizon : relevé » and its map, as
+ * before. Several (planches F, L): « Horizons : N relevés », the selector
+ * « Combiné · Balcon · Jardin » (on « Combiné », the horizons in grey behind
+ * the combined mask, and the line that says what the combined map is), the
+ * map of the chip chosen. On one of my places (`horizonActions`), the list
+ * of its horizons follows.
+ */
+function HorizonCard({
+  locale,
+  mine,
+  onViewHorizon,
+  owned = false,
+  horizonActions = null,
+}) {
   const recorded = placeHorizonRecorded(mine);
+  const count = mine ? placeHorizons(mine).length : 0;
+  const [shownId, setShownId] = useState(null);
+  const shown = shownHorizon(mine, shownId);
+  const several = count >= 2;
   return (
     <section
       className="places-horizon"
       aria-label={flow(locale, "viewHorizon")}
+      data-horizon-count={count}
     >
       <svg
         viewBox="0 0 24 24"
@@ -287,19 +455,44 @@ function HorizonCard({ locale, mine, onViewHorizon, owned = false }) {
       </svg>
       <div>
         <strong>
-          {message(
-            locale,
-            recorded ? "placeHorizonRecorded" : "placeHorizonToRecord",
-          )}
+          {several
+            ? placesText(locale, "placeHorizonsRecordedMany", { count })
+            : message(
+                locale,
+                recorded ? "placeHorizonRecorded" : "placeHorizonToRecord",
+              )}
         </strong>
         {!mine && <p>{message(locale, "placeHorizonAfterAdding")}</p>}
-        {owned && recorded && <p>{message(locale, "placeHorizonMaskSaved")}</p>}
+        {owned && recorded && !several && (
+          <p>{message(locale, "placeHorizonMaskSaved")}</p>
+        )}
         {recorded && mine && (
-          <HorizonMap
-            locale={locale}
-            mine={mine}
-            onOpen={onViewHorizon ? () => onViewHorizon(mine) : null}
-          />
+          <>
+            <PlaceHorizonSelector
+              locale={locale}
+              place={mine}
+              mode="view"
+              selectedId={shownId}
+              onChange={setShownId}
+            />
+            <HorizonMap
+              locale={locale}
+              mask={shown.mask}
+              ghosts={shown.ghosts}
+              onOpen={onViewHorizon ? () => onViewHorizon(mine) : null}
+              horizon={
+                several
+                  ? placeHorizon(mine, shownId)
+                  : (placeHorizons(mine)[0] ?? null)
+              }
+              timeZone={mine.timeZone}
+            />
+            {several && shownId === null && (
+              <p data-testid="place-horizon-combined-help">
+                {message(locale, "placeHorizonCombinedHelp")}
+              </p>
+            )}
+          </>
         )}
         {recorded && onViewHorizon && (
           // A lone button, with nothing full-width above it, stands on the
@@ -315,6 +508,9 @@ function HorizonCard({ locale, mine, onViewHorizon, owned = false }) {
               {flow(locale, "viewHorizon")}
             </button>
           </div>
+        )}
+        {mine && count >= 1 && horizonActions && (
+          <HorizonList locale={locale} place={mine} actions={horizonActions} />
         )}
       </div>
     </section>
@@ -830,6 +1026,18 @@ export function PlaceDetailView({
           />
         )}
       </div>
+      {owned?.merge && (
+        // « 2 lieux à 12 m · Fusionner avec … ».
+        <button
+          type="button"
+          className="btn-link places-merge-mention"
+          data-testid="places-merge-mention-sheet"
+          onClick={owned.merge.onOpen}
+        >
+          <PlaceMergeIcon />
+          {owned.merge.label}
+        </button>
+      )}
       {gone ? (
         <PlaceCaution framed>{message(locale, "placeGone")}</PlaceCaution>
       ) : linked && failure ? (
@@ -880,6 +1088,7 @@ export function PlaceDetailView({
         mine={mine}
         owned={Boolean(owned)}
         onViewHorizon={onViewHorizon}
+        horizonActions={owned?.actions?.horizons ?? null}
       />
       {owned && <PlaceNoteCard locale={locale} note={owned.note} />}
       {loading && (
@@ -1093,5 +1302,20 @@ export function PlaceSuggestedDetail({
         />
       )}
     </>
+  );
+}
+
+/** The pictogram of the mention « 2 lieux à 12 m »: two paths that join. */
+export function PlaceMergeIcon() {
+  return (
+    <svg
+      className="places-merge-icon"
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      aria-hidden="true"
+    >
+      <path d="M6 3v4a6 6 0 0 0 6 6 6 6 0 0 1 6 6v2M18 3v4a6 6 0 0 1-6 6M12 13v8" />
+    </svg>
   );
 }

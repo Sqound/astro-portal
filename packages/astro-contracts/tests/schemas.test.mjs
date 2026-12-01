@@ -107,6 +107,78 @@ test("plan.schema.json accepts a plan place with a typed sky background, never o
   assertInvalid(plan, payload({ sqm: 20.5 }));
 });
 
+test("planner-document.schema.json: a plan's copy names one horizon, a place of the library carries its horizons", async () => {
+  const document = await schema("planner/planner-document.schema.json");
+  const mask = {
+    enabled: true,
+    points: Array.from({ length: 36 }, (_, index) => ({
+      azimuth: index * 10,
+      altitude: 5,
+    })),
+  };
+  const withPlan = (location) => ({
+    schemaVersion: 2,
+    date: "2026-11-07",
+    nights: [],
+    knownLocations: [],
+    plans: [{ id: "plan-1", date: "2026-11-07", items: [], location }],
+  });
+  const copy = {
+    id: "place-1",
+    name: "Maison",
+    latitude: 45,
+    longitude: 6,
+    horizonMask: mask,
+    horizon: { id: "post-2", name: "Jardin" },
+  };
+  assertValid(document, withPlan(copy));
+  const { horizon: _horizon, ...writtenBefore } = copy;
+  assertValid(document, withPlan(writtenBefore));
+  assertInvalid(document, withPlan({ ...copy, horizon: { id: "post-2" } }));
+  assertInvalid(
+    document,
+    withPlan({ ...copy, horizon: { id: "post 2", name: "Jardin" } }),
+  );
+  assertInvalid(
+    document,
+    withPlan({ ...copy, horizon: { ...copy.horizon, mask } }),
+  );
+  const library = (horizons) => ({
+    ...withPlan(null),
+    knownLocations: [
+      {
+        latitude: 45,
+        longitude: 6,
+        name: "Maison",
+        horizons,
+        horizonMask: mask,
+      },
+    ],
+  });
+  const post = (id) => ({ id, name: id, mask });
+  assertValid(document, library([post("a"), post("b")]));
+  assertInvalid(
+    document,
+    library(["a", "b", "c", "d", "e", "f", "g"].map(post)),
+  );
+});
+
+test("plan.schema.json carries the plan's horizon, never more", async () => {
+  const plan = await schema("api/plan.schema.json");
+  const payload = (horizon) => ({
+    payload: {
+      id: "browser-1",
+      date: "2026-11-07",
+      name: "Nuit au jardin",
+      items: [],
+      location: { name: "Maison", latitude: 45, longitude: 6, horizon },
+    },
+  });
+  assertValid(plan, payload({ id: "post-2", name: "Jardin" }));
+  assertInvalid(plan, payload({ id: "post-2" }));
+  assertInvalid(plan, payload({ id: "post-2", name: "Jardin", extra: 1 }));
+});
+
 test("planner-document.schema.json rejects a plan without an items array", async () => {
   const document = await schema("planner/planner-document.schema.json");
   assertInvalid(document, {
@@ -714,9 +786,11 @@ test("offline-pack.schema.json accepts the documented manifest shape", async () 
           frame: "equatorial",
           attribution:
             "DSS2 colour — CDS/Strasbourg HiPS of the Digitized Sky Survey",
-          license: "ODbL-1.0",
+          tilingLicense: "ODbL-1.0",
+          imageryLicense: "STScI DSS terms: CC BY-NC-SA 4.0",
           licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
-          imageryCopyright: "Caltech, AAO, SERC/PPARC, AURA",
+          imageryCopyright:
+            "Caltech, AAO, SERC/PPARC (now STFC), Anglo-Australian Observatory Board, AURA",
           upstreamRoot: "https://alasky.cds.unistra.fr/DSS/DSSColor/",
           upstreamRoots: [
             "https://alasky.cds.unistra.fr/DSS/DSSColor/",

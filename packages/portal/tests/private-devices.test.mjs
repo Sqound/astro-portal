@@ -306,7 +306,7 @@ privateTest(
 );
 
 privateTest(
-  "the list puts the caller first, PlanAstro before Astro Sync",
+  "the list puts the caller first, OmnAstro before Astro Sync",
   async (context) => {
     const sync = await context.signIn(astroSync(SYNC));
     context.advance(MINUTE);

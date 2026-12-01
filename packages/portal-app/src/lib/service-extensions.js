@@ -56,13 +56,16 @@
  *   a viewer may report a public capture. `captureRemoved(transaction,
  *   { tenantId, captureId })`, optional, is called in the transaction that
  *   deletes a capture, to delete the rows the team keeps about it (even
- *   when the team is switched off). Absent or
+ *   when the team is switched off); `captureMerged(transaction,
+ *   { tenantId, captureId, intoCaptureId })`, optional, in the transaction
+ *   of « Regrouper » that removes a capture whose images came back to
+ *   another, moves them to that one. Absent or
  *   disabled: no team — a capture the automatic check does not class « sky »
  *   asks its owner's confirmation before it is public (and is never refused),
  *   no name is checked against a dictionary, no « Signaler » is drawn.
  * - `gallery.audience`: `{ enabled(env), mode({ driver, provider,
  *   offersSold }), guest(searchParams), guestNotice({ locale, guest }),
- *   guestNext(locale, guest), arrival({ locale, publicName }), gate({
+ *   guestNext(locale, guest), modeWords(locale), arrival({ locale, publicName }), gate({
  *   locale, kind, signInHref }), refusal(outcome) }` — the gallery reserved
  *   to the people a composition lets in by name, which a private server (one
  *   person) does not have. `mode` answers the mode the private gallery's
@@ -71,7 +74,8 @@
  *   the composition brings (`{ email, language, publicName, portalToken }`,
  *   or `null`), `guestNotice` and `arrival` to the elements drawn above the
  *   sign-in form and above the gallery, `guestNext` to where the page goes
- *   after the code, `gate` to the page of a refusal (`sign_in` or
+ *   after the code, `modeWords` to `{ title, galleryHelp }` of the mode (the
+ *   line under the title of its owner's gallery), `gate` to the page of a refusal (`sign_in` or
  *   `no_access`) and `refusal` to its JSON (`{ code, message, status }`).
  *   Absent or disabled: the gallery is the owner's, or whoever holds its
  *   address in `link`; every other gate is « not found ».

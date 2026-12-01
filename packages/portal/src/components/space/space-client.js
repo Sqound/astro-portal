@@ -83,11 +83,19 @@ export function failureKind(answer) {
   return { kind: "failed", status: answer.status, code: answer.code };
 }
 
-/** `GET /api/v1/space`: the address of the space. */
+/**
+ * `GET /api/v1/space`: the address of the space, and the request for its
+ * deletion waiting for its e-mail where the service has one
+ * (`deletionRequest`, `null` otherwise).
+ */
 export async function loadSpace(fetcher) {
   const answer = await callService(fetcher, "/api/v1/space");
   if (answer.status === 200 && typeof answer.body?.space?.email === "string")
-    return { kind: "ok", space: answer.body.space };
+    return {
+      kind: "ok",
+      space: answer.body.space,
+      deletionRequest: answer.body.deletionRequest ?? null,
+    };
   return failureKind(answer);
 }
 

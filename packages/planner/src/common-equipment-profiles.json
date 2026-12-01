@@ -1,5 +1,5 @@
 {
-  "$comment": "The common equipment profiles of the open core: read by planner.js. Every value comes from its maker's page (`sources`); a value listed in a profile's `calculated` was computed from the maker's figures (`calculation`). A `calculation` that begins « Estimation : » marks a value that is not the maker's (retailer, press or community page, named in it): it is corrected when someone reports it or a better source turns up. For the exposure rule (« Prise de vue par cible »): a camera may carry `sensorKind` (mono or colour), `unityGain` or `hcgGain` (the gain the maker's page names) and `readNoiseE` (at that gain), with `gainNote` quoting the page; a telescope may carry `maxExposureSeconds` (the maker's longest exposure); `filters` lists the filters smart telescopes carry or their makers sell, each with its `family` and the `telescopeIds` it belongs to. `filterProducts` lists the filters the makers sell for any equipment (`family`, `maker`): they are not proposed to every plan. `mounts` lists the mounts (`maker`, `kind`: `altaz`, `equatorial`, `hybrid` or `tracker`; the planner reads the id, the name and the kind, never a payload). `binoculars` lists common binoculars: `magnification`, `apertureMm` (the objective), `trueFieldDegrees` (the real field) and, when the page gives them, `apparentFieldDegrees` and `exitPupilMm`. A value the maker's page does not give is absent, never guessed. `genericVisual` lists the profiles the app proposes when « Mon matériel » has nothing that shows a target at the eyepiece (VISUAL-SIM-02a): `eyepieceIds` names common eyepieces of `eyepieces`, `filters` generic visual filters of a family, without a maker; each is `generic` (« pas dans votre matériel »).",
+  "$comment": "The common equipment profiles of the open core: read by planner.js. Every value comes from its maker's page (`sources`); a value listed in a profile's `calculated` was computed from the maker's figures (`calculation`). A `calculation` that begins « Estimation : » marks a value that is not the maker's (retailer, press or community page, named in it): it is corrected when someone reports it or a better source turns up. For the exposure rule (« Prise de vue par cible »): a camera may carry `sensorKind` (mono or colour), `unityGain` or `hcgGain` (the gain the maker's page names) and `readNoiseE` (at that gain), with `gainNote` quoting the page; a telescope may carry `maxExposureSeconds` (the maker's longest exposure, or, when `maxExposureBasis` is `bench`, the longest one measured to hold on the bench, told in `maxExposureNote`); `filters` lists the filters smart telescopes carry or their makers sell, each with its `family` and the `telescopeIds` it belongs to. `filterProducts` lists the filters the makers sell for any equipment (`family`, `maker`): they are not proposed to every plan. `mounts` lists the mounts (`maker`, `kind`: `altaz`, `equatorial`, `hybrid` or `tracker`; the planner reads the id, the name and the kind, never a payload). `binoculars` lists common binoculars: `magnification`, `apertureMm` (the objective), `trueFieldDegrees` (the real field) and, when the page gives them, `apparentFieldDegrees` and `exitPupilMm`. A value the maker's page does not give is absent, never guessed. `genericVisual` lists the profiles the app proposes when « Mon matériel » has nothing that shows a target at the eyepiece (VISUAL-SIM-02a): `eyepieceIds` names common eyepieces of `eyepieces`, `filters` generic visual filters of a family, without a maker; each is `generic` (« pas dans votre matériel »).",
   "sources": {
     "seestar-s50": {
       "url": "https://us.seestar.com/products/seestar-s50",
@@ -3262,6 +3262,9 @@
       "focalLengthMm": 200,
       "integratedCameraId": "vespera-imx462",
       "mountId": "integrated-altaz",
+      "maxExposureSeconds": 10,
+      "maxExposureBasis": "bench",
+      "maxExposureNote": "Bench, not the maker: the maker's pages allow a manual exposure of 1 to 30 s on every Vespera, but on a Vespera II (3.4.5) a plan in 30 s had 7 of 7 frames rejected (stars not round) and the same plan in 10 s kept 13 of 13; Singularity itself sends 10 s. 10 s is the longest exposure proven to hold; 15 and 20 s are not measured. Same value for the other Vespera until measured.",
       "driver": "vespera",
       "sources": ["vaonis-vespera-blog"]
     },
@@ -3275,6 +3278,9 @@
       "focalLengthMm": 250,
       "integratedCameraId": "vespera-ii-imx585",
       "mountId": "integrated-altaz",
+      "maxExposureSeconds": 10,
+      "maxExposureBasis": "bench",
+      "maxExposureNote": "Bench, not the maker: the maker's pages allow a manual exposure of 1 to 30 s on every Vespera, but on a Vespera II (3.4.5) a plan in 30 s had 7 of 7 frames rejected (stars not round) and the same plan in 10 s kept 13 of 13; Singularity itself sends 10 s. 10 s is the longest exposure proven to hold; 15 and 20 s are not measured. Same value for the other Vespera until measured.",
       "sources": ["vespera-ii"],
       "driver": "vespera"
     },
@@ -3288,6 +3294,9 @@
       "focalLengthMm": 245,
       "integratedCameraId": "vespera-3-imx585",
       "mountId": "integrated-altaz",
+      "maxExposureSeconds": 10,
+      "maxExposureBasis": "bench",
+      "maxExposureNote": "Bench, not the maker: the maker's pages allow a manual exposure of 1 to 30 s on every Vespera, but on a Vespera II (3.4.5) a plan in 30 s had 7 of 7 frames rejected (stars not round) and the same plan in 10 s kept 13 of 13; Singularity itself sends 10 s. 10 s is the longest exposure proven to hold; 15 and 20 s are not measured. Same value for the other Vespera until measured.",
       "sources": ["vespera-pro"],
       "driver": "vespera"
     },
@@ -3301,6 +3310,9 @@
       "focalLengthMm": 250,
       "integratedCameraId": "vespera-pro-imx676",
       "mountId": "integrated-altaz",
+      "maxExposureSeconds": 10,
+      "maxExposureBasis": "bench",
+      "maxExposureNote": "Bench, not the maker: the maker's pages allow a manual exposure of 1 to 30 s on every Vespera, but on a Vespera II (3.4.5) a plan in 30 s had 7 of 7 frames rejected (stars not round) and the same plan in 10 s kept 13 of 13; Singularity itself sends 10 s. 10 s is the longest exposure proven to hold; 15 and 20 s are not measured. Same value for the other Vespera until measured.",
       "driver": "vespera",
       "sources": ["vaonis-vespera-pro-product"]
     },
@@ -3314,6 +3326,9 @@
       "focalLengthMm": 245,
       "integratedCameraId": "vespera-pro-2-imx676",
       "mountId": "integrated-altaz",
+      "maxExposureSeconds": 10,
+      "maxExposureBasis": "bench",
+      "maxExposureNote": "Bench, not the maker: the maker's pages allow a manual exposure of 1 to 30 s on every Vespera, but on a Vespera II (3.4.5) a plan in 30 s had 7 of 7 frames rejected (stars not round) and the same plan in 10 s kept 13 of 13; Singularity itself sends 10 s. 10 s is the longest exposure proven to hold; 15 and 20 s are not measured. Same value for the other Vespera until measured.",
       "sources": ["vespera-pro"],
       "driver": "vespera"
     },

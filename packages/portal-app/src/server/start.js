@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { getHeapStatistics } from "node:v8";
 import next from "next";
@@ -13,20 +14,19 @@ import {
   consoleLog,
   runStartupMaintenanceOffThread,
 } from "portal/persistence/backup/startup.js";
+import { heavyWorkStats } from "portal/heavy-work/gate.js";
 import { testInboxProblems } from "portal/mail/test-inbox.js";
 import { acquireSqliteLease } from "portal/persistence/sqlite-lease.js";
 import { captureStoreProblems } from "portal/uploads/capture-store.js";
 import { ADDRESS_LANGUAGE_HEADER } from "../lib/address-language.js";
 import { sourceCommitOf } from "../lib/build-identity.server.js";
-import { hygCatalog } from "../lib/config.server.js";
-import {
-  ensureHygCatalog,
-  hygDownloadEnabled,
-} from "portal/sky-annotations/hyg-catalog-install.js";
+import { hygCatalog, runtimeDir } from "../lib/config.server.js";
 import { REQUEST_WINDOW_MS, createRequestTimings } from "./request-timings.js";
 import { createTaskTracker } from "./task-runs.js";
+import { resumeSkyBackdropPreparation } from "./resume-sky-backdrop.js";
 import { warmOfflinePack } from "./warm-offline-pack.js";
 import { warmPlannerCatalogue } from "./warm-planner-catalogue.js";
+import { warmTargetIndex } from "./warm-target-index.js";
 import {
   runBackgroundWarmUp,
   runStartupWarmUp,
@@ -61,7 +61,8 @@ import {
  *    abandoned uploads, then the warm-up (startup-warm-up.js), before the
  *    service says it is ready: the catalogue made to describe its source (the
  *    import when the source's revision moved: minutes on 17,000 targets over a
- *    network) and loaded, then what the web planner reads of it. Each step's
+ *    network) and loaded, then what the web planner reads of it, then the
+ *    offline pack's first catalogue index page (its ranked pool). Each step's
  *    start, end and duration go to the application log. The first request
  *    after `/readyz` answers 200 therefore finds a warm service; the warm-up
  *    has `ASTRO_PORTAL_WARMUP_BUDGET_SECONDS` (default 45) before the service
@@ -73,7 +74,9 @@ import {
  *    text (minutes) and which a phone asking sooner gets as the `503`
  *    `offline_pack_preparing` its transport waits out. Never in development,
  *    where the catalogue is written meanwhile;
- * 6. every request: `X-Content-Type-Options: nosniff`, the client address
+ * 6. every request: `X-Content-Type-Options: nosniff`, no framing by
+ *    another site (`X-Frame-Options: DENY`, `frame-ancestors 'none'`), the
+ *    referrer as an origin only, the client address
  *    the admin routes trust, the private pages behind the sign-in; and, when
  *    the composition keeps them (`composition.storeRequestRollups`), its
  *    duration by route template, handed over every five minutes
@@ -443,9 +446,19 @@ export async function startPortalServer({
   // The captures left without a thumbnail and an automatic check (a
   // process stopped before it finished, a crash): queued now, then every hour.
   void pendingCaptures();
+  // Who processes the captures (ASTRO_PORTAL_HEAVY_WORK_ROLE): this process
+  // alone (`all`, the default), the services of heavy work (`api`), or this
+  // process with the others of its kind (`worker`: it listens and sweeps).
+  void startCaptureProcessingRole();
+  // The queue of the e-mail (portal/mail/queue.js): the messages a request
+  // wrote and that did not leave at once (a failure, a process that
+  // stopped), swept now and every fifteen seconds by every API process.
+  void startMailQueueSweep();
   void deletedSessions();
   void deletedPlans();
   void captureFileDeletions();
+  // The captures whose main image is still a linear render, named once.
+  void reportLinearMainImagesAtStartup();
   // The target catalogue, written to the database before the first request
   // that checks a target against it: a new database holds none. In
   // development now, meanwhile; otherwise the warm-up below does it, before
@@ -469,6 +482,20 @@ export async function startPortalServer({
     const measured = requestTimings
       ? { method: request.method, url: request.url, from: performance.now() }
       : null;
+    // The time to the first byte: when the headers leave (a body written
+    // without `writeHead` goes through it too), counted from the end of the
+    // request's own body when the answer waited for it, so that a phone
+    // uploading is not the service answering slowly.
+    if (measured) {
+      request.once("end", () => {
+        measured.bodyEnd = performance.now();
+      });
+      const writeHead = response.writeHead;
+      response.writeHead = function (...args) {
+        measured.headers ??= performance.now();
+        return writeHead.apply(this, args);
+      };
+    }
     response.once("close", () => {
       inFlight -= 1;
       // A request the client gave up before its answer ended counts as 499.
@@ -478,6 +505,15 @@ export async function startPortalServer({
           url: measured.url,
           status: response.writableFinished ? response.statusCode : 499,
           durationMs: performance.now() - measured.from,
+          firstByteMs:
+            measured.headers === undefined
+              ? null
+              : measured.headers -
+                (measured.bodyEnd !== undefined &&
+                measured.bodyEnd <= measured.headers
+                  ? measured.bodyEnd
+                  : measured.from),
+          variant: response.getHeader("x-astro-answer"),
         });
       if (stopping && inFlight === 0) exitNow(0);
     });
@@ -500,6 +536,13 @@ export async function startPortalServer({
     // one it declares. The routes that serve a
     // person's file add their own sandboxing content policy.
     response.setHeader("X-Content-Type-Options", "nosniff");
+    // No page of this server is ever shown inside another site's frame (a
+    // click on « delete » or « share » made through a page laid over it),
+    // and the address of a page is told to another site as its origin
+    // alone. A route may still set a stricter policy of its own.
+    response.setHeader("X-Frame-Options", "DENY");
+    response.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+    response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     const demoRefusal = demoWriteResponse(request, demoReadOnly);
     if (demoRefusal) {
       response.writeHead(
@@ -655,6 +698,38 @@ export async function startPortalServer({
           return `${answered} answered, ${failed} failed`;
         },
       });
+    // The ranked pool of the offline pack's index pages, read once before the
+    // first phone asks for all of them at once (warm-target-index.js): one
+    // request, before ready (SVC-DEMARRAGE-INSTANCES-01). A replica added by
+    // the platform under load is sent the phones' pages the moment it says it
+    // is ready; with this step after ready, the first of them waited for the
+    // pool behind the warm-up's own request. Within the warm-up's budget like
+    // every step: one still running at the budget goes on, and one the budget
+    // left unbegun is handed to the background warm-up (below), never lost.
+    // Never when switched off.
+    const deferredIfLate = new Set();
+    if (env.ASTRO_PORTAL_TARGET_INDEX_WARMUP !== "off") {
+      const targetIndexStep = {
+        name: "target-index",
+        run: async () => {
+          const outcome = await warmTargetIndex({
+            origin,
+            headers,
+            log: (event, message) =>
+              log({
+                level: event.endsWith("unreachable") ? "warning" : "info",
+                event,
+                message,
+              }),
+          });
+          return outcome.status
+            ? `answered ${outcome.status}`
+            : "could not be reached";
+        },
+      };
+      steps.push(targetIndexStep);
+      deferredIfLate.add(targetIndexStep);
+    }
     // The offline-pack manifest is asked for, so that the first phone to ask
     // after a restart does not meet a service computing it. After ready, in
     // the background: its first computation waits for the import of every
@@ -682,31 +757,39 @@ export async function startPortalServer({
             : "could not be reached";
         },
       });
-    // The star catalogue of the sky annotations (HYG v4.1, CC BY-SA 4.0), put
-    // where the annotations read it when it is missing: fetched from the
-    // catalogue's author, checked against its SHA-256, in the background (34
-    // MB). The annotations say « no stars » until it is there. Never when
-    // switched off (`ASTRO_PORTAL_HYG_DOWNLOAD=off`) or when a file is there.
+    // A sky-backdrop tier being prepared when the service stopped is taken
+    // over again (by this replica or the one that holds the lease), without
+    // waiting for a phone to ask (OFFLINE-PACK-RESILIENCE-01).
+    if (env.ASTRO_PORTAL_SKY_TILE_MIRROR !== "off")
+      backgroundSteps.push({
+        name: "sky-backdrop-resume",
+        run: async () => {
+          const outcome = await resumeSkyBackdropPreparation({
+            origin,
+            headers,
+          });
+          return outcome.status
+            ? `answered ${outcome.status}${outcome.state ? ` (${outcome.state})` : ""}`
+            : "could not be reached";
+        },
+      });
+    // The star catalogue of the sky annotations (HYG v4.1, CC BY-SA 4.0)
+    // ships with the code and is read from the disk: this step only checks
+    // that the file is there, and never reaches a network. The annotations
+    // say « no stars » without it.
     backgroundSteps.push({
       name: "hyg-catalogue",
       run: async () => {
-        const outcome = await ensureHygCatalog({
-          path: hygCatalog,
-          enabled: hygDownloadEnabled(env),
-        });
-        if (outcome.status === "failed")
+        const found = await stat(hygCatalog).catch(() => null);
+        if (!found?.isFile() || found.size === 0)
           throw new Error(
-            `the star catalogue could not be installed at ${hygCatalog} (${outcome.reason}); the sky annotations hold no stars until it is (docs/INSTALLATION.md)`,
+            `the star catalogue is missing at ${hygCatalog}; the sky annotations hold no stars until it is there (examples/star-catalogue/)`,
           );
-        if (outcome.status === "disabled")
-          return "missing, download switched off: the sky annotations hold no stars";
-        return outcome.status === "installed"
-          ? `installed, ${outcome.bytes} bytes`
-          : "already there";
+        return `present, ${found.size} bytes`;
       },
     });
     const budgetSeconds = Number(env.ASTRO_PORTAL_WARMUP_BUDGET_SECONDS);
-    await runStartupWarmUp({
+    const { notStarted } = await runStartupWarmUp({
       steps,
       log,
       budgetMs:
@@ -714,6 +797,11 @@ export async function startPortalServer({
           ? budgetSeconds * 1000
           : warmUpBudgetMilliseconds,
     });
+    // A step the budget left unbegun and that is worth doing after ready all
+    // the same (the target index) runs with the background steps.
+    backgroundSteps.unshift(
+      ...notStarted.filter((step) => deferredIfLate.has(step)),
+    );
     startBackgroundWarmUp = () =>
       void runBackgroundWarmUp({ steps: backgroundSteps, log }).catch(() => {});
   }
@@ -729,6 +817,42 @@ export async function startPortalServer({
   );
   startBackgroundWarmUp();
   return httpServer;
+}
+
+/** How often the service writes its memory and its gate of heavy work
+ * (`ASTRO_PORTAL_MEMORY_LOG_MS`, a minute by default; `0` never). */
+export function memoryLogIntervalMs(env = process.env) {
+  const raw = Number(env.ASTRO_PORTAL_MEMORY_LOG_MS);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 60_000;
+}
+
+/**
+ * The periodic line of a replica's memory and of its gate of heavy work
+ * (`portal/heavy-work/gate.js`): the resident memory, the heap, the memory
+ * V8 knows outside it, and the gate's places in use, its line, and what it
+ * started and refused since the previous line. Counts and megabytes only:
+ * nothing of a request, nothing personal. Returns `{ line, totals }`;
+ * `totals` is what the next call takes as `previous`.
+ */
+export function memoryUsageLine({ usage, heavy = null, previous = null }) {
+  const megabytes = (bytes) => Math.round(bytes / 1048576);
+  const fields = [
+    `rssMB=${megabytes(usage.rss)}`,
+    `heapMB=${megabytes(usage.heapUsed)}`,
+    `externalMB=${megabytes(usage.external)}`,
+  ];
+  const totals = heavy
+    ? { started: heavy.started, refused: heavy.refused }
+    : { started: 0, refused: 0 };
+  if (heavy)
+    fields.push(
+      `heavyRunning=${heavy.running}/${heavy.slots}`,
+      `heavyWaiting=${heavy.waiting}/${heavy.maxWaiting}`,
+      `heavyStarted=${totals.started - (previous?.started ?? 0)}`,
+      `heavyRefused=${totals.refused - (previous?.refused ?? 0)}`,
+      `heavyPeakWaiting=${heavy.peakWaiting}`,
+    );
+  return { line: fields.join(" "), totals };
 }
 
 /** Share of the heap limit above which the service says so (see watchHeap). */
@@ -783,6 +907,22 @@ function watchHeap(log, intervalMs = 15_000) {
       /* the watch is a courtesy */
     }
   }, intervalMs).unref();
+  const usageEvery = memoryLogIntervalMs();
+  if (!usageEvery) return;
+  let previous = null;
+  setInterval(() => {
+    try {
+      const { line, totals } = memoryUsageLine({
+        usage: process.memoryUsage(),
+        heavy: heavyWorkStats(),
+        previous,
+      });
+      previous = totals;
+      log.info("memory.usage", line);
+    } catch {
+      /* the watch is a courtesy */
+    }
+  }, usageEvery).unref();
 }
 
 /** The path the hosting platform's startup and liveness probes ask for. */
@@ -899,6 +1039,46 @@ async function pickUpPendingCaptures() {
   }
 }
 
+/** The sweep of the queue of the e-mail in this process. Never throws. */
+async function startMailQueueSweep() {
+  try {
+    const queue = await import("portal/mail/queue.js");
+    queue.startMailDeliveryHere({ runtime: runtimeDir, log: consoleLog });
+  } catch (error) {
+    consoleLog.warn(
+      "mail.queue",
+      `The queue of the e-mail is not swept by this process (${error.message}).`,
+    );
+  }
+}
+
+/**
+ * The role of this process in the processing of the captures, told to the
+ * log when it is not `all`; in role `worker`, the listening and the sweep
+ * start here. Never throws.
+ */
+async function startCaptureProcessingRole() {
+  try {
+    const processing = await import(captureProcessingModule);
+    const found = await processing.captureProcessingRole();
+    if (!found) return;
+    if (found.problem) consoleLog.warn("captures.role", found.problem);
+    if (found.role === "all") return;
+    consoleLog.info(
+      "captures.role",
+      found.role === "api"
+        ? "The captures are processed by the services of heavy work: this process announces them."
+        : "This process processes the captures with the other services of heavy work.",
+    );
+    if (found.role === "worker") await processing.startCaptureWorkerHere();
+  } catch (error) {
+    consoleLog.warn(
+      "captures.role",
+      `The processing of the captures did not start (${error.message}).`,
+    );
+  }
+}
+
 const sessionTrashModule = new URL(
   "../lib/v1/session-trash-service.js",
   import.meta.url,
@@ -966,6 +1146,24 @@ async function replayCaptureFileDeletions() {
       `The pending deletions of files were not tried (${error.message}).`,
     );
     throw error;
+  }
+}
+
+/**
+ * The captures whose main image is a linear render of Astro Sync, which the
+ * reclassification into files left (migration 135), named in the log at each
+ * start. Named at run time, as the deletions of files are.
+ */
+async function reportLinearMainImagesAtStartup() {
+  try {
+    const owner = await import(ownerCaptureServiceModule);
+    return await owner.reportLinearMainImages({ log: consoleLog });
+  } catch (error) {
+    consoleLog.warn(
+      "captures.linear_main_image",
+      `The captures whose main image is a linear render were not read (${error.message}).`,
+    );
+    return null;
   }
 }
 

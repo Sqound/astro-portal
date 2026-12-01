@@ -79,6 +79,8 @@ runtime directory rather than queried during use. The selected planner targets
 and captured objects reuse its short, localized educational context; a compact
 help control exposes that context without replacing the image-specific notes.
 The catalogue displays its OpenNGC CC BY-SA 4.0 attribution in the interface.
+Its visual magnitudes also draw on the RC3 and SIMBAD, credited the same way
+(`docs/STATIC_DATA.md`, « Visual magnitudes »).
 Its private administration section stores the complete local source catalogue
 in SQLite and exposes editable target records, including independent DSS,
 premium-photo and visual-image metadata. It begins with editable

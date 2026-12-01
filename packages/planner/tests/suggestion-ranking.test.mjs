@@ -98,10 +98,11 @@ test("by default a done target stays in the pool and reports its last time", () 
   assert.equal(previous.date, "2026-10-03");
   assert.equal(previous.noteThen, 70);
   assert.equal(previous.noteNow, 80);
-  assert.ok(previous.malus > 0 && previous.malus <= 40);
+  // Nothing is taken off the ranking.
+  assert.equal(previous.malus, 0);
   assert.equal(result.pool.find((item) => item.id === "t01").previous, null);
 });
-test("a partial row pays a malus in photo; an abandoned one never does", () => {
+test("a partial row reports its last time in photo, without a malus; an abandoned one never does", () => {
   const result = rankSuggestionCandidates(pool.slice(0, 3), {
     date: "2026-10-12",
     history: [
@@ -109,19 +110,21 @@ test("a partial row pays a malus in photo; an abandoned one never does", () => {
       { id: "t01", outcome: "abandoned", date: "2026-10-11" },
     ],
   });
-  assert.ok(result.pool.find((item) => item.id === "t00").previous.malus > 30);
+  const partial = result.pool.find((item) => item.id === "t00").previous;
+  assert.equal(partial.outcome, "partial");
+  assert.equal(partial.malus, 0);
   assert.equal(result.pool.find((item) => item.id === "t01").previous, null);
   assert.deepEqual(result.captured, []);
 });
-test("observed pays a malus in visual only", () => {
+test("observed is a last time in visual only, without a malus", () => {
   const history = [{ id: "t00", outcome: "observed", date: "2026-10-11" }];
-  assert.ok(
-    rankSuggestionCandidates(pool.slice(0, 1), {
-      mode: "visual",
-      date: "2026-10-12",
-      history,
-    }).pool[0].previous.malus > 30,
-  );
+  const observed = rankSuggestionCandidates(pool.slice(0, 1), {
+    mode: "visual",
+    date: "2026-10-12",
+    history,
+  }).pool[0].previous;
+  assert.equal(observed.outcome, "observed");
+  assert.equal(observed.malus, 0);
   assert.equal(
     rankSuggestionCandidates(pool.slice(0, 1), {
       mode: "imaging",
@@ -139,47 +142,31 @@ test("observed pays a malus in visual only", () => {
     0,
   );
 });
-// Ten targets from 95 down to 86 and four of them done: the malus orders the
-// percentage minus the malus, the cross-product as long as it is 0.
+// Ten targets from 95 down to 86 and three of them done.
+// A target already done is no longer weighed down, so the order is the note's, done or not; each keeps its last time.
 const table = Array.from({ length: 10 }, (_, i) => candidate(`d${i}`, 95 - i));
 const tableHistory = [
-  // done yesterday, as good a night as tonight: 40 × 0.9975 → 39.9
   { id: "d0", outcome: "done", date: "2026-10-11", noteThen: 80 },
-  // done yesterday under a much worse sky: the malus is lifted altogether
   { id: "d1", outcome: "done", date: "2026-10-11", noteThen: 40 },
-  // done a year ago: 40 × 0.5^(365/270) = 15.7
   { id: "d2", outcome: "done", date: "2025-10-12", noteThen: 80 },
-  // abandoned: nothing
   { id: "d3", outcome: "abandoned", date: "2026-10-11" },
 ];
-test("a table of ten targets is ordered by the percentage minus the malus", () => {
+test("a table of ten targets, three done, keeps the order of the note", () => {
   const result = rankSuggestionCandidates(table, {
     date: "2026-10-12",
     noteNow: 80,
     history: tableHistory,
   });
-  const percentage = (item) =>
-    (100 * item.score.total) / item.score.max - item.malus;
-  assert.deepEqual(ids(result), [
-    "d1", // 94, malus 0
-    "d3", // 92
-    "d4", // 91
-    "d5", // 90
-    "d6", // 89
-    "d7", // 88
-    "d8", // 87
-    "d9", // 86
-    "d2", // 93 − 15.7 = 77.3
-    "d0", // 95 − 39.9 = 55.1
-  ]);
-  assert.equal(result.pool.find((item) => item.id === "d1").malus, 0);
-  assert.ok(
-    result.pool
-      .slice(1)
-      .every((item, i) => percentage(result.pool[i]) >= percentage(item)),
+  assert.deepEqual(
+    ids(result),
+    table.map((c) => c.id),
   );
+  assert.ok(result.pool.every((item) => !item.malus));
+  for (const id of ["d0", "d1", "d2"])
+    assert.equal(result.pool.find((item) => item.id === id).previous.malus, 0);
+  assert.equal(result.pool.find((item) => item.id === "d3").previous, null);
 });
-test("a done target with a high malus drops out of the first decade, one with malus 0 keeps its place", () => {
+test("a done target keeps its place in the first decade", () => {
   const history = [
     { id: "t00", outcome: "done", date: "2026-10-11", noteThen: 80 },
     { id: "t01", outcome: "done", date: "2026-10-11", noteThen: 30 },
@@ -190,10 +177,7 @@ test("a done target with a high malus drops out of the first decade, one with ma
     history,
   });
   const first = result.pool.filter((item) => item.tier === 1).map((c) => c.id);
-  assert.ok(!first.includes("t00"));
-  assert.equal(result.pool.find((item) => item.id === "t00").tier, 3);
-  assert.equal(first[0], "t01");
-  assert.deepEqual(first.slice(0, 3), ["t01", "t02", "t03"]);
+  assert.deepEqual(first.slice(0, 3), ["t00", "t01", "t02"]);
 });
 test("the continuing group and a request over the ticked targets are exempt", () => {
   const history = [{ id: "t00", outcome: "done", date: "2026-10-11" }];
@@ -214,9 +198,10 @@ test("the continuing group and a request over the ticked targets are exempt", ()
   });
   assert.deepEqual(ids(ticked), ["t00", "t01", "t02"]);
   // The last time is still reported, so a re-request keeps the line.
-  assert.ok(ticked.pool[0].previous.malus > 30);
+  assert.equal(ticked.pool[0].previous.outcome, "done");
+  assert.equal(ticked.pool[0].previous.malus, 0);
 });
-test("the seeded shuffle stays inside the decade and counts the malus", () => {
+test("the seeded shuffle keeps a done target in the first decade (no malus)", () => {
   const history = [{ id: "t00", outcome: "done", date: "2026-10-11" }];
   for (const seed of ["a", "b", "c", "d"]) {
     const result = rankSuggestionCandidates(pool, {
@@ -225,7 +210,7 @@ test("the seeded shuffle stays inside the decade and counts the malus", () => {
       seed,
     });
     assert.ok(
-      !result.pool
+      result.pool
         .filter((item) => item.tier === 1)
         .map((c) => c.id)
         .includes("t00"),

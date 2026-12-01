@@ -59,6 +59,7 @@
         "totalSeconds": 13140
       },
       "capture": {
+        "attachments": [],
         "byteSize": 100,
         "checks": {
           "automatic": null,
@@ -242,6 +243,7 @@
             "value": "M31, deux filtres"
           }
         },
+        "orientation": 0,
         "originalName": "m31-stack.jpg",
         "planId": null,
         "preview": false,

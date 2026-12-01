@@ -11,10 +11,87 @@ import {
   magnitudePluralCount,
 } from "./places-rules.js";
 import { durationText } from "portal/written-forms.js";
+import {
+  horizonSurveyOldMonthsAgo,
+  horizonSurveySummary,
+} from "portal/planner/horizon-mask.js";
 
 /** A message with its `{name}` placeholders filled. */
 export const placesText = (locale, key, values = {}) =>
   fillMessage(message(locale, key), values);
+
+/**
+ * « 2 nov. »: the day a horizon was surveyed, at the place (its zone when it
+ * has one).
+ */
+export function surveyDayLabel(locale, at, timeZone = "") {
+  const options = { day: "numeric", month: "short" };
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      ...options,
+      ...(timeZone ? { timeZone } : {}),
+    }).format(new Date(at));
+  } catch {
+    return new Intl.DateTimeFormat(locale, options).format(new Date(at));
+  }
+}
+
+/**
+ * Where a horizon comes from, in one line (HORIZON-PROVENANCE-01): « Relevé à
+ * la main le 2 nov. », or « Relevé automatique avec la monture le 12 nov. ·
+ * 12 panneaux · 34/36 secteurs sûrs » (the panels when there are some, the
+ * sectors when the survey was not by hand). `null` when nothing was
+ * surveyed. Same words as the phone's `placeHorizonSurveyLine`.
+ */
+export function horizonSurveyLine(locale, horizon, timeZone = "") {
+  const summary = horizonSurveySummary(horizon);
+  if (!summary) return null;
+  const date = surveyDayLabel(locale, summary.at, timeZone);
+  const head = placesText(
+    locale,
+    {
+      "auto-mount": "placeSurveyAutoMount",
+      "auto-telescope": "placeSurveyAutoTelescope",
+      "still-image": "placeSurveyStill",
+      "auto-hand": "placeSurveyAuto",
+    }[summary.method] ?? "placeSurveyManual",
+    { date },
+  );
+  return [
+    head,
+    ...(summary.panels > 0
+      ? [
+          placesText(
+            locale,
+            summary.panels === 1
+              ? "placeSurveyPanelsOne"
+              : "placeSurveyPanelsMany",
+            { count: summary.panels },
+          ),
+        ]
+      : []),
+    ...(summary.method !== "manual"
+      ? [
+          placesText(locale, "placeSurveySectorsSure", {
+            sure: summary.sure,
+            total: summary.total,
+          }),
+        ]
+      : []),
+  ].join(" · ");
+}
+
+/**
+ * « Horizon relevé il y a 20 mois », said (never blocking) when the survey of
+ * `horizon` is older than 18 months; `null` otherwise.
+ */
+export function horizonOldLine(locale, horizon, now = new Date()) {
+  const summary = horizonSurveySummary(horizon);
+  const months = summary ? horizonSurveyOldMonthsAgo(summary.at, now) : null;
+  return months === null
+    ? null
+    : placesText(locale, "placeSurveyOldMonths", { months });
+}
 
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
 

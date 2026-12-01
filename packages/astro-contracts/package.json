@@ -11,7 +11,8 @@
     "./change-signal": "./dist/change-signal.js",
     "./service-identity": "./dist/service-identity.js",
     "./locales": "./dist/locales.js",
-    "./legal-links": "./dist/legal-links.js"
+    "./legal-links": "./dist/legal-links.js",
+    "./offers": "./dist/offers.js"
   },
   "types": "./dist/index.d.ts",
   "scripts": {

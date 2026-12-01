@@ -86,6 +86,9 @@ const MOVEMENT_TYPES = new Set([
   "plan_edited",
   // GUIDED-EVENING-04: the guided evening's summary is a line of its own.
   "guided_evening",
+  // METEO-SESSION-01: the weather frozen in the session is read by the
+  // frise, never one report.
+  "weather_snapshot",
   ...DEVICE_EVENT_TYPES,
 ]);
 
@@ -220,6 +223,26 @@ const secondsOf = (value) => finite(value);
  * figures the service computed (the debriefing, then the events, then the
  * analysis of Astro Sync), the final photo, and the reports placed on it.
  */
+/**
+ * The ids of the captures of `target` online (`onlineTargets`, the main
+ * capture of the target first as the service orders them), found by the
+ * target's keys or by the capture the journal names; `[]` when none.
+ */
+export function capturesOfTarget(onlineTargets, target, keys) {
+  const entry = (onlineTargets ?? []).find(
+    (online) =>
+      (online?.targetId && keys.has(online.targetId)) ||
+      (target.captureId &&
+        (online?.captures ?? []).some(
+          (capture) => capture?.id === target.captureId,
+        )),
+  );
+  if (!entry?.targetId) return [];
+  return (entry.captures ?? [])
+    .filter((capture) => capture?.id && capture.mainImage !== null)
+    .map((capture) => capture.id);
+}
+
 export function sessionCards({
   targets = [],
   debriefSummary = null,
@@ -228,6 +251,10 @@ export function sessionCards({
   reports = [],
   steps = [],
   captureCards = {},
+  // « What is online for the night » (`GET /v1/sessions/{id}/online`'s
+  // `targets`): the captures of each target, its main one first
+  // (CAPTURES-SERIES-2: one capture per series of poses).
+  onlineTargets = [],
   titleOf = (id) => id,
   imported = false,
   unpromised = false,
@@ -299,7 +326,17 @@ export function sessionCards({
             .filter(Boolean);
     const first = own[0] ?? null;
     const last = own[own.length - 1] ?? null;
-    const card = captureCards[target.captureId] ?? null;
+    // Every capture of the target in the night, its main one first: the one
+    // the journal names when nothing is online.
+    const onlineIds = capturesOfTarget(onlineTargets, target, keys);
+    const captureIds = onlineIds.length
+      ? onlineIds
+      : target.captureId
+        ? [target.captureId]
+        : [];
+    const shownId = captureIds[0] ?? target.captureId ?? null;
+    const card =
+      captureCards[shownId] ?? captureCards[target.captureId] ?? null;
     // The exposure and the filter come from the steps of the night (Astro
     // Sync, or entered by hand), never from dividing the time by the frames.
     const ownSteps = steps.filter(
@@ -394,14 +431,19 @@ export function sessionCards({
       plannedShooting: unpromised ? null : (target.planned ?? null),
       measuredShooting:
         target.state === "removed" ? null : (target.measured ?? null),
-      captureId: target.captureId ?? null,
+      captureId: shownId,
       hasThumbnail: Boolean(target.thumbnailUrl),
       // A night of a private server's catalogue has the catalogue's picture.
       imageUrl:
         typeof target.imageUrl === "string" && target.imageUrl
           ? target.imageUrl
           : null,
-      capture: card ? { id: target.captureId, ...card } : null,
+      capture: card ? { id: shownId, ...card } : null,
+      // The other captures of the target (another series of poses), each
+      // with what its line draws; empty for a target of one capture.
+      otherCaptures: captureIds
+        .filter((id) => id !== shownId && captureCards[id])
+        .map((id) => ({ id, ...captureCards[id] })),
       reports: reports.filter(
         (report) => report.targetKey && keys.has(report.targetKey),
       ),
@@ -478,6 +520,9 @@ export function sessionFigures({ cards, fwhmPixels = null }) {
   };
 }
 
+/** How far from the night a report may be and still be drawn on its frise. */
+export const FRISE_REPORT_MARGIN = 6 * 3600_000;
+
 /**
  * The frise of a night, real: « Prévu » (one box per planned slot, a dashed
  * one for a target added in the field, drawn over the hours it was observed;
@@ -485,7 +530,13 @@ export function sessionFigures({ cards, fwhmPixels = null }) {
  * the pauses hatched) and the reports under the stretch of their target.
  * Instants are epoch milliseconds; `null` when there is nothing to draw.
  */
-export function sessionFrise({ cards, reports = [], windowStart, windowEnd }) {
+export function sessionFrise({
+  cards,
+  reports: allReports = [],
+  windowStart,
+  windowEnd,
+}) {
+  let reports = allReports;
   const planned = [];
   const runs = [];
   const gaps = [];
@@ -547,6 +598,25 @@ export function sessionFrise({ cards, reports = [], windowStart, windowEnd }) {
   const noTime = cards
     .filter((card) => card.noTimeTonight)
     .map((card) => card.label);
+  // What was written about the night long after it (a note typed at a late
+  // debriefing, days on) is not an event of the night: it stays in
+  // « Toute la nuit » and out of the frise, whose axis it would stretch
+  // over days.
+  const nightPoints = [
+    ...planned.flatMap((box) => [box.start, box.end]),
+    ...runs.flatMap((run) => [run.start, run.end]),
+    instantOf(windowStart),
+    instantOf(windowEnd),
+  ].filter((at) => at !== null);
+  const nightStart = nightPoints.length ? Math.min(...nightPoints) : null;
+  const nightEnd = nightPoints.length ? Math.max(...nightPoints) : null;
+  reports = reports.filter(
+    (report) =>
+      report.at === null ||
+      nightStart === null ||
+      (report.at >= nightStart - FRISE_REPORT_MARGIN &&
+        report.at <= nightEnd + FRISE_REPORT_MARGIN),
+  );
   const pauses = reports
     .filter((report) => report.kind === "pause" && report.until !== null)
     .map((report) => ({

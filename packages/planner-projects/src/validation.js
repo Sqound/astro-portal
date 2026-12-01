@@ -1,4 +1,7 @@
-import { normaliseHorizonMask } from "portal/planner/horizon-mask.js";
+import {
+  normaliseHorizonMask,
+  placeHorizonIdPattern,
+} from "portal/planner/horizon-mask.js";
 
 /**
  * The body of `PUT /v1/projects/{projectId}` (`project.schema.json`,
@@ -102,7 +105,7 @@ function place(value) {
   if (!plainObject(value)) refuse("A project needs a place.");
   onlyKeys(
     value,
-    ["name", "latitude", "longitude", "timeZone", "horizonMask"],
+    ["name", "latitude", "longitude", "timeZone", "horizonMask", "horizon"],
     "place",
   );
   const result = {
@@ -114,6 +117,22 @@ function place(value) {
     result.timeZone = text(value.timeZone, "place.timeZone", 100);
   if (value.horizonMask !== undefined)
     result.horizonMask = horizonMask(value.horizonMask);
+  // The one horizon of the place the project observes from
+  // (HORIZONS-01-MODEL), `{ id, name }`; absent on a project written before.
+  if (value.horizon !== undefined) {
+    if (!plainObject(value.horizon))
+      refuse("place.horizon must be { id, name }.");
+    onlyKeys(value.horizon, ["id", "name"], "place.horizon");
+    if (
+      typeof value.horizon.id !== "string" ||
+      !placeHorizonIdPattern.test(value.horizon.id)
+    )
+      refuse("place.horizon.id must be a horizon's id.");
+    result.horizon = {
+      id: value.horizon.id,
+      name: text(value.horizon.name, "place.horizon.name", 100),
+    };
+  }
   return result;
 }
 

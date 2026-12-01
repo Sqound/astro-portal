@@ -78,12 +78,15 @@ test("an empty draft of the night is filled by the quick plan, no refusal", asyn
   assert.equal(persisted.plans.length, 1);
   assert.ok(persisted.plans.every((p) => (p.items || []).length > 0));
 });
-test("an empty draft beside a plan that ran still refuses", async () => {
+// NIGHT-SEQ-1: a plan that ran no longer holds the night; the empty draft
+// beside it is filled as when it is alone.
+test("an empty draft beside a plan that ran is filled by the quick plan", async () => {
   const draft = { ...existing, id: "draft", items: [] };
   const ran = { ...existing, id: "ran", status: "executed" };
-  const { action, events } = fixture({ plans: [ran, draft] });
-  assert.notEqual((await action.create(selected)).kind, "merged");
-  assert.equal(events.length, 0);
+  const { action } = fixture({ plans: [ran, draft] });
+  const r = await action.create(selected);
+  assert.equal(r.kind, "merged");
+  assert.equal(r.plan.id, "draft");
 });
 test("another night never invokes exists", async () => {
   const { action } = fixture({ plans: [{ ...existing, date: "2026-10-15" }] });
@@ -193,7 +196,11 @@ test("web cards render merge then erase; the card of the offers comes last, only
   );
   assert.ok(!bare.includes('data-quick-plan-card="offers"'));
   assert.ok(!bare.includes("Voir les offres"));
-  assert.ok(bare.includes("Un seul plan par nuit."));
+  assert.ok(
+    bare.includes(
+      "Un seul plan à la fois par nuit\u00a0: un plan terminé libère la nuit.",
+    ),
+  );
   // A shell that sells draws its card after them, in its own words.
   registerPlannerExtension("planner.offers", {
     copy: (locale, key) =>
@@ -513,5 +520,34 @@ test("a plan made for another night than the one on screen is announced with its
   assert.equal(
     planMadeElsewhere({ kind: "created" }, "2026-10-14", "fr"),
     null,
+  );
+});
+
+test("a plan of one target reads « 1 cible », never « 1 cibles », in every language", () => {
+  const html = (locale, count) =>
+    renderToStaticMarkup(
+      createElement(PlanExistsCards, {
+        data: { ...renderData, count },
+        locale,
+      }),
+    );
+  assert.ok(html("fr", 1).includes("mer. 14 oct. · 1 cible<"));
+  assert.ok(html("fr", 4).includes("mer. 14 oct. · 4 cibles<"));
+  assert.ok(html("en", 1).includes("· 1 target<"));
+  assert.ok(!html("en", 1).includes("1 targets"));
+  for (const locale of Object.keys(quickPlanMessages))
+    for (const key of [
+      "planExistsSummaryOne",
+      "planExistsConfirmLocalOne",
+      "planExistsConfirmSyncOne",
+    ])
+      assert.equal(
+        typeof quickPlanMessages[locale][key],
+        "string",
+        `${locale}.${key}`,
+      );
+  assert.equal(
+    quickPlanMessage("fr", "planExistsConfirmLocalOne", { date: "14 nov." }),
+    "Le plan du 14 nov. et sa cible sont effacés de cet appareil. Les sessions déjà faites restent dans le Journal.",
   );
 });

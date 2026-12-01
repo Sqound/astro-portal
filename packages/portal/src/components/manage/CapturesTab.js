@@ -1,6 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Switch } from "./Switch.js";
+import { CaptureGalleriesZone, GalleryPickerDialog } from "./GalleryPicker.js";
+import {
+  changeSelection,
+  galleryFromSearch,
+  galleryQuery,
+  loadGallery,
+} from "./galleries-client.js";
+import { galleriesCopyFor } from "./galleries-copy.js";
+import { OPEN_MODE_OFFERED } from "../../private-gallery/offered-modes.js";
 import { WebConfirmDialog } from "portal/components/dialog/WebDialog.js";
 import { InfoButton } from "portal/components/dialog/InfoButton.js";
 import { LoadingState } from "portal/components/LoadingState.js";
@@ -34,6 +44,8 @@ import { PersonalSkyMap } from "../gallery/PersonalSkyMap.js";
 import { journalStatisticsHref } from "../sessions/journal-list-view.js";
 import { localizedTag, storedTag } from "../gallery/gallery-tags.js";
 import { CaptureAddDialog } from "./CaptureAddDialog.js";
+import { CaptureCompositeSheet } from "./CaptureCompositeSheet.js";
+import { COMPOSITE_MAX_IMAGES } from "../../captures/composite-layout.js";
 import { CaptureProgression } from "./CaptureProgression.js";
 import { useTargetsPicker } from "./TargetsPickerContext.js";
 import {
@@ -41,8 +53,14 @@ import {
   DeleteVariantDialog,
   DownloadOriginal,
   MainImageDialog,
+  SeparateDialog,
   mainChosenLine,
 } from "./CaptureVariants.js";
+import {
+  generatedTitleOf,
+  seriesLine,
+  seriesRoleOf,
+} from "../../captures/capture-series.js";
 import {
   captureChips,
   captureCounts,
@@ -66,16 +84,23 @@ import {
   changeCapture,
   changeImage,
   checkUpload,
+  deleteAttachment,
   deleteCapture,
   fileDigest,
   loadCapture,
   loadCaptures,
   readSkySolve,
+  seriesGesture,
   startSkySolve,
   syncCaptureAcquisition,
   uploadCapture,
 } from "./captures-client.js";
 import { astroSyncDownloadUrl } from "../../captures/astro-sync-link.js";
+import { astroSyncInviteOffered } from "../../captures/astro-sync-invite.js";
+import {
+  DeleteAttachmentDialog,
+  LinearFileZone,
+} from "./CaptureAttachments.js";
 import { managePath } from "./manage-copy.js";
 import { getManageSlot } from "../../manage/extensions.js";
 import {
@@ -179,6 +204,27 @@ const WarningIcon = (props) => (
 const UploadIcon = (props) => (
   <Icon {...props}>
     <path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14" />
+  </Icon>
+);
+/**
+ * The icon of « Pivoter à gauche » / « Pivoter à droite »: an arc of 240°
+ * (radius 9) continued by a straight stroke of 4.6 exactly on the tangent of
+ * the arc at its end (120°, the direction of the turn), whose end is the apex
+ * of an arrowhead. The geometry is **computed**, not drawn by eye
+ * (`icone-v2-geometry.mjs`, kept with the planche's sources): the head's axis
+ * is that tangent, its two branches are 5.4 long (30 % of the diameter) and
+ * make 35° each on either side of it — beside a straight line, so both are
+ * truly at the same distance from the stroke (3.097 each). The
+ * left icon is the exact horizontal mirror of the right one (about x = 12).
+ * Same stroke as the other icons (`Icon`: 1.9 of 24, round caps and joins);
+ * drawn at 16 px, the height of the label's capitals.
+ */
+const RotateIcon = ({ direction = "right", ...props }) => (
+  <Icon size={16} {...props}>
+    <g transform={direction === "left" ? "matrix(-1 0 0 1 24 0)" : undefined}>
+      <path d="M3.512 16.758A9 9 0 1 1 19.1 16.758L16.8 20.742" />
+      <path d="M21.694 18.46L16.8 20.742L16.329 15.362" />
+    </g>
   </Icon>
 );
 const ChevronIcon = (props) => (
@@ -562,6 +608,7 @@ function Thumbnail({ capture, copy, href, size = "row" }) {
       {capture.thumbnail || capture.preview ? (
         <img
           src={captureMediaPath(capture.id, {
+            turn: capture.orientation,
             thumbnail: Boolean(capture.thumbnail),
           })}
           alt=""
@@ -612,6 +659,14 @@ const SortIcon = (props) => (
     <path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3" />
   </Icon>
 );
+const GridIcon = (props) => (
+  <Icon {...props}>
+    <rect x="4" y="4" width="7" height="7" rx="1" />
+    <rect x="13" y="4" width="7" height="7" rx="1" />
+    <rect x="4" y="13" width="7" height="7" rx="1" />
+    <rect x="13" y="13" width="7" height="7" rx="1" />
+  </Icon>
+);
 
 /**
  * The two pills of a capture: its stage (« Brouillon » with a pencil,
@@ -660,6 +715,21 @@ export function CapturePills({ capture, copy }) {
   );
 }
 
+/**
+ * « Principale de la cible » / « Série secondaire » (CAPTURES-SERIES-2): the
+ * pill of a capture of a series of poses among the captures of its target in
+ * its session; nothing for a capture without a series.
+ */
+export function SeriesRolePill({ capture, copy }) {
+  const role = seriesRoleOf(capture);
+  if (!role) return null;
+  return (
+    <span className={`capture-series-pill is-${role}`} data-series-role={role}>
+      {role === "main" ? copy.seriesMain : copy.seriesSecondary}
+    </span>
+  );
+}
+
 function teamText(capture, copy) {
   const team = capture.state?.teamLine;
   if (!team || !copy.teamShort) return null;
@@ -672,12 +742,20 @@ function teamText(capture, copy) {
 export function cardWhen(capture, copy, locale) {
   const night = capture.detail?.night;
   if (!night) return copy.added(shortDay(capture.createdAt, locale));
+  // A capture of a series whose target has several (`targetIntegrationMinutes`
+  // present): its own time, and nothing — never the target's total — when its
+  // series does not say it (CAPTURES-SERIES-3).
+  const ownTime = capture.targetIntegrationMinutes !== undefined;
   return [
     copy.night(dayMonth(night, locale)),
     capture.integrationMinutes
       ? copy.integration(durationText(capture.integrationMinutes, locale))
-      : copy.integrationUnknown,
-  ].join(" · ");
+      : ownTime
+        ? null
+        : copy.integrationUnknown,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**
@@ -687,7 +765,39 @@ export function cardWhen(capture, copy, locale) {
  * the main image on the right, the team's line under them. No button and no
  * download on a card.
  */
-export function CaptureCard({ capture, copy, locale }) {
+/**
+ * Why a capture cannot be put on a composite, or `null`: no image yet, a
+ * file no gallery can show (a FITS, a camera's raw file) — the shared
+ * copy is what a composite is made of.
+ */
+export function compositeRefusal(capture, copy) {
+  if (capture.hasImage === false) return copy.compositeNoImage;
+  if (capture.showable === false) return copy.compositeNotShowable;
+  return null;
+}
+
+/**
+ * The captures « Tout sélectionner » keeps: those already chosen in their
+ * order, then the composable ones shown, in the list's order, sixteen at
+ * most.
+ */
+export function selectAllIds(chosen, shown, copy) {
+  const ids = [...chosen];
+  for (const capture of shown) {
+    if (ids.length >= COMPOSITE_MAX_IMAGES) break;
+    if (!ids.includes(capture.id) && !compositeRefusal(capture, copy))
+      ids.push(capture.id);
+  }
+  return ids;
+}
+
+/**
+ * A card of the list. `selection` (the list in « Composer une planche »)
+ * turns the card into a check box — `{ checked, reason, onToggle }`, a
+ * capture that cannot be composed greyed with its reason — instead of the
+ * link to the capture.
+ */
+export function CaptureCard({ capture, copy, locale, selection = null }) {
   const href = managePath(locale, "captures", capture.id);
   const { title, aliases } = cardTarget(capture, {
     personal: copy.personal,
@@ -701,13 +811,30 @@ export function CaptureCard({ capture, copy, locale }) {
     .join(" · ");
   const team = teamText(capture, copy);
   const tone = capture.state?.teamLine;
+  const Frame = selection ? "label" : "a";
+  const frame = selection
+    ? {
+        className: `capture-card-link is-selectable${selection.checked ? " is-selected" : ""}${selection.reason ? " is-disabled" : ""}`,
+      }
+    : { className: "capture-card-link", href };
   return (
     <li className="capture-card" data-capture-id={capture.id}>
-      <a className="capture-card-link" href={href}>
+      <Frame {...frame}>
+        {selection ? (
+          <input
+            type="checkbox"
+            className="capture-card-check"
+            checked={selection.checked}
+            disabled={Boolean(selection.reason)}
+            aria-label={copy.compositeSelect(title)}
+            onChange={() => selection.onToggle(capture)}
+          />
+        ) : null}
         <span className="capture-card-image">
           {capture.thumbnail || capture.preview ? (
             <img
               src={captureMediaPath(capture.id, {
+                turn: capture.orientation,
                 thumbnail: Boolean(capture.thumbnail),
               })}
               alt=""
@@ -725,6 +852,11 @@ export function CaptureCard({ capture, copy, locale }) {
             <span className="capture-card-kicker">{kicker}</span>
           ) : null}
           <strong className="capture-title">{title}</strong>
+          {capture.series ? (
+            <span className="capture-card-series" data-capture-series-line="">
+              {seriesLine(capture.series, locale)}
+            </span>
+          ) : null}
           {aliases ? (
             <span className="capture-card-aliases">{aliases}</span>
           ) : null}
@@ -752,9 +884,168 @@ export function CaptureCard({ capture, copy, locale }) {
               {team}
             </span>
           ) : null}
+          {selection?.reason ? (
+            <span className="capture-card-reason">{selection.reason}</span>
+          ) : null}
         </span>
-      </a>
+      </Frame>
     </li>
+  );
+}
+
+/**
+ * The bar of « Composer une planche » over the list: « 6 sélectionnées »,
+ * « sur 12 captures · 16 au plus », « Tout sélectionner » (tertiary),
+ * « Annuler » (link) in the zone of the selection; « Ajouter à une
+ * galerie » (secondary) and « Composer » (primary, from one capture) in the
+ * zone of the actions, at its right. On a phone's width it stays at the
+ * bottom of the screen (`portal.css`).
+ */
+export function CompositeSelectionBar({
+  count,
+  total,
+  copy,
+  actions,
+  addLabel = null,
+}) {
+  return (
+    <div
+      className="captures-select-bar"
+      role="region"
+      aria-label={copy.compositeOpen}
+    >
+      {/* Two zones (three levels of buttons per zone at most): the
+          selection at the left (the count, « Tout sélectionner », « Annuler »),
+          what is done with it at the right (« Ajouter à une galerie »,
+          « Composer »). */}
+      <section className="captures-select-choice">
+        <p className="captures-select-count" aria-live="polite">
+          <strong>{copy.compositeSelected(count)}</strong>{" "}
+          <span>{copy.compositeSelectedOf(total, COMPOSITE_MAX_IMAGES)}</span>
+        </p>
+        <button
+          type="button"
+          className="btn-tertiary captures-select-all"
+          disabled={count >= COMPOSITE_MAX_IMAGES}
+          onClick={actions.selectAll}
+        >
+          {copy.compositeSelectAll}
+        </button>
+        <button
+          type="button"
+          className="btn-link captures-select-cancel"
+          onClick={actions.cancelComposite}
+        >
+          {copy.cancel}
+        </button>
+      </section>
+      <section className="captures-select-actions">
+        {addLabel && actions.addToGallery ? (
+          <button
+            type="button"
+            className="btn-secondary captures-add-gallery"
+            disabled={count === 0}
+            onClick={actions.addToGallery}
+          >
+            {addLabel}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="btn-primary captures-compose"
+          disabled={count === 0}
+          onClick={actions.openComposite}
+        >
+          {copy.compositeCompose}
+        </button>
+      </section>
+    </div>
+  );
+}
+
+/**
+ * The bar of the choice of a selection's captures (« Choisir les captures »
+ * of a gallery, planche PA2): « 3 choisies sur 12 captures », « Tout
+ * sélectionner » (tertiary), « Enregistrer le choix » (primary), « Annuler »
+ * (link) — the bar of « Composer une planche », without its limit.
+ */
+export function GalleryChooseBar({ count, total, words, busy, actions }) {
+  return (
+    <div
+      className="captures-select-bar gallery-choose-bar"
+      role="region"
+      aria-label={words.chooseCaptures}
+    >
+      <p className="captures-select-count" aria-live="polite">
+        <strong>{words.chosenCount(count)}</strong>{" "}
+        <span>{words.chosenOf(total)}</span>
+      </p>
+      <div className="captures-select-actions">
+        <button
+          type="button"
+          className="btn-tertiary captures-select-all"
+          disabled={busy}
+          onClick={actions.selectAll}
+        >
+          {words.selectAll}
+        </button>
+        <button
+          type="button"
+          className="btn-primary gallery-choose-save"
+          disabled={busy}
+          onClick={actions.save}
+        >
+          {words.saveChoice}
+        </button>
+        <button
+          type="button"
+          className="btn-link captures-select-cancel"
+          disabled={busy}
+          onClick={actions.cancel}
+        >
+          {words.cancel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The head of the choice of a selection's captures: the way back to the
+ * gallery, its name in the title, what ticking does.
+ */
+export function GalleryChooseIntro({ name, words, backHref, failure = null }) {
+  return (
+    <div className="gallery-choose-intro">
+      <a className="btn-link capture-back gallery-back" href={backHref}>
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M19 12H5M11 6l-6 6 6 6" />
+        </svg>
+        {words.back}
+      </a>
+      <h2>{words.chooseTitle(name)}</h2>
+      <p className="account-muted">
+        {OPEN_MODE_OFFERED
+          ? `${words.chooseHelp} ${words.chooseHelpOpen}`
+          : words.chooseHelp}
+      </p>
+      {failure ? (
+        <p className="portal-name-error" role="alert">
+          {failure}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -944,7 +1235,14 @@ function StorageBytes({ line, copy, locale, offersHref }) {
  * Toutes », the labels and tags) and, at its end, the order, a tertiary of 36
  * px.
  */
-function CaptureFilters({ captures, copy, locale, filter, actions }) {
+function CaptureFilters({
+  captures,
+  copy,
+  locale,
+  filter,
+  actions,
+  composing = false,
+}) {
   const chips = captureChips(captures, locale);
   return (
     <div className="captures-tools">
@@ -972,6 +1270,19 @@ function CaptureFilters({ captures, copy, locale, filter, actions }) {
             </button>
           ))}
         </div>
+        {actions.startComposite ? (
+          <button
+            type="button"
+            className="btn-secondary captures-compose-start"
+            aria-pressed={composing}
+            onClick={
+              composing ? actions.cancelComposite : actions.startComposite
+            }
+          >
+            <GridIcon size={16} />
+            <span className="captures-compose-label">{copy.compositeOpen}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn-tertiary captures-sort"
@@ -1002,7 +1313,10 @@ function mapTargetOf(capture, copy, locale) {
   });
   const source = target?.designation || target?.name || title;
   const image = capture.thumbnail
-    ? captureMediaPath(capture.id, { thumbnail: true })
+    ? captureMediaPath(capture.id, {
+        thumbnail: true,
+        turn: capture.orientation,
+      })
     : null;
   return {
     id: capture.id,
@@ -1143,30 +1457,6 @@ export function CaptureTagsField({
 }
 
 /** A switch of the detail (« Rendre publique »). */
-function Switch({ id, label, checked, disabled, onChange, greyed = false }) {
-  return (
-    <label
-      className="space-calibration-switch capture-switch"
-      htmlFor={id}
-      data-greyed={greyed ? "" : undefined}
-    >
-      <span className="capture-switch-label">{label}</span>
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        aria-checked={checked}
-        aria-disabled={greyed ? "true" : undefined}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span className="space-calibration-track" aria-hidden="true">
-        <span />
-      </span>
-    </label>
-  );
-}
 
 /**
  * The two switches « Afficher la qualité en
@@ -1225,6 +1515,11 @@ function FileZone({
   readOnly = false,
 }) {
   const main = (capture.variants ?? []).find((image) => image.main) ?? null;
+  // The quarter turns of the whole capture; the dimensions are those of the
+  // file as it was sent, so the original's, never the turned view's.
+  const turn = [90, 180, 270].includes(capture.orientation)
+    ? capture.orientation
+    : 0;
   const facts = [
     capture.originalName,
     fileSize(capture.byteSize, locale),
@@ -1266,6 +1561,52 @@ function FileZone({
         title={copy.fileZone}
         body={copy.fileInfo}
       />
+      {readOnly ? null : (
+        <div
+          className="capture-zone-row capture-orientation"
+          role="group"
+          aria-label={copy.orientationTitle}
+        >
+          <h4 className="capture-zone-subtitle">{copy.orientationTitle}</h4>
+          <p className="capture-zone-hint">{copy.orientationHelp}</p>
+          <div className="capture-orientation-actions">
+            <button
+              type="button"
+              className="btn-tertiary"
+              disabled={busy}
+              onClick={() =>
+                actions.setOrientation(capture, (turn + 270) % 360)
+              }
+            >
+              <RotateIcon direction="left" />
+              {copy.rotateLeft}
+            </button>
+            <button
+              type="button"
+              className="btn-tertiary"
+              disabled={busy}
+              onClick={() => actions.setOrientation(capture, (turn + 90) % 360)}
+            >
+              <RotateIcon direction="right" />
+              {copy.rotateRight}
+            </button>
+            {turn ? (
+              <span className="capture-orientation-state">
+                {copy.orientationState(turn)}
+                {" · "}
+                <button
+                  type="button"
+                  className="btn-link"
+                  disabled={busy}
+                  onClick={() => actions.setOrientation(capture, 0)}
+                >
+                  {copy.orientationReset}
+                </button>
+              </span>
+            ) : null}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -1655,7 +1996,10 @@ export function SkySolutionZone({ capture, copy, locale, context, actions }) {
 export function CaptureDetailPhoto({ capture, title }) {
   const [loaded, setLoaded] = useState(false);
   const full = useRef(null);
-  const previewSource = captureMediaPath(capture.id, { preview: true });
+  const previewSource = captureMediaPath(capture.id, {
+    preview: true,
+    turn: capture.orientation,
+  });
   // The preview may have finished loading before this component hydrated.
   useEffect(() => {
     setLoaded(false);
@@ -1667,7 +2011,10 @@ export function CaptureDetailPhoto({ capture, title }) {
       {capture.thumbnail ? (
         <img
           className="capture-detail-waiting"
-          src={captureMediaPath(capture.id, { thumbnail: true })}
+          src={captureMediaPath(capture.id, {
+            thumbnail: true,
+            turn: capture.orientation,
+          })}
           alt={loaded ? "" : title}
           aria-hidden={loaded ? "true" : undefined}
           decoding="async"
@@ -1730,7 +2077,10 @@ export function CaptureDraftBanner({ capture, copy, context, actions }) {
 }
 
 function CaptureDetail({ capture, copy, locale, context, actions }) {
-  const title = captureTitle(capture, copy);
+  // A capture of a series of poses is named after its series (« M45 · 429 ×
+  // 30 s · 3 h 34 ») until its owner writes a title.
+  const generated = generatedTitleOf(capture, locale);
+  const title = generated ?? captureTitle(capture, copy);
   // The metadata's words, the open field, the read-only window.
   const meta = metadataCopyFor(locale);
   const readOnly = Boolean(context.readOnly);
@@ -1825,6 +2175,12 @@ function CaptureDetail({ capture, copy, locale, context, actions }) {
         meta={meta}
         locale={locale}
         fallback={title}
+        fromSeries={Boolean(generated)}
+        badge={
+          seriesRoleOf(capture) ? (
+            <SeriesRolePill capture={capture} copy={copy} />
+          ) : null
+        }
         {...editing}
       />
       <p className="capture-when">{when.join(" · ")}</p>
@@ -1832,6 +2188,18 @@ function CaptureDetail({ capture, copy, locale, context, actions }) {
         <p className="capture-when capture-public-since">{publicSince}</p>
       ) : null}
       <CapturePills capture={capture} copy={copy} />
+      {seriesRoleOf(capture) === "secondary" && !readOnly ? (
+        <div className="capture-actions capture-series-main-row">
+          <button
+            type="button"
+            className="btn-tertiary"
+            disabled={busy}
+            onClick={() => actions.setTargetMain?.(capture)}
+          >
+            {copy.seriesMakeMain}
+          </button>
+        </div>
+      ) : null}
       <CaptureSessionLine
         capture={capture}
         meta={meta}
@@ -1855,12 +2223,31 @@ function CaptureDetail({ capture, copy, locale, context, actions }) {
         {...editing}
       />
       {capture.hasImage === false ? (
-        <NoImageZone
-          copy={copy}
-          busy={busy}
-          readOnly={readOnly}
-          actions={actions}
-        />
+        <>
+          <NoImageZone
+            copy={copy}
+            busy={busy}
+            readOnly={readOnly}
+            actions={actions}
+          />
+          <StateZone
+            capture={capture}
+            copy={copy}
+            locale={locale}
+            context={context}
+            actions={actions}
+          />
+          <CaptureGalleriesZone
+            capture={capture}
+            locale={locale}
+            fetcher={actions.fetcher}
+            csrf={actions.csrf}
+            leaves={actions.leaves}
+            offersHref={context.offersHref}
+            portalMode={context.portalMode}
+            readOnly={context.readOnly}
+          />
+        </>
       ) : (
         <>
           <FileZone
@@ -1872,6 +2259,40 @@ function CaptureDetail({ capture, copy, locale, context, actions }) {
             actions={actions}
             busy={busy}
             readOnly={readOnly}
+          />
+          {/* The files attached to the capture (« Fichier linéaire »),
+              under « Fichier »: files to download, never images. */}
+          {(capture.attachments ?? []).map((attachment) => (
+            <LinearFileZone
+              key={attachment.id}
+              capture={capture}
+              attachment={attachment}
+              copy={copy}
+              locale={locale}
+              busy={busy}
+              readOnly={readOnly}
+              onDelete={actions.askDeleteAttachment}
+            />
+          ))}
+          {/* « État » comes right under « Fichier » and its attached files:
+              with sixteen images the switch « Rendre publique » was ten
+              screens below on a phone. */}
+          <StateZone
+            capture={capture}
+            copy={copy}
+            locale={locale}
+            context={context}
+            actions={actions}
+          />
+          <CaptureGalleriesZone
+            capture={capture}
+            locale={locale}
+            fetcher={actions.fetcher}
+            csrf={actions.csrf}
+            leaves={actions.leaves}
+            offersHref={context.offersHref}
+            portalMode={context.portalMode}
+            readOnly={context.readOnly}
           />
           <CaptureVariants
             capture={capture}
@@ -1889,13 +2310,6 @@ function CaptureDetail({ capture, copy, locale, context, actions }) {
           <CaptureProgression capture={capture} copy={copy} />
         </>
       )}
-      <StateZone
-        capture={capture}
-        copy={copy}
-        locale={locale}
-        context={context}
-        actions={actions}
-      />
       <CaptureMetadataZones
         capture={capture}
         meta={meta}
@@ -2133,8 +2547,10 @@ export function CapturesView({
   timeZone,
   now,
   offersHref = null,
+  portalMode = null,
 }) {
   const copy = capturesCopyFor(locale);
+  const galleryWords = galleriesCopyFor(locale);
   const page = state.list.page;
   const variantLimit = Number.isInteger(page?.storage?.variantLimit)
     ? page.storage.variantLimit
@@ -2151,6 +2567,7 @@ export function CapturesView({
     timeZone,
     now,
     offersHref,
+    portalMode,
     variantLimit,
     editingImage: state.editingImage ?? null,
     variantLine: state.variantLine ?? null,
@@ -2172,6 +2589,13 @@ export function CapturesView({
     solve: state.solve ?? null,
   };
   const dialog = state.dialog;
+  // « Choisir les captures » of a gallery: the selection being chosen.
+  const pick = state.pick?.status === "ready" ? state.pick : null;
+  // « Composer une planche »: the captures chosen, in the order they were.
+  const composeIds = state.compose?.ids ?? [];
+  const composeCaptures = composeIds
+    .map((id) => (page?.captures ?? []).find((capture) => capture.id === id))
+    .filter(Boolean);
   const target = (capture) =>
     capture.detail?.targets?.[0]?.designation || captureTitle(capture, copy);
   const dialogs = (
@@ -2217,6 +2641,16 @@ export function CapturesView({
           onConfirm={() => actions.useAsMain(dialog.capture, dialog.image)}
         />
       ) : null}
+      {dialog?.kind === "separate" ? (
+        <SeparateDialog
+          capture={dialog.capture}
+          copy={copy}
+          locale={locale}
+          busy={dialog.busy}
+          onCancel={actions.closeDialog}
+          onConfirm={() => actions.separateSeries(dialog.capture)}
+        />
+      ) : null}
       {dialog?.kind === "deleteVariant" ? (
         <DeleteVariantDialog
           capture={dialog.capture}
@@ -2227,6 +2661,43 @@ export function CapturesView({
           busy={dialog.busy}
           onCancel={actions.closeDialog}
           onConfirm={() => actions.deleteVariant(dialog.capture, dialog.image)}
+        />
+      ) : null}
+      {dialog?.kind === "deleteAttachment" ? (
+        <DeleteAttachmentDialog
+          attachment={dialog.attachment}
+          copy={copy}
+          locale={locale}
+          busy={dialog.busy}
+          onCancel={actions.closeDialog}
+          onConfirm={() =>
+            actions.deleteAttachment(dialog.capture, dialog.attachment)
+          }
+        />
+      ) : null}
+      {state.compose && state.addToGallery ? (
+        <GalleryPickerDialog
+          locale={locale}
+          fetcher={actions.fetcher}
+          csrf={actions.csrf}
+          leaves={actions.leaves}
+          captureIds={composeIds}
+          offersHref={offersHref}
+          portalMode={portalMode}
+          onClose={actions.closeAddToGallery}
+          onDone={actions.addedToGallery}
+        />
+      ) : null}
+      {state.compose?.open ? (
+        <CaptureCompositeSheet
+          captures={composeCaptures}
+          copy={copy}
+          locale={locale}
+          storage={page?.storage ?? null}
+          fetcher={actions.fetcher}
+          csrf={actions.csrf}
+          onClose={actions.closeComposite}
+          onKept={actions.compositeKept}
         />
       ) : null}
       {dialog?.kind === "add" ? (
@@ -2243,6 +2714,9 @@ export function CapturesView({
             uploadRefusalWords(outcome, copy, file)
           }
           offersHref={offersHref}
+          astroSyncInvite={
+            !dialog.initial && astroSyncInviteOffered(page ?? null)
+          }
           onClose={actions.closeDialog}
           onAdded={actions.added}
           initial={dialog.initial ?? null}
@@ -2465,13 +2939,47 @@ export function CapturesView({
           </InfoButton>
         </div>
       ) : null}
+      {pick ? (
+        <GalleryChooseIntro
+          name={pick.name}
+          words={{ ...galleryWords, back: galleryWords.back }}
+          backHref={managePath(locale, "portal")}
+          failure={pick.failure}
+        />
+      ) : null}
       {captures.length ? (
         <CaptureFilters
           captures={captures}
           copy={copy}
           locale={locale}
           filter={filter}
-          actions={actions}
+          actions={pick ? { ...actions, startComposite: null } : actions}
+          composing={Boolean(state.compose)}
+        />
+      ) : null}
+      {captures.length && pick && view === "list" ? (
+        <GalleryChooseBar
+          count={pick.ids.size}
+          total={shown.length}
+          words={{ ...galleryWords, selectAll: copy.compositeSelectAll }}
+          busy={pick.busy}
+          actions={{
+            selectAll: () => actions.pickAll(shown),
+            save: actions.savePick,
+            cancel: actions.cancelPick,
+          }}
+        />
+      ) : null}
+      {captures.length && state.compose && !pick && view === "list" ? (
+        <CompositeSelectionBar
+          count={composeIds.length}
+          total={shown.length}
+          copy={copy}
+          addLabel={galleryWords.addToGallery}
+          actions={{
+            ...actions,
+            selectAll: () => actions.selectComposite(shown),
+          }}
         />
       ) : null}
       {captures.length ? (
@@ -2548,6 +3056,26 @@ export function CapturesView({
                 capture={capture}
                 copy={copy}
                 locale={locale}
+                selection={
+                  pick
+                    ? {
+                        checked: pick.ids.has(capture.id),
+                        reason: null,
+                        onToggle: actions.togglePick,
+                      }
+                    : state.compose
+                      ? {
+                          checked: composeIds.includes(capture.id),
+                          reason:
+                            compositeRefusal(capture, copy) ??
+                            (composeIds.length >= COMPOSITE_MAX_IMAGES &&
+                            !composeIds.includes(capture.id)
+                              ? copy.compositeLimit(COMPOSITE_MAX_IMAGES)
+                              : null),
+                          onToggle: actions.toggleComposite,
+                        }
+                      : null
+                }
               />
             ))}
           </ul>
@@ -2556,7 +3084,10 @@ export function CapturesView({
           ) : null}
         </>
       )}
-      {captures.length && state.list.status !== "failed" ? (
+      {captures.length &&
+      state.list.status !== "failed" &&
+      !state.compose &&
+      !pick ? (
         <CapturesFooter>{addButton}</CapturesFooter>
       ) : null}
       {dialogs}
@@ -2694,6 +3225,7 @@ export function CapturesTab({
   navigate = (path) => window.location.assign(path),
   timeZone,
   offersHref = null,
+  portalMode = null,
 }) {
   const copy = capturesCopyFor(locale);
   const wide = useWide();
@@ -2709,6 +3241,13 @@ export function CapturesTab({
     syncNote: null,
     filter: { chip: "", query: "", oldestFirst: false },
     view: "list",
+    // « Composer une planche »: `{ ids, open }` while the list selects.
+    compose: null,
+    // « Ajouter à une galerie » over the captures of « Composer ».
+    addToGallery: false,
+    // « Choisir les captures » of a gallery (`?gallery=…&choose=1`):
+    // `{ status, id, name, ids, initial, busy, failure, backHref }`.
+    pick: null,
     editingImage: null,
     variantLine: null,
     solve: null,
@@ -2726,6 +3265,35 @@ export function CapturesTab({
       unmounted.current = true;
       for (const timer of timers.current) clearTimeout(timer);
     };
+  }, []);
+
+  // The choice of a selection's captures, named by the address.
+  useEffect(() => {
+    if (captureId || typeof window === "undefined") return;
+    const asked = galleryFromSearch(window.location.search);
+    if (!asked?.choose || asked.id === "new") return;
+    const backHref = `${managePath(locale, "portal")}${galleryQuery(asked.id)}`;
+    void (async () => {
+      const outcome = await loadGallery(fetcher, asked.id);
+      if (unmounted.current || leaves(outcome)) return;
+      if (outcome.kind !== "ok" || outcome.gallery.content !== "selection")
+        return;
+      const initial = new Set(outcome.selection ?? []);
+      patch({
+        pick: {
+          status: "ready",
+          id: outcome.gallery.id,
+          name: outcome.gallery.name || galleriesCopyFor(locale).unnamed,
+          ids: new Set(initial),
+          initial,
+          busy: false,
+          failure: null,
+          backHref,
+        },
+      });
+    })();
+    // Once, at the opening of the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadList = useCallback(async () => {
@@ -2890,6 +3458,26 @@ export function CapturesTab({
     return outcome;
   }
 
+  /** A gesture of the series of poses: the capture, then the list again. */
+  async function seriesWrite(capture, gesture) {
+    patch({ busy: capture.id, failure: null });
+    const outcome = await seriesGesture(fetcher, {
+      id: capture.id,
+      gesture,
+      locale,
+      csrf: csrf(),
+    });
+    if (leaves(outcome)) return;
+    patch({ busy: null, dialog: null });
+    if (outcome.kind === "ok") {
+      replace(outcome.capture);
+      await reload();
+    } else if (outcome.kind === "refused" || outcome.kind === "not-found")
+      await reload();
+    else patch({ failure: copy.changeFailed });
+    return outcome;
+  }
+
   const actions = {
     fetcher,
     csrf,
@@ -2906,6 +3494,115 @@ export function CapturesTab({
         filter: { ...current.filter, ...changes },
       })),
     setView: (view) => patch({ view }),
+    // « Composer une planche »: the list selects, in the order of the
+    // touches, sixteen at most; the sheet opens on the selection and, when
+    // closed, gives the list back as it was.
+    startComposite: () => patch({ compose: { ids: [], open: false } }),
+    cancelComposite: () => patch({ compose: null, addToGallery: false }),
+    addToGallery: () => patch({ addToGallery: true }),
+    closeAddToGallery: () => patch({ addToGallery: false }),
+    addedToGallery: () => patch({ addToGallery: false, compose: null }),
+    togglePick: (capture) =>
+      setState((current) => {
+        if (!current.pick) return current;
+        const ids = new Set(current.pick.ids);
+        if (ids.has(capture.id)) ids.delete(capture.id);
+        else ids.add(capture.id);
+        return { ...current, pick: { ...current.pick, ids } };
+      }),
+    pickAll: (shown) =>
+      setState((current) =>
+        current.pick
+          ? {
+              ...current,
+              pick: {
+                ...current.pick,
+                ids: new Set([
+                  ...current.pick.ids,
+                  ...shown.map((capture) => capture.id),
+                ]),
+              },
+            }
+          : current,
+      ),
+    cancelPick: () => {
+      if (state.pick) navigate(state.pick.backHref);
+    },
+    savePick: async () => {
+      const pick = state.pick;
+      if (!pick) return;
+      const add = [...pick.ids].filter((id) => !pick.initial.has(id));
+      const remove = [...pick.initial].filter((id) => !pick.ids.has(id));
+      setState((current) => ({
+        ...current,
+        pick: { ...current.pick, busy: true, failure: null },
+      }));
+      // 500 captures a call at most, on each side.
+      for (
+        let start = 0;
+        start < Math.max(add.length, remove.length);
+        start += 500
+      ) {
+        const outcome = await changeSelection(fetcher, {
+          id: pick.id,
+          add: add.slice(start, start + 500),
+          remove: remove.slice(start, start + 500),
+          csrf: csrf(),
+        });
+        if (unmounted.current || leaves(outcome)) return;
+        if (outcome.kind !== "ok") {
+          setState((current) => ({
+            ...current,
+            pick: {
+              ...current.pick,
+              busy: false,
+              failure: galleriesCopyFor(locale).changeFailed,
+            },
+          }));
+          return;
+        }
+      }
+      navigate(pick.backHref);
+    },
+    toggleComposite: (capture) =>
+      setState((current) => {
+        if (!current.compose) return current;
+        const { ids } = current.compose;
+        const next = ids.includes(capture.id)
+          ? ids.filter((id) => id !== capture.id)
+          : ids.length < COMPOSITE_MAX_IMAGES &&
+              !compositeRefusal(capture, copy)
+            ? [...ids, capture.id]
+            : ids;
+        return { ...current, compose: { ...current.compose, ids: next } };
+      }),
+    selectComposite: (shown) =>
+      setState((current) =>
+        current.compose
+          ? {
+              ...current,
+              compose: {
+                ...current.compose,
+                ids: selectAllIds(current.compose.ids, shown, copy),
+              },
+            }
+          : current,
+      ),
+    openComposite: () =>
+      setState((current) =>
+        current.compose?.ids.length
+          ? { ...current, compose: { ...current.compose, open: true } }
+          : current,
+      ),
+    closeComposite: () =>
+      setState((current) =>
+        current.compose
+          ? { ...current, compose: { ...current.compose, open: false } }
+          : current,
+      ),
+    // A composite kept as a capture: the list is read again behind the
+    // sheet, which says so and links to it.
+    compositeKept: () => void loadList(),
     openAdd: () =>
       patch({
         dialog: { kind: "add", busy: false },
@@ -3000,6 +3697,11 @@ export function CapturesTab({
     },
     async saveTags(capture, tags) {
       await write(capture, { tags });
+    },
+    // « Pivoter à gauche » / « Pivoter à droite » / « Revenir à
+    // l'orientation d'origine » (`PATCH { orientation }`).
+    async setOrientation(capture, orientation) {
+      await write(capture, { orientation });
     },
     // The choice « Afficher le plate solving » (`PATCH { skyAnnotations }`).
     async setSkyAnnotations(capture, shown) {
@@ -3166,6 +3868,22 @@ export function CapturesTab({
         },
       );
     },
+    // « Une capture par série » (CAPTURES-SERIES-2): the owner's choice of
+    // the main capture of the target, « Séparer par série », « Regrouper ».
+    // The list is read again after each: captures appear, leave or change
+    // their pill.
+    async setTargetMain(capture) {
+      await seriesWrite(capture, "target-main");
+    },
+    askSeparate: (capture) =>
+      patch({ dialog: { kind: "separate", capture, busy: false } }),
+    async separateSeries(capture) {
+      dialogBusy();
+      await seriesWrite(capture, "separate");
+    },
+    async regroupSeries(capture) {
+      await seriesWrite(capture, "regroup");
+    },
     askDeleteVariant: (image) =>
       patch({
         dialog: {
@@ -3180,6 +3898,32 @@ export function CapturesTab({
       await writeImage(capture, image, null, {
         after: () => patch({ editingImage: null, variantLine: null }),
       });
+    },
+    askDeleteAttachment: (attachment) =>
+      patch({
+        dialog: {
+          kind: "deleteAttachment",
+          capture: state.detail.capture,
+          attachment,
+          busy: false,
+        },
+      }),
+    // « Supprimer ce fichier »: the capture comes back without it.
+    async deleteAttachment(capture, attachment) {
+      dialogBusy();
+      patch({ busy: capture.id, failure: null });
+      const outcome = await deleteAttachment(fetcher, {
+        id: capture.id,
+        attachmentId: attachment.id,
+        locale,
+        csrf: csrf(),
+      });
+      if (leaves(outcome)) return;
+      patch({ busy: null, dialog: null });
+      if (outcome.kind === "ok") replace(outcome.capture);
+      else if (outcome.kind === "refused" || outcome.kind === "not-found")
+        await reload();
+      else patch({ failure: copy.changeFailed });
     },
     chooseVariantFile: () => variantInput.current?.click(),
     async remove(capture) {
@@ -3285,6 +4029,7 @@ export function CapturesTab({
         wide={wide}
         timeZone={timeZone}
         offersHref={offersHref}
+        portalMode={portalMode}
       />
       {captureId ? (
         <input

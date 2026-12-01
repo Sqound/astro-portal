@@ -443,6 +443,12 @@ const targetOf = (fields) => ({
   // debriefing); `null` when none was declared.
   passages: fields.passages ?? null,
   // Omitted while there is nothing to say.
+  ...(fields.redo
+    ? {
+        redo: true,
+        ...(fields.redoReason ? { redoReason: fields.redoReason } : {}),
+      }
+    : {}),
   ...(fields.planned ? { planned: fields.planned } : {}),
   ...(fields.measured ? { measured: fields.measured } : {}),
 });
@@ -486,6 +492,7 @@ export function buildSessionTargets({
   steps = [],
   layer = null,
   guidingLosses = null,
+  captureTargets = [],
   labels = new Map(),
   captures = [],
 }) {
@@ -624,6 +631,12 @@ export function buildSessionTargets({
       label: labelOf(key, item),
       planItemId: item.id,
       state: removed ? "removed" : "planned",
+      ...(!removed && adjustment?.redo === true
+        ? {
+            redo: true,
+            redoReason: adjustment.redoReason ?? null,
+          }
+        : {}),
       outcome,
       reason:
         outcome === "skipped"
@@ -732,6 +745,9 @@ export function buildSessionTargets({
         timesOfEvents.get(added.targetId)?.finishedAt ??
         null,
       ...exposureOf(stepsOf, added.exposureSeconds),
+      ...(added.redo === true
+        ? { redo: true, redoReason: added.redoReason ?? null }
+        : {}),
     };
     // The declared figures replace those the events gave for the same target.
     byKey.set(added.targetId, targetOf(fields));
@@ -753,6 +769,14 @@ export function buildSessionTargets({
   for (const key of namedByNight.map(text).filter(Boolean))
     if (!byKey.has(key))
       add({ targetId: key, label: labelOf(key), state: "added" });
+  // The targets of the captures filed under a night without a plan (an image
+  // attached to a night made by an earlier upload): the night names them too.
+  // A plan's night keeps its own list, whose items may name the same target
+  // by another identifier.
+  if (!plan)
+    for (const key of captureTargets.map(text).filter(Boolean))
+      if (!byKey.has(key))
+        add({ targetId: key, label: labelOf(key), state: "added" });
 
   const sourceKeys = [...byKey.keys()];
 

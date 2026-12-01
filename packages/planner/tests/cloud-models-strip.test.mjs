@@ -127,19 +127,31 @@ test("one model answering says no disagreement, and models that agree neither", 
   assert.equal(modelsDisagreementNote({ cloud: 5 }, "fr"), null);
 });
 
-test("the verdict card of « Cette nuit » says « incertaine » only when the verdict is", async () => {
+test("the verdict card of « Cette nuit » carries the small sign only when the models split", async () => {
   const { tonightVerdictWords } = await import("planner/tonight-words.js");
   const at = (value) => String(value);
   const ready = { level: "excellent", score: 88, kind: "excellent" };
-  const tagged = tonightVerdictWords(
-    { ...ready, uncertain: true },
-    { locale: "fr", at },
-  );
-  assert.equal(tagged.uncertain, true);
-  assert.equal(tagged.uncertainWord, "incertaine");
-  assert.match(tagged.uncertainInfo, /vérifiez le ciel/);
+  const split = {
+    ...ready,
+    uncertain: true,
+    outlook: {
+      direction: "worse",
+      usable: 3,
+      models: 4,
+      low: { model: "icon_seamless", score: 40 },
+      high: { model: "jma_seamless", score: 92 },
+    },
+  };
+  const tagged = tonightVerdictWords(split, { locale: "fr", at });
+  // The old word and its tooltip are gone.
+  assert.equal("uncertain" in tagged, false);
+  assert.equal("uncertainWord" in tagged, false);
+  assert.equal(tagged.sigil.label, "Note incertaine. Ouvrir l’explication");
+  // The old flag alone (no outlook) draws nothing.
   assert.equal(
-    tonightVerdictWords(ready, { locale: "fr", at }).uncertain,
-    false,
+    tonightVerdictWords({ ...ready, uncertain: true }, { locale: "fr", at })
+      .sigil,
+    null,
   );
+  assert.equal(tonightVerdictWords(ready, { locale: "fr", at }).sigil, null);
 });

@@ -72,9 +72,9 @@ export async function archiveProject({ id, revision }) {
 // and `GET /api/v1/projects?sessionId=|planId=`. Reading never needs a
 // capability; the writes answer `403 multi_night_not_active` without
 // "Planification avancée" (`planner.mosaic`; the
-// error carries `code` and `capability`). Only the integrations of a plan
-// and its image stay under "Synchronisation avancée+"
-// (`analysis.progression`, MultiNightIntegrations.js).
+// error carries `code` and `capability`). The integrations of a plan and its
+// final image read the same right (MultiNightIntegrations.js); only the
+// intermediate images (the progression) are "Synchronisation avancée+".
 
 /** The right of the gestures on a plan: attach, detach, create from nights. */
 export const PLANNING_CAPABILITY = "planner.mosaic";
@@ -180,6 +180,30 @@ export async function listProjectsOf({ sessionId = null, planId = null }) {
   );
 }
 
+// How many plans' nights are read at once.
+const NIGHTS_AT_ONCE = 4;
+// A night's read that fails for a reason that may pass (the service busy or
+// out of reach: no answer, or a 5xx) is tried again after these delays; an
+// answer that is final (a 4xx) is not.
+const NIGHT_READ_RETRY_DELAYS_MS = [250, 750];
+const pauseFor = (milliseconds) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+async function readNightDetail(sessionId) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await parse(
+        await requestJson(`/api/v1/sessions/${encodeURIComponent(sessionId)}`),
+        "session_read_failed",
+      );
+    } catch (error) {
+      const final = typeof error?.status === "number" && error.status < 500;
+      if (final || attempt >= NIGHT_READ_RETRY_DELAYS_MS.length) throw error;
+      await pauseFor(NIGHT_READ_RETRY_DELAYS_MS[attempt]);
+    }
+  }
+}
+
 /**
  * The summaries of the debriefed nights of the planner's plans, by planner
  * plan id: the space's plans give each plan's server id, its session gives
@@ -187,8 +211,17 @@ export async function listProjectsOf({ sessionId = null, planId = null }) {
  * none.
  */
 export async function loadNightSummaries(plannerPlanIds) {
+  return (await readNightSummaries(plannerPlanIds)).summaries;
+}
+
+/**
+ * `loadNightSummaries` and, with it, the planner plans whose night could not
+ * be read (after the retries) and whose summary no other session gave:
+ * their state is unknown, which is not "not debriefed".
+ */
+export async function readNightSummaries(plannerPlanIds) {
   const wanted = new Set(plannerPlanIds);
-  if (!wanted.size) return {};
+  if (!wanted.size) return { summaries: {}, unread: [] };
   const plans =
     (await parse(await requestJson("/api/v1/plans"), "plan_list_failed"))
       ?.plans || [];
@@ -197,7 +230,7 @@ export async function loadNightSummaries(plannerPlanIds) {
       .filter((plan) => wanted.has(plan?.payload?.id))
       .map((plan) => [plan.id, plan.payload.id]),
   );
-  if (!plannerIdOf.size) return {};
+  if (!plannerIdOf.size) return { summaries: {}, unread: [] };
   const sessions = [];
   let since = null;
   for (let page = 0; page < 20; page += 1) {
@@ -212,22 +245,57 @@ export async function loadNightSummaries(plannerPlanIds) {
     if (data.nextSince === since) break;
     since = data.nextSince;
   }
-  const summaries = {};
-  for (const session of sessions) {
+  // The sessions of each plan, in the order of the list: the first that has a
+  // summary gives the plan's, and the next ones of that plan are not read.
+  // The plans are read a few at once (one after the other, a space made as
+  // many round trips in a row as it has nights); the summaries are then
+  // filed in the order the list reaches them, as when read in a row.
+  const sessionsOfPlan = new Map();
+  sessions.forEach((session, index) => {
     const plannerId = plannerIdOf.get(session?.planId);
-    if (!plannerId || summaries[plannerId]) continue;
-    try {
-      const detail = await parse(
-        await requestJson(`/api/v1/sessions/${encodeURIComponent(session.id)}`),
-        "session_read_failed",
-      );
-      const summary = detail?.debriefSummary ?? detail?.session?.debriefSummary;
-      if (summary) summaries[plannerId] = summary;
-    } catch {
-      // A night whose session cannot be read counts as not debriefed.
+    if (!plannerId) return;
+    if (!sessionsOfPlan.has(plannerId)) sessionsOfPlan.set(plannerId, []);
+    sessionsOfPlan.get(plannerId).push({ session, index });
+  });
+  const plansToRead = [...sessionsOfPlan.entries()];
+  const found = [];
+  const failed = new Set();
+  let next = 0;
+  const reader = async () => {
+    while (next < plansToRead.length) {
+      const [plannerId, entries] = plansToRead[next];
+      next += 1;
+      for (const { session, index } of entries) {
+        try {
+          const detail = await readNightDetail(session.id);
+          const summary =
+            detail?.debriefSummary ?? detail?.session?.debriefSummary;
+          if (summary) {
+            found.push({ plannerId, index, summary });
+            break;
+          }
+        } catch (error) {
+          // A final answer (the session is gone) is a night without
+          // summary; a read that kept failing leaves the night unknown.
+          if (!(typeof error?.status === "number" && error.status < 500))
+            failed.add(plannerId);
+        }
+      }
     }
-  }
-  return summaries;
+  };
+  await Promise.all(
+    Array.from(
+      { length: Math.min(NIGHTS_AT_ONCE, plansToRead.length) },
+      reader,
+    ),
+  );
+  const summaries = {};
+  for (const { plannerId, summary } of found.sort((a, b) => a.index - b.index))
+    summaries[plannerId] = summary;
+  return {
+    summaries,
+    unread: [...failed].filter((plannerId) => !(plannerId in summaries)),
+  };
 }
 
 // ------------------------------------------------------------------ store
@@ -236,6 +304,7 @@ let state = {
   status: "idle", // idle | loading | ready | error
   projects: [],
   summaries: {},
+  unreadNights: [],
   summariesKey: "",
   notice: null,
   nightsVersion: 0,
@@ -274,9 +343,21 @@ export async function loadSummaries(plannerPlanIds) {
   if (!key || key === state.summariesKey) return;
   emit({ summariesKey: key });
   try {
-    emit({ summaries: await loadNightSummaries(plannerPlanIds) });
+    const { summaries, unread } = await readNightSummaries(plannerPlanIds);
+    // A night that could not be read is shown unknown, and the next call
+    // reads the set again instead of trusting this one.
+    emit({
+      summaries,
+      unreadNights: unread,
+      ...(unread.length ? { summariesKey: "" } : {}),
+    });
   } catch {
-    // Without them, the nights read as not debriefed yet.
+    // Without them the nights are unknown, not "to debrief": the next call
+    // tries again.
+    emit({
+      summariesKey: "",
+      unreadNights: [...plannerPlanIds],
+    });
   }
 }
 
@@ -357,6 +438,7 @@ export function resetMultiNightStore(patch = {}) {
     status: "idle",
     projects: [],
     summaries: {},
+    unreadNights: [],
     summariesKey: "",
     notice: null,
     nightsVersion: 0,

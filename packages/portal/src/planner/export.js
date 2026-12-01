@@ -146,7 +146,7 @@ export function planCalendarIcs({
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Sqound//PlanAstro Observation planner//EN",
+    "PRODID:-//Sqound//OmnAstro Observation planner//EN",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
     `UID:${icalEscape(`astro-portal-${plan.id}`)}`,
@@ -181,7 +181,7 @@ export function weatherReminderIcs({
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Sqound//PlanAstro Weather reminder//EN",
+    "PRODID:-//Sqound//OmnAstro Weather reminder//EN",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
     `UID:${icalEscape(`astro-portal-weather-${plan.id}`)}`,

@@ -98,6 +98,20 @@ export const visualStructureByDesignation = Object.freeze({
   }),
 });
 
+// 3. The targets whose catalogue magnitude and size are not the nebula's
+//    (TARGET-VISIBILITY-02, emptied by CATALOGUE-DATA-03). An emission nebula
+//    catalogued with its embedded cluster carried the cluster's magnitude and
+//    size (NGC 2175: 6.8 mag and 5.4', the cluster's, around a nebula of
+//    40 x 30'), and this table read it at a linked size and never said it
+//    « suitable » (`dataUncertain`). The library now gives such a nebula its
+//    own size (Sharpless, LBN) and no magnitude (`apparentSizeSource`,
+//    `magnitudeWithheld`: `scripts/nebula-own-measures.mjs`), so the second
+//    guard of the verdict (a diffuse target without a magnitude is never
+//    visible, `targetPreviewVerdictTier`) says it and the table has no entry.
+//    It stays, empty and identical in the phone's port, for a target whose
+//    data cannot be corrected at the source.
+export const visualDataLinkByDesignation = Object.freeze({});
+
 // The gain of each family, in magnitudes of contrast, by kind of target
 // (`visualFilterTargetKind`). Families absent count for 0.
 export const visualFilterGains = Object.freeze({
@@ -255,4 +269,16 @@ export function visualFilterFamiliesByGain(target) {
     .sort((a, b) => b.gain - a.gain || a.index - b.index)
     .map((entry) => entry.family);
   return helping.length ? helping : null;
+}
+
+/**
+ * The link of `target` whose catalogue magnitude and size are an embedded
+ * cluster's (`visualDataLinkByDesignation`), `null` for any other.
+ */
+export function visualDataLink(target) {
+  for (const key of designationsOf(target)) {
+    const entry = visualDataLinkByDesignation[key];
+    if (entry) return entry;
+  }
+  return null;
 }

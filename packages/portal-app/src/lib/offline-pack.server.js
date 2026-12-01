@@ -11,12 +11,16 @@ import {
   targetTextsImported,
 } from "./target-library.server.js";
 import { yieldToEventLoop } from "./cooperative.server.js";
+import { startRouteTrace } from "./slow-route-log.server.js";
 import { installedSolveCatalogue } from "./solve-catalogue.server.js";
+import { installedPlaceNames } from "./place-names.server.js";
 import { installedCameraCatalogue } from "./camera-catalogue.server.js";
 import { installedReadAloud } from "./read-aloud.server.js";
 import { installedBaseMap } from "./base-map.server.js";
 import { installedTargetTexts } from "./target-texts-pack.server.js";
+import { installedTargetPhotos } from "./target-photos-pack.server.js";
 import { skyQualityRasterDirectory } from "portal/planner/sky-quality.server.js";
+import { createTtlMemo } from "portal/ttl-memo.js";
 import {
   skyTileMirror,
   skyTileMirrorEnabled,
@@ -143,7 +147,27 @@ async function skyQualityInputs() {
  * files, `mirror.js`'s `tierState`). The catalogue itself is never loaded
  * here.
  */
-async function offlinePackProbe() {
+async function offlinePackProbe({ fresh = false } = {}) {
+  return probeMemo.get("probe", computedOfflinePackProbe, { fresh });
+}
+
+/**
+ * The probe is some sixty `stat`s of a share on a service that bills each
+ * one, so it is kept for half a minute (`ASTRO_PORTAL_FILE_CHECK_CACHE_MS`
+ * overrides it) and shared by the requests that arrive meanwhile: a file
+ * replaced on the disk is seen at the latest when it expires. A caller that
+ * must compare against the disk as it is now (what a computation was
+ * started from, then what it ended on) asks for `fresh`, which also
+ * becomes what the following requests are given.
+ */
+const probeMemo = createTtlMemo({ maxEntries: 1 });
+
+/** Forgets the kept probe (tests). */
+export function forgetOfflinePackProbe() {
+  probeMemo.forget();
+}
+
+async function computedOfflinePackProbe() {
   const config = await portalConfig();
   const mirrorEnabled = skyTileMirrorEnabled();
   const [
@@ -155,6 +179,8 @@ async function offlinePackProbe() {
     baseMap,
     targetTexts,
     readAloud,
+    targetPhotos,
+    placeNames,
   ] = await Promise.all([
     catalogueFingerprint(),
     skyQualityInputs(),
@@ -164,6 +190,8 @@ async function offlinePackProbe() {
     installedBaseMap(),
     installedTargetTexts(),
     installedReadAloud(),
+    installedTargetPhotos(),
+    installedPlaceNames(),
   ]);
   return {
     locale: config.defaultLocale,
@@ -176,6 +204,9 @@ async function offlinePackProbe() {
     // file is installed (`solve-catalogue.server.js`): described from a
     // `stat` of the file, never recomputed per request.
     solveCatalogue: solveCatalogue?.component || null,
+    // The place names (GeoNames, CC BY 4.0), when the file is installed
+    // (`place-names.server.js`): the digest is computed once, then a `stat`.
+    placeNames: placeNames?.component || null,
     // The camera star catalogue (Tycho-2, CAM-3), when the file is installed
     // (`camera-catalogue.server.js`): read once, then a `stat`.
     cameraCatalogue: cameraCatalogue?.component || null,
@@ -192,6 +223,11 @@ async function offlinePackProbe() {
     // manifest.json` is deposited in the static data, none otherwise. A
     // `readdir` and a `stat` a language while nothing moved.
     readAloud: readAloud?.component || null,
+    // The optional pictures of the targets (« Photos des cibles »,
+    // `target-photos-pack.server.js`): the archives already built, read from
+    // their `state.json`; a build runs in the background when the catalogue
+    // moved, never in this request.
+    targetPhotos: targetPhotos?.component || null,
   };
 }
 
@@ -457,6 +493,13 @@ function ensureRefresh(probe) {
   if (refresh) return refresh;
   statistics.refreshes += 1;
   const started = Date.now();
+  // Measurement only: one line when the computation is slow.
+  const trace = startRouteTrace("offline-pack-manifest");
+  const pagesBefore = statistics.targetIndexPagesBuilt;
+  const measured = () => {
+    trace.set("pagesBuilt", statistics.targetIndexPagesBuilt - pagesBefore);
+    trace.finish();
+  };
   const pending = (async () => {
     // The published pages of tiers A and B come from the stored texts
     // (`target_texts`: tier A left the catalogue seed for the shards). The
@@ -472,7 +515,7 @@ function ensureRefresh(probe) {
       packLog(
         `the stored texts' import is over (waited ${Date.now() - waitStarted} ms).`,
       );
-      probe = await offlinePackProbe();
+      probe = await offlinePackProbe({ fresh: true });
     }
     const targetKey = targetIndexKey(probe);
     const skyKey = skyQualityKey(probe);
@@ -481,7 +524,7 @@ function ensureRefresh(probe) {
       computed[targetKey] = await computedTargetIndex(probe);
     if (wantsSkyQuality(probe) && !keptComponent(skyKey))
       computed[skyKey] = await computedSkyQuality();
-    const after = await offlinePackProbe();
+    const after = await offlinePackProbe({ fresh: true });
     const stillValid = {
       [targetIndexKey(after)]: true,
       [skyQualityKey(after)]: true,
@@ -502,9 +545,11 @@ function ensureRefresh(probe) {
   refresh = pending;
   pending.then(
     () => {
+      measured();
       if (refresh === pending) refresh = null;
     },
     (error) => {
+      measured();
       if (refresh === pending) refresh = null;
       console.warn(
         `The offline-pack manifest could not be computed: ${error?.message}`,
@@ -539,9 +584,11 @@ function assembledDocument(probe, targetIndex, skyQuality) {
   if (skyQuality?.component) components.push(skyQuality.component);
   if (probe.solveCatalogue) components.push(probe.solveCatalogue);
   if (probe.cameraCatalogue) components.push(probe.cameraCatalogue);
+  if (probe.placeNames) components.push(probe.placeNames);
   if (probe.baseMap) components.push(probe.baseMap);
   if (probe.targetTexts) components.push(probe.targetTexts);
   if (probe.readAloud) components.push(probe.readAloud);
+  if (probe.targetPhotos) components.push(probe.targetPhotos);
   const skyBackdrop = skyBackdropPackComponent(probe);
   if (skyBackdrop) components.push(skyBackdrop);
   const { json, etag } = offlinePackManifestDocument({

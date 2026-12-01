@@ -1087,7 +1087,10 @@
         "distanceSource",
         "planVisualOnly",
         "planExcluded",
-        "modes"
+        "modes",
+        "magnitudeBand",
+        "magnitudeV",
+        "magnitudeVKind"
       ],
       "rows": [
         [
@@ -1125,7 +1128,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-60718",
@@ -1164,7 +1170,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-33579",
@@ -1201,7 +1210,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-21421",
@@ -1238,7 +1250,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-105199",
@@ -1275,7 +1290,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-50583",
@@ -1314,7 +1332,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-14576",
@@ -1351,7 +1372,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-31681",
@@ -1388,7 +1412,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-62956",
@@ -1425,7 +1452,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-102488",
@@ -1462,7 +1492,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-67301",
@@ -1499,7 +1532,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-9640",
@@ -1538,7 +1574,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-109268",
@@ -1575,7 +1614,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-26311",
@@ -1612,7 +1654,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-26727",
@@ -1649,7 +1694,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-46390",
@@ -1686,7 +1734,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-76267",
@@ -1723,7 +1774,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-677",
@@ -1760,7 +1814,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-42913",
@@ -1797,7 +1854,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-97649",
@@ -1834,7 +1894,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-35904",
@@ -1871,7 +1934,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-and",
@@ -1901,7 +1967,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-2081",
@@ -1938,7 +2007,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-80763",
@@ -1975,7 +2047,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-ant",
@@ -2005,7 +2080,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-aps",
@@ -2035,7 +2113,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-aqr",
@@ -2065,7 +2146,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-aql",
@@ -2095,7 +2179,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-ara",
@@ -2125,7 +2212,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-69673",
@@ -2162,7 +2252,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-ari",
@@ -2192,7 +2285,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-45556",
@@ -2229,7 +2325,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-82273",
@@ -2266,7 +2365,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-aur",
@@ -2296,7 +2398,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-41037",
@@ -2333,7 +2438,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-25336",
@@ -2370,7 +2478,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-27989",
@@ -2407,7 +2518,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-66657",
@@ -2444,7 +2558,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-boo",
@@ -2474,7 +2591,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t21",
@@ -2504,7 +2624,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cae",
@@ -2534,7 +2657,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cam",
@@ -2564,7 +2690,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cnc",
@@ -2594,7 +2723,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cvn",
@@ -2624,7 +2756,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cma",
@@ -2654,7 +2789,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cmi",
@@ -2684,7 +2822,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-30438",
@@ -2721,7 +2862,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-24608",
@@ -2758,7 +2902,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-746",
@@ -2795,7 +2942,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cap",
@@ -2825,7 +2975,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-car",
@@ -2855,7 +3008,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cas",
@@ -2885,7 +3041,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-36850",
@@ -2922,7 +3081,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cen",
@@ -2952,7 +3114,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cep",
@@ -2982,7 +3147,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cet",
@@ -3012,7 +3180,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cha",
@@ -3042,7 +3213,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-4427",
@@ -3079,7 +3253,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cir",
@@ -3109,7 +3286,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-col",
@@ -3139,7 +3319,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-com",
@@ -3169,7 +3352,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cra",
@@ -3199,7 +3385,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-crb",
@@ -3229,7 +3418,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-crv",
@@ -3259,7 +3451,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t15",
@@ -3289,7 +3484,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-crt",
@@ -3319,7 +3517,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cru",
@@ -3349,7 +3550,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-cyg",
@@ -3379,7 +3583,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-del",
@@ -3409,7 +3616,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-102098",
@@ -3446,7 +3656,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-57632",
@@ -3483,7 +3696,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-3419",
@@ -3513,7 +3729,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-dor",
@@ -3543,7 +3762,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-dra",
@@ -3573,7 +3795,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-78401",
@@ -3610,7 +3835,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-54061",
@@ -3647,7 +3875,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-1",
@@ -3677,7 +3908,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-2",
@@ -3707,7 +3941,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-3",
@@ -3737,7 +3974,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-4",
@@ -3767,7 +4007,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-5",
@@ -3797,7 +4040,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-6",
@@ -3827,7 +4073,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-7",
@@ -3857,7 +4106,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-8",
@@ -3887,7 +4139,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-9",
@@ -3917,7 +4172,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-earth",
@@ -3947,7 +4205,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-25428",
@@ -3984,7 +4245,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-87833",
@@ -4021,7 +4285,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-107315",
@@ -4058,7 +4325,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-equ",
@@ -4088,7 +4358,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-eri",
@@ -4118,7 +4391,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t20",
@@ -4148,7 +4424,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-113368",
@@ -4185,7 +4464,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-for",
@@ -4215,7 +4497,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-61084",
@@ -4252,7 +4537,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-gem",
@@ -4282,7 +4570,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-86670",
@@ -4319,7 +4610,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-gru",
@@ -4349,7 +4643,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-68702",
@@ -4386,7 +4683,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-9884",
@@ -4423,7 +4723,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t17",
@@ -4453,7 +4756,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-her",
@@ -4483,7 +4789,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-hor",
@@ -4513,7 +4822,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-hya",
@@ -4543,7 +4855,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-hyi",
@@ -4573,7 +4888,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t12",
@@ -4603,7 +4921,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t13",
@@ -4633,7 +4954,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-ind",
@@ -4663,7 +4987,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-72105",
@@ -4700,7 +5027,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-jupiter",
@@ -4730,7 +5060,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-90185",
@@ -4767,7 +5100,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-72607",
@@ -4804,7 +5140,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-lac",
@@ -4834,7 +5173,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-82396",
@@ -4871,7 +5213,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-leo",
@@ -4901,7 +5246,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-lmi",
@@ -4931,7 +5279,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-lep",
@@ -4961,7 +5312,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-lib",
@@ -4991,7 +5345,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-lup",
@@ -5021,7 +5378,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-lyn",
@@ -5051,7 +5411,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-lyr",
@@ -5081,7 +5444,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t03",
@@ -5111,7 +5477,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t05",
@@ -5141,7 +5510,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t02",
@@ -5171,7 +5543,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t01",
@@ -5201,7 +5576,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t04",
@@ -5231,7 +5609,10 @@
           null,
           0,
           0,
-          1
+          1,
+          null,
+          null,
+          null
         ],
         [
           "t06",
@@ -5261,7 +5642,10 @@
           null,
           0,
           0,
-          2
+          2,
+          null,
+          null,
+          null
         ],
         [
           "t07",
@@ -5291,7 +5675,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-113963",
@@ -5328,7 +5715,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-45941",
@@ -5365,7 +5755,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-mars",
@@ -5395,7 +5788,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-71860",
@@ -5432,7 +5828,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-28360",
@@ -5469,7 +5868,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-68933",
@@ -5506,7 +5908,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-men",
@@ -5536,7 +5941,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-53910",
@@ -5573,7 +5981,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-mercury",
@@ -5603,7 +6014,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-45238",
@@ -5640,7 +6054,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-mic",
@@ -5670,7 +6087,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-62434",
@@ -5707,7 +6127,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-25930",
@@ -5744,7 +6167,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-5447",
@@ -5781,7 +6207,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-15863",
@@ -5818,7 +6247,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-30324",
@@ -5855,7 +6287,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-65378",
@@ -5892,7 +6327,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-mon",
@@ -5922,7 +6360,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-moon",
@@ -5952,7 +6393,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-61932",
@@ -5989,7 +6433,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-mus",
@@ -6019,7 +6466,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-39429",
@@ -6056,7 +6506,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-neptune",
@@ -6086,7 +6539,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t09",
@@ -6116,7 +6572,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t11",
@@ -6146,7 +6605,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t10",
@@ -6176,7 +6638,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t08",
@@ -6206,7 +6671,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t18",
@@ -6236,7 +6704,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-nor",
@@ -6266,7 +6737,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t19",
@@ -6296,7 +6770,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-92855",
@@ -6333,7 +6810,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-oct",
@@ -6363,7 +6843,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-oph",
@@ -6393,7 +6876,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-ori",
@@ -6423,7 +6909,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-pav",
@@ -6453,7 +6942,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-100751",
@@ -6490,7 +6982,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-peg",
@@ -6520,7 +7015,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-per",
@@ -6550,7 +7048,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t16",
@@ -6580,7 +7081,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-58001",
@@ -6617,7 +7121,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-phe",
@@ -6647,7 +7154,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-pic",
@@ -6677,7 +7187,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-psc",
@@ -6707,7 +7220,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-psa",
@@ -6737,7 +7253,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-pluto",
@@ -6767,7 +7286,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-11767",
@@ -6804,7 +7326,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-37826",
@@ -6841,7 +7366,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-37279",
@@ -6878,7 +7406,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-pup",
@@ -6908,7 +7439,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-pyx",
@@ -6938,7 +7472,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-86032",
@@ -6975,7 +7512,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-39953",
@@ -7014,7 +7554,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-49669",
@@ -7051,7 +7594,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-ret",
@@ -7081,7 +7627,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-24436",
@@ -7118,7 +7667,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-71683",
@@ -7157,7 +7709,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-84012",
@@ -7194,7 +7749,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-100453",
@@ -7231,7 +7789,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-sge",
@@ -7261,7 +7822,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-sgr",
@@ -7291,7 +7855,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-27366",
@@ -7328,7 +7895,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-86228",
@@ -7365,7 +7935,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-saturn",
@@ -7395,7 +7968,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-113881",
@@ -7432,7 +8008,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-3179",
@@ -7469,7 +8048,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-sco",
@@ -7499,7 +8081,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-scl",
@@ -7529,7 +8114,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-sct",
@@ -7559,7 +8147,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-ser",
@@ -7589,7 +8180,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-sex",
@@ -7619,7 +8213,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t14",
@@ -7649,7 +8246,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-85927",
@@ -7686,7 +8286,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-32349",
@@ -7723,7 +8326,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-65474",
@@ -7760,7 +8366,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-44816",
@@ -7797,7 +8406,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-sun",
@@ -7827,7 +8439,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-tau",
@@ -7857,7 +8472,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-tel",
@@ -7887,7 +8505,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-112122",
@@ -7924,7 +8545,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-tri",
@@ -7954,7 +8578,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-tra",
@@ -7984,7 +8611,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-tuc",
@@ -8014,7 +8644,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-uranus",
@@ -8044,7 +8677,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-uma",
@@ -8074,7 +8710,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-umi",
@@ -8104,7 +8743,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-91262",
@@ -8141,7 +8783,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-vel",
@@ -8171,7 +8816,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "solar-system-venus",
@@ -8201,7 +8849,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-vir",
@@ -8231,7 +8882,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-vol",
@@ -8261,7 +8915,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "constellation-vul",
@@ -8291,7 +8948,10 @@
           null,
           0,
           1,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-34444",
@@ -8328,7 +8988,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "star-hip-71352",
@@ -8358,7 +9021,10 @@
           "parallax",
           1,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ]
       ],
       "attribution": {
@@ -8418,7 +9084,10 @@
         "distanceSource",
         "planVisualOnly",
         "planExcluded",
-        "modes"
+        "modes",
+        "magnitudeBand",
+        "magnitudeV",
+        "magnitudeVKind"
       ],
       "rows": [
         [
@@ -8449,7 +9118,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t01",
@@ -8479,7 +9151,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t03",
@@ -8509,7 +9184,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t04",
@@ -8539,7 +9217,10 @@
           null,
           0,
           0,
-          1
+          1,
+          null,
+          null,
+          null
         ],
         [
           "t08",
@@ -8569,7 +9250,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t06",
@@ -8599,7 +9283,10 @@
           null,
           0,
           0,
-          2
+          2,
+          null,
+          null,
+          null
         ],
         [
           "t05",
@@ -8629,7 +9316,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t12",
@@ -8659,7 +9349,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ]
       ],
       "attribution": {
@@ -8718,7 +9411,10 @@
         "distanceSource",
         "planVisualOnly",
         "planExcluded",
-        "modes"
+        "modes",
+        "magnitudeBand",
+        "magnitudeV",
+        "magnitudeVKind"
       ],
       "rows": [
         [
@@ -8749,7 +9445,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t01",
@@ -8779,7 +9478,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t03",
@@ -8809,7 +9511,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t04",
@@ -8839,7 +9544,10 @@
           null,
           0,
           0,
-          1
+          1,
+          null,
+          null,
+          null
         ]
       ],
       "attribution": {
@@ -8899,7 +9607,10 @@
         "distanceSource",
         "planVisualOnly",
         "planExcluded",
-        "modes"
+        "modes",
+        "magnitudeBand",
+        "magnitudeV",
+        "magnitudeVKind"
       ],
       "rows": [
         [
@@ -8930,7 +9641,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t01",
@@ -8960,7 +9674,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t03",
@@ -8990,7 +9707,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t04",
@@ -9020,7 +9740,10 @@
           null,
           0,
           0,
-          1
+          1,
+          null,
+          null,
+          null
         ],
         [
           "t08",
@@ -9050,7 +9773,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t05",
@@ -9080,7 +9806,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t12",
@@ -9110,7 +9839,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ]
       ],
       "attribution": {
@@ -9170,7 +9902,10 @@
         "distanceSource",
         "planVisualOnly",
         "planExcluded",
-        "modes"
+        "modes",
+        "magnitudeBand",
+        "magnitudeV",
+        "magnitudeVKind"
       ],
       "rows": [
         [
@@ -9201,7 +9936,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t01",
@@ -9231,7 +9969,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t03",
@@ -9261,7 +10002,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t04",
@@ -9291,7 +10035,10 @@
           null,
           0,
           0,
-          1
+          1,
+          null,
+          null,
+          null
         ],
         [
           "t08",
@@ -9321,7 +10068,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t06",
@@ -9351,7 +10101,10 @@
           null,
           0,
           0,
-          2
+          2,
+          null,
+          null,
+          null
         ],
         [
           "t05",
@@ -9381,7 +10134,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t12",
@@ -9411,7 +10167,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ]
       ],
       "attribution": {
@@ -9469,7 +10228,10 @@
         "distanceSource",
         "planVisualOnly",
         "planExcluded",
-        "modes"
+        "modes",
+        "magnitudeBand",
+        "magnitudeV",
+        "magnitudeVKind"
       ],
       "rows": [
         [
@@ -9500,7 +10262,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t01",
@@ -9530,7 +10295,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t03",
@@ -9560,7 +10328,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ]
       ],
       "attribution": {
@@ -9619,7 +10390,10 @@
         "distanceSource",
         "planVisualOnly",
         "planExcluded",
-        "modes"
+        "modes",
+        "magnitudeBand",
+        "magnitudeV",
+        "magnitudeVKind"
       ],
       "rows": [
         [
@@ -9650,7 +10424,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t06",
@@ -9680,7 +10457,10 @@
           null,
           0,
           0,
-          2
+          2,
+          null,
+          null,
+          null
         ],
         [
           "t05",
@@ -9710,7 +10490,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t12",
@@ -9740,7 +10523,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ]
       ],
       "attribution": {
@@ -9808,7 +10594,10 @@
         "distanceSource",
         "planVisualOnly",
         "planExcluded",
-        "modes"
+        "modes",
+        "magnitudeBand",
+        "magnitudeV",
+        "magnitudeVKind"
       ],
       "rows": [
         [
@@ -9839,7 +10628,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t01",
@@ -9869,7 +10661,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t03",
@@ -9899,7 +10694,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t04",
@@ -9929,7 +10727,10 @@
           null,
           0,
           0,
-          1
+          1,
+          null,
+          null,
+          null
         ],
         [
           "t08",
@@ -9959,7 +10760,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t06",
@@ -9989,7 +10793,10 @@
           null,
           0,
           0,
-          2
+          2,
+          null,
+          null,
+          null
         ],
         [
           "t05",
@@ -10019,7 +10826,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t12",
@@ -10049,7 +10859,10 @@
           null,
           0,
           0,
-          3
+          3,
+          null,
+          null,
+          null
         ],
         [
           "t13",
@@ -10079,7 +10892,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t14",
@@ -10109,7 +10925,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t15",
@@ -10139,7 +10958,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t11",
@@ -10169,7 +10991,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t09",
@@ -10199,7 +11024,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-1",
@@ -10229,7 +11057,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-2",
@@ -10259,7 +11090,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-3",
@@ -10289,7 +11123,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-4",
@@ -10319,7 +11156,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-5",
@@ -10349,7 +11189,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-6",
@@ -10379,7 +11222,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-7",
@@ -10409,7 +11255,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-8",
@@ -10439,7 +11288,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "dup-9",
@@ -10469,7 +11321,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t21",
@@ -10499,7 +11354,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t07",
@@ -10529,7 +11387,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t19",
@@ -10559,7 +11420,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t17",
@@ -10589,7 +11453,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ],
         [
           "t20",
@@ -10619,7 +11486,10 @@
           null,
           0,
           0,
-          0
+          0,
+          null,
+          null,
+          null
         ]
       ],
       "attribution": {

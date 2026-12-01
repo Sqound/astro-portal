@@ -26,6 +26,16 @@ import {
   publicGalleryTag,
 } from "../captures/public-capture-view.js";
 import { readCaptureContext } from "../captures/capture-context.js";
+import { listConcurrency, mapInOrder } from "../captures/map-in-order.js";
+import {
+  SeriesError,
+  captureForUpload,
+  sameNamedSeries,
+  seriesFromImageName,
+  seriesInput,
+  seriesKey,
+  seriesTitles,
+} from "../captures/capture-series.js";
 import { createDatabaseDriver } from "../persistence/database.js";
 import { createSkySolutionRepository } from "../persistence/sky-solution-repository.js";
 import {
@@ -38,6 +48,11 @@ import {
   VARIANT_SOURCES,
 } from "../captures/capture-variants.js";
 import {
+  ATTACHMENT_ROLES,
+  describeAttachmentFile,
+  isAttachmentRole,
+} from "../captures/capture-attachments.js";
+import {
   UploadSessionRepositoryError,
   createUploadSessionRepository,
 } from "../persistence/upload-session-repository.js";
@@ -46,6 +61,7 @@ import {
   defaultUploadChunkBytes,
 } from "../uploads/capture-storage.js";
 import { captureStore } from "../uploads/capture-store.js";
+import { MULTI_NIGHT_CAPABILITY } from "./multi-night-capability.js";
 import {
   MultipartError,
   readTwoPartUpload,
@@ -236,6 +252,12 @@ const allowedMetadataKeys = new Set([
   // The web's add box asks for a draft (« Elle sera ajoutée en brouillon,
   // privée. »).
   "stage",
+  // The caller's choice for an image that falls into an existing capture:
+  // `replace` or `add`.
+  "placement",
+  // The image of `captureId` (a variant, by its digest) the image sent
+  // takes the place of.
+  "replacesSha256",
   // A producer's proposals for
   // the capture and for the image sent, under `metadataSource`.
   "metadataSource",
@@ -252,6 +274,9 @@ const allowedMetadataKeys = new Set([
   // The quality of the stacked image a producer measured on its linear
   // master (`imageQuality`), kept under `analysis.logs`.
   "imageQuality",
+  // The series of poses the image was stacked from (CAPTURES-SERIES-1):
+  // one capture per session, target and series.
+  "series",
 ]);
 const maxTargetsPerCapture = 16;
 
@@ -411,10 +436,71 @@ export function parseUploadMetadataObject(
   const { role, progressionFrames } = parsed;
   if (role !== undefined && role !== null && !UPLOAD_ROLES.includes(role))
     throw invalid(`role is one of ${UPLOAD_ROLES.join(", ")}.`);
+  const { placement } = parsed;
+  if (
+    placement !== undefined &&
+    placement !== null &&
+    !UPLOAD_PLACEMENTS.includes(placement)
+  )
+    throw new UploadResourceError(
+      "invalid_placement",
+      `placement is one of ${UPLOAD_PLACEMENTS.join(", ")}.`,
+      { status: 400 },
+    );
+  // A progression image is the history of a capture and the image of a plan
+  // a capture of its own: neither is placed.
+  if (placement && role)
+    throw new UploadResourceError(
+      "invalid_placement",
+      "placement does not apply to an image with a role.",
+      { status: 400 },
+    );
+  // The image of `captureId` the image sent takes the place of: a variant,
+  // named by its digest (the bytes its producer sent). `placement` absent or
+  // `replace` with it; never with a role, never without a capture.
+  const { replacesSha256 } = parsed;
+  if (replacesSha256 !== undefined && replacesSha256 !== null) {
+    if (
+      typeof replacesSha256 !== "string" ||
+      !sha256Pattern.test(replacesSha256)
+    )
+      throw invalid(
+        "replacesSha256 must be a lowercase 64-character hex digest.",
+      );
+    if (!captureId)
+      throw new UploadResourceError(
+        "invalid_placement",
+        "replacesSha256 names an image of the capture captureId names.",
+        { status: 400 },
+      );
+    if (role || (placement && placement !== "replace"))
+      throw new UploadResourceError(
+        "invalid_placement",
+        "replacesSha256 takes the place of a variant: no role, and placement absent or replace.",
+        { status: 400 },
+      );
+    if (replacesSha256 === sha256)
+      throw invalid("replacesSha256 names other bytes than sha256.");
+  }
   const plan = parsePlanImage(parsed, { role, captureId, sessionId, planId });
+  let series = null;
+  try {
+    series = seriesInput(parsed.series);
+  } catch (error) {
+    if (error instanceof SeriesError) throw invalid(error.message);
+    throw error;
+  }
+  // A series is an image's (the capture it goes to): a progression image,
+  // the image of a plan and a file attached carry none.
+  if (series && role)
+    throw invalid("series does not apply to an upload with a role.");
   if (role === "progression" && !captureId)
     throw invalid(
       "A progression image names the capture it is the history of (captureId).",
+    );
+  if (isAttachmentRole(role) && !captureId)
+    throw invalid(
+      "A file attached to a capture names that capture (captureId).",
     );
   if (
     progressionFrames !== undefined &&
@@ -493,6 +579,12 @@ export function parseUploadMetadataObject(
   } catch (error) {
     throw invalidMetadata(error);
   }
+  // A file attached to a capture says nothing of its capture nor of an
+  // image: it carries no proposal.
+  if (isAttachmentRole(role) && proposals.any)
+    throw invalid(
+      "A file attached to a capture carries no proposal: send its bytes alone.",
+    );
 
   return {
     sessionId,
@@ -509,16 +601,34 @@ export function parseUploadMetadataObject(
       role === "progression" ? (progressionFrames ?? null) : null,
     plan,
     stage: stage ?? null,
+    // With `replacesSha256`, `placement: "replace"` says the same: the
+    // variant is replaced, never the main image.
+    placement: replacesSha256 ? null : (placement ?? null),
+    replacesSha256: replacesSha256 ?? null,
+    series,
     proposals,
   };
 }
 
 /**
  * The roles an upload may declare: an image of a capture's history
- * (`progression`, `VARIANT_ROLES`) or the image of a multi-night plan
- * (`plan`, a capture of its own).
+ * (`progression`, `VARIANT_ROLES`), the image of a multi-night plan (`plan`,
+ * a capture of its own), or a file attached to a capture (`linear`,
+ * `ATTACHMENT_ROLES`: never an image).
  */
-export const UPLOAD_ROLES = Object.freeze([...VARIANT_ROLES, "plan"]);
+export const UPLOAD_ROLES = Object.freeze([
+  ...VARIANT_ROLES,
+  "plan",
+  ...ATTACHMENT_ROLES,
+]);
+
+/**
+ * Where a new image of an existing capture goes when the caller chooses
+ * (`placement`): `replace` takes the place of the capture's main image (the
+ * old bytes leave at the finalization), `add` is a new variant within
+ * `capture.variant_limit`. Absent: the service's own rule.
+ */
+export const UPLOAD_PLACEMENTS = Object.freeze(["replace", "add"]);
 const PLAN_RENDERS = new Set([
   "natural",
   "dualband",
@@ -621,9 +731,29 @@ function sessionMetadata(declared) {
   const sessionRule = declared.sessionRule
     ? { sessionRule: declared.sessionRule }
     : {};
-  if (!declared.proposals.any && !declared.role && !declared.sessionRule)
+  // The series of poses (CAPTURES-SERIES-1).
+  const series = declared.series ? { series: declared.series } : {};
+  // The variant the image takes the place of, kept until the upload
+  // completes.
+  const replaces = declared.replacesSha256
+    ? { replacesSha256: declared.replacesSha256 }
+    : {};
+  if (
+    !declared.proposals.any &&
+    !declared.role &&
+    !declared.sessionRule &&
+    !declared.series &&
+    !declared.replacesSha256
+  )
     return null;
-  return { ...declared.proposals, ...progression, ...plan, ...sessionRule };
+  return {
+    ...declared.proposals,
+    ...progression,
+    ...plan,
+    ...sessionRule,
+    ...series,
+    ...replaces,
+  };
 }
 
 /**
@@ -711,6 +841,8 @@ function statusForCode(code) {
       return 409;
     case "capture_not_found":
       return 404;
+    case "invalid_placement":
+      return 400;
     case "file_too_large":
       return 413;
     case "plan_not_found":
@@ -814,7 +946,16 @@ async function checkWriteGates({
   // (`capture.variant_limit` = 0): no image beyond the main one is added, and
   // the bytes it replaces are released from the quota.
   replaces = false,
+  // The variant of `captureId` the image takes the place of, by its digest
+  // (`replacesSha256`): no variant is added, its bytes are released from the
+  // quota. A variant that is no longer there (deleted from the web since):
+  // the image is added, as without it. The main image: `409 main_image`.
+  replacesSha256 = null,
   held = { receivedBytes: 0, count: 0, captures: 0 },
+  // The session and target a new capture belongs to: a space that already
+  // counts a capture of them pays nothing for another series
+  // (CAPTURES-SERIES-1, decision 1).
+  group = null,
 }) {
   // Read-only write gate: checked ahead of the capability refusals
   // below, and independently of them.
@@ -843,11 +984,12 @@ async function checkWriteGates({
     variantLimit,
   };
 
-  // Bytes the space already holds, as any image of any of its captures,
-  // are « already present »: nothing is stored, nothing counted, never
-  // refused for a limit.
+  // Bytes the space already holds, as any image of any of its captures or
+  // as a file attached to one, are « already present »: nothing is stored,
+  // nothing counted, never refused for a limit.
   const present = declaredSha256
-    ? await store.findVariantBySha256(tenant, declaredSha256)
+    ? ((await store.findVariantBySha256(tenant, declaredSha256)) ??
+      (await store.findAttachmentBySha256(tenant, declaredSha256)))
     : null;
   if (present) return { storage, maxFileBytes, present };
 
@@ -855,6 +997,7 @@ async function checkWriteGates({
   // images), then the quota, then the per-file size -- the order
   // api/v1.md's "Uploads and captures" section requires.
   let freedBytes = 0;
+  let replacedImage = null;
   if (captureId) {
     // An image added to an existing capture of the space; the images
     // beyond the main one may not exceed `capture.variant_limit` (`0`:
@@ -869,13 +1012,19 @@ async function checkWriteGates({
     const variantCount = await store.alternativeCount(tenant, captureId);
     storage.variantCount = variantCount;
     if (replaces && target.sha256 !== null) freedBytes = target.byteSize ?? 0;
+    replacedImage = replacesSha256
+      ? await replacedVariantOf(store, tenant, captureId, replacesSha256)
+      : null;
+    if (replacedImage) freedBytes = replacedImage.byteSize ?? 0;
     // The first image of a capture without one is its main image, not an
     // image beyond it: the limit does not count it. Nor a progression image,
-    // the history of the capture. Nor an image that replaces the main one.
+    // the history of the capture, nor a file attached to it (never an
+    // image). Nor an image that replaces the main one.
     if (
       target.sha256 !== null &&
       !role &&
       !replaces &&
+      !replacedImage &&
       !isUnlimitedCapability(variantLimit) &&
       variantCount + 1 > variantLimit
     )
@@ -886,7 +1035,12 @@ async function checkWriteGates({
       );
   } else if (
     !isUnlimitedCapability(captureCountLimit) &&
-    captureCount + 1 > captureCountLimit
+    captureCount + 1 > captureCountLimit &&
+    !(
+      group?.sessionId &&
+      group?.targetId &&
+      (await store.countedGroupHeld?.(tenant, group))
+    )
   )
     throw new UploadResourceError(
       "capture_limit_reached",
@@ -905,7 +1059,58 @@ async function checkWriteGates({
       "This file exceeds the per-file limit.",
       { status: 413, storage },
     );
-  return { storage, maxFileBytes, present: null };
+  return { storage, maxFileBytes, present: null, replacedImage };
+}
+
+/**
+ * The variant of `captureId` whose bytes are `sha256` (`replacesSha256`), or
+ * `null` when the capture holds none (deleted since; a progression image is
+ * no variant). The capture's main image is refused, `409 main_image`: it is
+ * replaced with `placement: "replace"`, never as a variant.
+ */
+async function replacedVariantOf(store, tenant, captureId, sha256) {
+  const image = (await store.listVariants(tenant, captureId)).find(
+    (candidate) => candidate.sha256 === sha256,
+  );
+  if (!image) return null;
+  if (image.main)
+    throw new UploadResourceError(
+      "main_image",
+      "replacesSha256 names the main image of the capture: it is replaced with placement replace.",
+      { status: 409 },
+    );
+  return image;
+}
+
+/**
+ * The proposals of an upload of a series: its acquisition lines are only
+ * those of its series (a producer that sent the whole target's lines puts
+ * on each capture the lines of its own series); unchanged when no line
+ * matches or no series is named.
+ */
+export function proposalsOfSeries(proposals, series) {
+  const lines = proposals?.fields?.acquisition;
+  if (!series || !Array.isArray(lines)) return proposals;
+  const same = (a, b) =>
+    (a ?? "").trim().toUpperCase() === (b ?? "").trim().toUpperCase();
+  const kept = lines.filter(
+    (line) =>
+      same(line.filter, series.filter) &&
+      Math.abs(Number(line.exposureSeconds) - series.exposureSeconds) < 1e-6 &&
+      (line.gain ?? null) === (series.gain ?? null),
+  );
+  if (!kept.length || kept.length === lines.length) return proposals;
+  return {
+    ...proposals,
+    fields: { ...proposals.fields, acquisition: kept },
+  };
+}
+
+/** The session and target a new capture of an upload counts in. */
+function countedGroupOf(declared) {
+  if (declared?.plan || !declared?.sessionId) return null;
+  const targetId = declared.targetIds?.[0] ?? null;
+  return targetId ? { sessionId: declared.sessionId, targetId } : null;
 }
 
 /**
@@ -1181,7 +1386,7 @@ export async function createUploadResourceService({
         { status: 403 },
       );
       // The capability that lifts it, as `403 capability_required` names it.
-      refusal.body.capability = "analysis.progression";
+      refusal.body.capability = MULTI_NIGHT_CAPABILITY;
       throw refusal;
     }
     const project = resolvedDriver
@@ -1277,6 +1482,14 @@ export async function createUploadResourceService({
   async function adoptDefinition(tenant, declared, userId = null) {
     // The image of a multi-night plan is never a night's capture.
     if (declared.plan) return;
+    // An explicit capture and the variant it replaces: nothing to choose.
+    if (declared.captureId && declared.replacesSha256) return;
+    // An explicit capture: `replace` takes the place of its main image
+    // (`add` is what an explicit capture already does: a variant).
+    if (declared.captureId && declared.placement === "replace") {
+      declared.sessionRule = "replace";
+      return;
+    }
     if (declared.captureId || !declared.targetIds?.length) return;
     if (!declared.sessionId && !declared.role && declared.planId) {
       const session = await store.findSessionOfNight(tenant, {
@@ -1298,16 +1511,63 @@ export async function createUploadResourceService({
     }
     if (declared.role || !declared.sessionId || declared.targetIds.length !== 1)
       return;
-    const held = await store.findCaptureWithImageFor(tenant, {
-      sessionId: declared.sessionId,
-      targetId: declared.targetIds[0],
+    // One capture per session, target and series (CAPTURES-SERIES-1): the
+    // capture of the same series, else one without a series that takes it,
+    // else a new capture; without a series, the main capture of the target
+    // (the only one as long as nothing sent a series: the rule of before).
+    const placed = captureForUpload({
+      captures: await store.capturesWithImageFor(tenant, {
+        sessionId: declared.sessionId,
+        targetId: declared.targetIds[0],
+      }),
+      series: declared.series ?? null,
     });
-    if (!held) return;
+    if (!placed.captureId) return;
     const limit = variantLimitOf(
       await provider.capabilitiesFor(userId ?? null),
     );
-    declared.captureId = held.id;
-    declared.sessionRule = limit === 0 ? "replace" : "add";
+    declared.captureId = placed.captureId;
+    // The caller's `placement` overrides the rule of `capture.variant_limit`:
+    // `add` at the limit is then refused by the write gates
+    // (`capture_variant_limit_reached`), never turned into a replacement.
+    declared.sessionRule =
+      declared.placement ?? (limit === 0 ? "replace" : "add");
+  }
+
+  /**
+   * The title the service generates for a capture of a series, in every
+   * language (« M45 · 429 × 30 s · 3 h 34 »): its first target's name.
+   */
+  async function titlesOfSeries(tenant, targetIds, series) {
+    const targetId = targetIds?.[0] ?? null;
+    let name = null;
+    if (targetId) {
+      const entries = await store.targetEntries(tenant, [targetId]);
+      const listed = listedTarget(targetId, entries.get(targetId));
+      name = listed.designation ?? listed.name ?? targetId;
+    }
+    return seriesTitles({ target: name, series });
+  }
+
+  /**
+   * Gives a capture the series of the image it received: when it has none
+   * and its main image says no other series (a capture sent before, or a
+   * phone's), or when it is the same series grown. Never another series.
+   */
+  async function stampSeries(tenant, capture, series) {
+    const key = seriesKey(series);
+    const held = capture.series ? seriesKey(capture.series) : null;
+    if (held && held !== key) return;
+    if (!held) {
+      const named = seriesFromImageName(capture.originalName);
+      if (named && !sameNamedSeries(named, series)) return;
+    }
+    await store.setCaptureSeries(
+      tenant,
+      capture.id,
+      series,
+      await titlesOfSeries(tenant, capture.targetIds, series),
+    );
   }
 
   /** Where the rule of one capture per session and target puts the image. */
@@ -1348,6 +1608,7 @@ export async function createUploadResourceService({
     if (
       typeof onCapturePlaced === "function" &&
       result.created &&
+      result.kind !== "attachment" &&
       (result.capture.sessionId || result.capture.projectId)
     )
       try {
@@ -1367,6 +1628,22 @@ export async function createUploadResourceService({
     originClientInstanceId = null,
   }) {
     const createdAt = now();
+    // Bytes the space holds as a file attached to a capture stay that file,
+    // whatever this upload declares (a digest is held once per space).
+    const heldFile = await store.findAttachmentBySha256(
+      tenant,
+      declared.sha256,
+    );
+    if (heldFile || isAttachmentRole(declared.role))
+      return await writeAttachment({
+        tenant,
+        declared,
+        byteSize,
+        heldFile,
+        createdAt,
+        originClientInstanceId,
+      });
+    const proposals = proposalsOfSeries(declared.proposals, declared.series);
     if (declared.captureId) {
       const result = await store.addVariant({
         id: idGenerator(),
@@ -1382,6 +1659,8 @@ export async function createUploadResourceService({
         createdAt,
         originClientInstanceId: originClientInstanceId || null,
         placement: placementOf(declared),
+        replacesSha256: declared.replacesSha256 ?? null,
+        series: declared.role ? null : (declared.series ?? null),
       });
       if (!result)
         throw new UploadResourceError(
@@ -1393,24 +1672,35 @@ export async function createUploadResourceService({
       // one file per image, so nothing else points at it).
       // The task that deletes them was written with the rows; a store that
       // does not answer leaves it for the hourly maintenance.
-      if (result.replaced)
+      const freed = [result.replaced?.sha256, result.replacedVariant?.sha256];
+      if (freed.some(Boolean))
         await store
           .fileDeletions?.({ files })
-          ?.attempt({ tenantId: tenant, digests: [result.replaced.sha256] });
+          ?.attempt({ tenantId: tenant, digests: freed.filter(Boolean) });
       // The first image of a capture without one is its main image:
       // processed like the main image of a new capture.
       if (result.created && result.variant.main) queueCreated(tenant, result);
       else if (result.created)
         queueVariant(tenant, result.capture, result.variant);
+      // The capture takes the series when it had none (sent before, or by
+      // a phone), or follows it as it grows.
+      if (declared.series && !declared.role)
+        await stampSeries(tenant, result.capture, declared.series);
       const skipped = await applyUploadProposals(
         tenant,
         result.capture.id,
         result.variant?.id ?? null,
-        declared.proposals,
+        proposals,
         userId,
       );
       return { ...result, kind: "variant", skipped };
     }
+    // Another series of a night and target the space already counts costs
+    // nothing (decision 1 of CAPTURES-SERIES-1).
+    const group = countedGroupOf(declared);
+    const joinsCountedGroup = group
+      ? Boolean(await store.countedGroupHeld?.(tenant, group))
+      : false;
     const result = await store.insertCaptureWithTargets({
       id: idGenerator(),
       tenantId: tenant,
@@ -1426,6 +1716,17 @@ export async function createUploadResourceService({
       variantId: idGenerator(),
       createdAt,
       originClientInstanceId: originClientInstanceId || null,
+      // A capture of a series of poses and its generated title.
+      ...(declared.series && !declared.plan
+        ? {
+            series: declared.series,
+            generatedTitles: await titlesOfSeries(
+              tenant,
+              declared.targetIds,
+              declared.series,
+            ),
+          }
+        : {}),
       // The image of a multi-night plan, attached to its plan.
       ...(declared.plan
         ? {
@@ -1448,10 +1749,69 @@ export async function createUploadResourceService({
       tenant,
       result.capture.id,
       mainImage?.id ?? null,
-      declared.proposals,
+      proposals,
       userId,
     );
-    return { ...result, kind: "capture", skipped };
+    return { ...result, kind: "capture", skipped, joinsCountedGroup };
+  }
+
+  /**
+   * Writes a file attached to a capture (`role: linear`), or answers the one
+   * that already holds these bytes: never an image, so nothing is queued (no
+   * thumbnail, no check) and no proposal applies. Its type, dimensions and
+   * bits per sample are read from the stored bytes.
+   */
+  async function writeAttachment({
+    tenant,
+    declared,
+    byteSize,
+    heldFile,
+    createdAt,
+    originClientInstanceId,
+  }) {
+    if (heldFile) {
+      const capture = await store.getCaptureById(tenant, heldFile.captureId);
+      return {
+        capture,
+        attachment: heldFile.attachment,
+        variant: null,
+        created: false,
+        deduplicated: true,
+        targetsAdded: 0,
+        replaced: null,
+        kind: "attachment",
+        skipped: [],
+      };
+    }
+    const details = await describeAttachmentFile(files(), {
+      tenantId: tenant,
+      sha256: declared.sha256,
+      file: "original",
+    });
+    const result = await store.addAttachment({
+      id: idGenerator(),
+      tenantId: tenant,
+      captureId: declared.captureId,
+      role: declared.role,
+      sha256: declared.sha256,
+      byteSize,
+      originalName: declared.originalName,
+      ...details,
+      createdAt,
+      originClientInstanceId: originClientInstanceId || null,
+    });
+    if (!result)
+      throw new UploadResourceError(
+        "capture_not_found",
+        "The capture was not found.",
+        { status: 404 },
+      );
+    // Bytes the space held as an image stay that image.
+    return {
+      ...result,
+      kind: result.attachment ? "attachment" : "variant",
+      skipped: [],
+    };
   }
 
   /**
@@ -1539,13 +1899,19 @@ export async function createUploadResourceService({
       usedBytes:
         storage.usedBytes +
         (result.created ? byteSize : 0) -
-        (result.replaced ? Number(result.replaced.byte_size) || 0 : 0),
+        (result.replaced ? Number(result.replaced.byte_size) || 0 : 0) -
+        (result.replacedVariant ? result.replacedVariant.byteSize || 0 : 0),
       captureCount:
         storage.captureCount +
-        (result.created && result.kind === "capture" ? 1 : 0),
+        (result.created &&
+        result.kind === "capture" &&
+        !result.joinsCountedGroup
+          ? 1
+          : 0),
     };
     if (result.kind === "variant" && grown.variantCount !== undefined)
-      grown.variantCount += result.created && !result.replaced ? 1 : 0;
+      grown.variantCount +=
+        result.created && !result.replaced && !result.replacedVariant ? 1 : 0;
     return grown;
   }
 
@@ -1619,7 +1985,9 @@ export async function createUploadResourceService({
               declaredSha256: declared.sha256,
               captureId: declared.captureId,
               role: declared.role,
+              group: countedGroupOf(declared),
               replaces: declared.sessionRule === "replace",
+              replacesSha256: declared.replacesSha256 ?? null,
               held: await heldUploads(tenant, now(), declared.sha256),
             });
             storage = gate.storage;
@@ -1664,7 +2032,9 @@ export async function createUploadResourceService({
             declaredSha256: declared.sha256,
             captureId: declared.captureId,
             role: declared.role,
+            group: countedGroupOf(declared),
             replaces: declared.sessionRule === "replace",
+            replacesSha256: declared.replacesSha256 ?? null,
             held: await heldUploads(tenant, now(), declared.sha256),
           })
         ).storage;
@@ -1701,8 +2071,13 @@ export async function createUploadResourceService({
           body: {
             capture: result.capture,
             ...(result.variant ? { variant: result.variant } : {}),
+            ...(result.attachment ? { attachment: result.attachment } : {}),
             deduplicated: result.deduplicated,
             replaced: Boolean(result.replaced),
+            // The variant this image took the place of (`replacesSha256`).
+            ...(result.replacedVariant
+              ? { replacedImageId: result.replacedVariant.id }
+              : {}),
             ...(result.deduplicated
               ? { targetsAdded: result.targetsAdded }
               : {}),
@@ -1750,7 +2125,9 @@ export async function createUploadResourceService({
           declaredSha256: declared.sha256,
           captureId: declared.captureId,
           role: declared.role,
+          group: countedGroupOf(declared),
           replaces: declared.sessionRule === "replace",
+          replacesSha256: declared.replacesSha256 ?? null,
           held: await heldUploads(tenant, nowIso, declared.sha256),
         });
         storage = gate.storage;
@@ -1771,25 +2148,32 @@ export async function createUploadResourceService({
         // `GET`/`POST` calls from, even if the capture predates this table.
         if (gate.present) {
           const existing = gate.present;
-          const result = await store.insertCaptureWithTargets({
-            id: idGenerator(),
-            tenantId: tenant,
-            sessionId: declared.sessionId,
-            planId: declared.planId,
-            targetIds: declared.targetIds,
-            originalName: declared.originalName,
-            sha256: declared.sha256,
-            byteSize: existing.variant.byteSize,
-            status: "uploaded",
-            createdAt: nowIso,
-          });
+          // A file attached to a capture is never an image: its capture is
+          // answered as it is, no target is added to it.
+          const held = existing.attachment ?? existing.variant;
+          const result = existing.attachment
+            ? {
+                capture: await store.getCaptureById(tenant, existing.captureId),
+              }
+            : await store.insertCaptureWithTargets({
+                id: idGenerator(),
+                tenantId: tenant,
+                sessionId: declared.sessionId,
+                planId: declared.planId,
+                targetIds: declared.targetIds,
+                originalName: declared.originalName,
+                sha256: declared.sha256,
+                byteSize: existing.variant.byteSize,
+                status: "uploaded",
+                createdAt: nowIso,
+              });
           const uploadId = idGenerator();
           const session = await sessionStore.recordExistingCapture(
             {
               id: uploadId,
               tenantId: tenant,
               sha256: declared.sha256,
-              byteSize: existing.variant.byteSize,
+              byteSize: held.byteSize,
               contentType: declared.contentType,
               sessionId: declared.sessionId,
               planId: declared.planId,
@@ -1806,7 +2190,9 @@ export async function createUploadResourceService({
             body: {
               ...uploadEnvelope(session),
               present: true,
-              imageId: existing.variant.id,
+              ...(existing.attachment
+                ? { attachmentId: existing.attachment.id }
+                : { imageId: existing.variant.id }),
             },
           };
         }
@@ -1835,10 +2221,14 @@ export async function createUploadResourceService({
             // bytes received are kept. Without this, an upload aimed at a
             // capture that is gone stayed open for 72 hours and every new
             // sending of the image ended in `404 capture_not_found`.
+            // The same for a create that now names the variant the image
+            // replaces (or no longer names one).
             const aimed =
               existingSession.state === "in_progress" &&
-              (existingSession.variantOf ?? null) !==
-                (declared.captureId ?? null)
+              ((existingSession.variantOf ?? null) !==
+                (declared.captureId ?? null) ||
+                (existingSession.metadata?.replacesSha256 ?? null) !==
+                  (declared.replacesSha256 ?? null))
                 ? await sessionStore.retarget(
                     tenant,
                     existingSession.id,
@@ -1948,7 +2338,9 @@ export async function createUploadResourceService({
           declaredSha256: declared.sha256,
           captureId: declared.captureId,
           role: declared.role,
+          group: countedGroupOf(declared),
           replaces: declared.sessionRule === "replace",
+          replacesSha256: declared.replacesSha256 ?? null,
           held: await heldUploads(tenant, nowIso, declared.sha256),
         });
       } catch (error) {
@@ -1971,8 +2363,12 @@ export async function createUploadResourceService({
         return {
           result: "present",
           captureId: gate.present.captureId,
-          imageId: gate.present.variant.id,
-          main: gate.present.variant.main,
+          ...(gate.present.attachment
+            ? { attachmentId: gate.present.attachment.id }
+            : {
+                imageId: gate.present.variant.id,
+                main: gate.present.variant.main,
+              }),
           storage: gate.storage,
         };
       try {
@@ -1988,11 +2384,18 @@ export async function createUploadResourceService({
       }
       return {
         result: "accepted",
-        adds: declared.role
-          ? "progression"
-          : declared.captureId
-            ? "variant"
-            : "capture",
+        adds: isAttachmentRole(declared.role)
+          ? "attachment"
+          : declared.role
+            ? "progression"
+            : declared.captureId
+              ? "variant"
+              : "capture",
+        // The variant the upload would take the place of (`replacesSha256`
+        // naming one the capture holds).
+        ...(gate.replacedImage
+          ? { replacesImageId: gate.replacedImage.id }
+          : {}),
         storage: gate.storage,
       };
     },
@@ -2325,7 +2728,13 @@ export async function createUploadResourceService({
           declaredSha256: session.sha256,
           captureId: session.variantOf,
           role: session.metadata?.role ?? null,
+          group: countedGroupOf({
+            plan: session.metadata?.plan ?? null,
+            sessionId: session.sessionId,
+            targetIds: session.targetIds,
+          }),
           replaces: session.metadata?.sessionRule === "replace",
+          replacesSha256: session.metadata?.replacesSha256 ?? null,
           held: await heldUploads(tenant, now(), session.sha256),
         });
         storage = gate.storage;
@@ -2356,9 +2765,11 @@ export async function createUploadResourceService({
             captureId: session.variantOf,
             source: session.source,
             sessionRule: session.metadata?.sessionRule ?? null,
+            replacesSha256: session.metadata?.replacesSha256 ?? null,
             role: session.metadata?.role ?? null,
             progressionFrames: session.metadata?.progressionFrames ?? null,
             plan: session.metadata?.plan ?? null,
+            series: session.metadata?.series ?? null,
             proposals: session.metadata,
           },
           byteSize: hashed.byteSize,
@@ -2382,8 +2793,13 @@ export async function createUploadResourceService({
             }),
             capture: result.capture,
             ...(result.variant ? { variant: result.variant } : {}),
+            ...(result.attachment ? { attachment: result.attachment } : {}),
             deduplicated: result.deduplicated,
             replaced: Boolean(result.replaced),
+            // The variant this image took the place of (`replacesSha256`).
+            ...(result.replacedVariant
+              ? { replacedImageId: result.replacedVariant.id }
+              : {}),
             ...(result.skipped?.length ? { skipped: result.skipped } : {}),
             storage: grownStorage(storage, result, hashed.byteSize),
           },
@@ -2485,8 +2901,11 @@ export async function createUploadResourceService({
         );
         const alternatives = await store.alternativeCounts(tenant);
         const stepLines = new Map();
-        const captures = [];
-        for (const capture of page.captures) {
+        // A few captures at a time, as the owner's tab reads them: each one
+        // asks the database half a dozen questions and the file store one,
+        // and one after the other a page cost its length times their
+        // latency. The answers stay in the order of the page.
+        const describe = async (capture) => {
           // What the phone shows of a capture beside its two checks -- the date
           // its private protection is lifted (the rule `captureState`, the one
           // of the web), and whether the person may not make a capture public
@@ -2513,18 +2932,16 @@ export async function createUploadResourceService({
             typeof nightLinesFor === "function"
           ) {
             const key = `${capture.sessionId}|${capture.targetIds.join(",")}`;
+            // The reading itself is kept, so that two captures of one night
+            // read at once ask for its steps once.
             if (!stepLines.has(key))
               stepLines.set(
                 key,
-                await nightLinesFor(
-                  tenant,
-                  capture.sessionId,
-                  capture.targetIds,
-                ),
+                nightLinesFor(tenant, capture.sessionId, capture.targetIds),
               );
-            acquisitionSummary = acquisitionSummaryOf(stepLines.get(key));
+            acquisitionSummary = acquisitionSummaryOf(await stepLines.get(key));
           }
-          captures.push({
+          return {
             ...capture,
             acquisitionSummary,
             protectionLiftsAt: captureState({
@@ -2564,8 +2981,13 @@ export async function createUploadResourceService({
                   ),
                 }
               : {}),
-          });
-        }
+          };
+        };
+        const captures = await mapInOrder(
+          page.captures,
+          listConcurrency,
+          describe,
+        );
         return {
           ...page,
           captures,

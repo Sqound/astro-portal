@@ -38,8 +38,11 @@ export const warmUpBudgetMilliseconds = 45_000;
 /**
  * Runs [steps] (`{ name, run }`, `run` returning a line saying what it did, or
  * nothing) in order. [log] takes `{ level, event, message, context }` (the
- * server's `recordBackendLog`). Returns `{ steps, totalMs, timedOut }`, `steps`
- * being `[{ name, durationMs, ok }]` of the steps that ended.
+ * server's `recordBackendLog`). Returns `{ steps, totalMs, timedOut,
+ * notStarted }`, `steps` being `[{ name, durationMs, ok }]` of the steps that
+ * ended and `notStarted` the steps themselves (as given) that the budget left
+ * unbegun: none of them is run here any more, and a caller may hand them to
+ * the background warm-up (`runBackgroundWarmUp`) rather than lose them.
  */
 export async function runStartupWarmUp({
   steps,
@@ -49,16 +52,20 @@ export async function runStartupWarmUp({
 }) {
   const started = now();
   const done = [];
+  const begun = new Set();
   let abandoned = false;
-  if (!steps.length) return { steps: done, totalMs: 0, timedOut: false };
+  if (!steps.length)
+    return { steps: done, totalMs: 0, timedOut: false, notStarted: [] };
   log({
     event: "startup.warm-up.start",
     message: `Warm-up before ready: ${steps.map((step) => step.name).join(", ")}.`,
     context: { steps: steps.map((step) => step.name), budgetMs },
   });
   const sequence = (async () => {
-    for (const { name, run } of steps) {
+    for (const step of steps) {
       if (abandoned) return;
+      const { name, run } = step;
+      begun.add(step);
       log({
         event: "startup.warm-up.step.start",
         message: `Warm-up step ${name} started.`,
@@ -92,16 +99,22 @@ export async function runStartupWarmUp({
   clearTimeout(timer);
   const timedOut = outcome === "budget";
   if (timedOut) abandoned = true;
+  const notStarted = steps.filter((step) => !begun.has(step));
   const totalMs = Math.round(now() - started);
   log({
     level: timedOut ? "warning" : "info",
     event: timedOut ? "startup.warm-up.budget" : "startup.warm-up.done",
     message: timedOut
-      ? `Warm-up still running after ${totalMs} ms (budget ${budgetMs} ms): ready anyway, the rest finishes in the background.`
+      ? `Warm-up still running after ${totalMs} ms (budget ${budgetMs} ms): ready anyway, the rest finishes in the background.${notStarted.length ? ` Not started: ${notStarted.map((step) => step.name).join(", ")}.` : ""}`
       : `Warm-up done in ${totalMs} ms (${done.map((step) => `${step.name} ${step.durationMs} ms`).join(", ")}).`,
-    context: { totalMs, steps: done, timedOut },
+    context: {
+      totalMs,
+      steps: done,
+      timedOut,
+      notStarted: notStarted.map((step) => step.name),
+    },
   });
-  return { steps: done, totalMs, timedOut };
+  return { steps: done, totalMs, timedOut, notStarted };
 }
 
 /**

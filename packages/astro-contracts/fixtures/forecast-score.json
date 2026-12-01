@@ -4690,6 +4690,14 @@
         "cloud": 7,
         "cloudMax": 47,
         "cloudMin": 3,
+        "outlook": {
+          "direction": "worse",
+          "high": { "model": "jma_seamless", "score": 98 },
+          "low": { "model": "icon_seamless", "score": 22 },
+          "models": 4,
+          "uncertain": true,
+          "usable": 3
+        },
         "precipitation": 0,
         "samples": 6,
         "score": 89,
@@ -4736,6 +4744,14 @@
         "cloud": 5,
         "cloudMax": 45,
         "cloudMin": 5,
+        "outlook": {
+          "direction": "worse",
+          "high": { "model": "jma_seamless", "score": 95 },
+          "low": { "model": "icon_seamless", "score": 15 },
+          "models": 4,
+          "uncertain": true,
+          "usable": 3
+        },
         "precipitation": 0,
         "samples": 6,
         "score": 95,
@@ -4782,12 +4798,297 @@
         "cloud": 4,
         "cloudMax": 20,
         "cloudMin": 4,
+        "outlook": {
+          "direction": null,
+          "high": { "model": "jma_seamless", "score": 96 },
+          "low": { "model": "icon_seamless", "score": 80 },
+          "models": 4,
+          "uncertain": false,
+          "usable": 4
+        },
         "precipitation": 0,
         "samples": 6,
         "score": 96,
         "uncertain": false,
         "visibilityKm": 24,
         "wind": 6
+      }
+    },
+    {
+      "args": [
+        {
+          "hourly": {
+            "cloud_cover": [50, 50, 50, 50, 50],
+            "cloud_cover_model_ecmwf_ifs025": [31, 27, 24, 31, 27],
+            "cloud_cover_model_gfs_seamless": [100, 100, 100, 100, 100],
+            "cloud_cover_model_icon_seamless": [78, 62, 51, 78, 62],
+            "cloud_cover_model_jma_seamless": [12, 9, 7, 12, 9],
+            "relative_humidity_2m": [70, 70, 70, 70, 70],
+            "time": [
+              "2027-11-16T13:00:00Z",
+              "2027-11-16T14:00:00Z",
+              "2027-11-16T15:00:00Z",
+              "2027-11-16T16:00:00Z",
+              "2027-11-16T17:00:00Z"
+            ],
+            "wind_speed_10m": [5, 5, 5, 5, 5]
+          },
+          "night": {
+            "end": "2027-11-16T17:00:00Z",
+            "start": "2027-11-16T13:00:00Z"
+          }
+        }
+      ],
+      "id": "outlook-better-one-model-of-four-sees-a-usable-night",
+      "result": {
+        "category": "poor",
+        "cloud": 47,
+        "cloudMax": 100,
+        "cloudMin": 10,
+        "outlook": {
+          "direction": "better",
+          "high": { "model": "jma_seamless", "score": 83 },
+          "low": { "model": "gfs_seamless", "score": 0 },
+          "models": 4,
+          "uncertain": true,
+          "usable": 1
+        },
+        "precipitation": null,
+        "samples": 5,
+        "score": 13,
+        "uncertain": false,
+        "visibilityKm": null,
+        "wind": 5
+      }
+    },
+    {
+      "args": [
+        {
+          "hourly": {
+            "cloud_cover": [50, 50, 50, 50, 50],
+            "cloud_cover_model_ecmwf_ifs025": [5, 5, 5, 5, 5],
+            "cloud_cover_model_gfs_seamless": [2, 2, 2, 2, 2],
+            "cloud_cover_model_icon_seamless": [70, 70, 70, 70, 70],
+            "cloud_cover_model_jma_seamless": [3, 3, 3, 3, 3],
+            "relative_humidity_2m": [70, 70, 70, 70, 70],
+            "time": [
+              "2027-11-16T13:00:00Z",
+              "2027-11-16T14:00:00Z",
+              "2027-11-16T15:00:00Z",
+              "2027-11-16T16:00:00Z",
+              "2027-11-16T17:00:00Z"
+            ],
+            "wind_speed_10m": [5, 5, 5, 5, 5]
+          },
+          "night": {
+            "end": "2027-11-16T17:00:00Z",
+            "start": "2027-11-16T13:00:00Z"
+          }
+        }
+      ],
+      "id": "outlook-worse-a-usable-score-one-model-doubts",
+      "result": {
+        "category": "excellent",
+        "cloud": 4,
+        "cloudMax": 70,
+        "cloudMin": 2,
+        "outlook": {
+          "direction": "worse",
+          "high": { "model": "gfs_seamless", "score": 98 },
+          "low": { "model": "icon_seamless", "score": 0 },
+          "models": 4,
+          "uncertain": true,
+          "usable": 3
+        },
+        "precipitation": null,
+        "samples": 5,
+        "score": 96,
+        "uncertain": true,
+        "uncertainBy": { "cover": 70, "model": "icon_seamless" },
+        "visibilityKm": null,
+        "wind": 5
+      }
+    },
+    {
+      "args": [
+        {
+          "hourly": {
+            "cloud_cover": [50, 50, 50, 50, 50],
+            "cloud_cover_model_ecmwf_ifs025": [4, 4, 4, 4, 4],
+            "cloud_cover_model_gfs_seamless": [0, 0, 0, 0, 0],
+            "cloud_cover_model_icon_seamless": [6, 6, 6, 6, 6],
+            "cloud_cover_model_jma_seamless": [2, 2, 2, 2, 2],
+            "relative_humidity_2m": [70, 70, 70, 70, 70],
+            "time": [
+              "2027-11-16T13:00:00Z",
+              "2027-11-16T14:00:00Z",
+              "2027-11-16T15:00:00Z",
+              "2027-11-16T16:00:00Z",
+              "2027-11-16T17:00:00Z"
+            ],
+            "wind_speed_10m": [5, 5, 5, 5, 5]
+          },
+          "night": {
+            "end": "2027-11-16T17:00:00Z",
+            "start": "2027-11-16T13:00:00Z"
+          }
+        }
+      ],
+      "id": "outlook-none-when-the-models-agree-clear",
+      "result": {
+        "category": "excellent",
+        "cloud": 3,
+        "cloudMax": 6,
+        "cloudMin": 0,
+        "outlook": {
+          "direction": null,
+          "high": { "model": "gfs_seamless", "score": 100 },
+          "low": { "model": "icon_seamless", "score": 92 },
+          "models": 4,
+          "uncertain": false,
+          "usable": 4
+        },
+        "precipitation": null,
+        "samples": 5,
+        "score": 97,
+        "uncertain": false,
+        "visibilityKm": null,
+        "wind": 5
+      }
+    },
+    {
+      "args": [
+        {
+          "hourly": {
+            "cloud_cover": [50, 50, 50, 50, 50],
+            "cloud_cover_model_ecmwf_ifs025": [80, 80, 80, 80, 80],
+            "cloud_cover_model_gfs_seamless": [70, 70, 70, 70, 70],
+            "cloud_cover_model_icon_seamless": [100, 100, 100, 100, 100],
+            "cloud_cover_model_jma_seamless": [90, 90, 90, 90, 90],
+            "relative_humidity_2m": [70, 70, 70, 70, 70],
+            "time": [
+              "2027-11-16T13:00:00Z",
+              "2027-11-16T14:00:00Z",
+              "2027-11-16T15:00:00Z",
+              "2027-11-16T16:00:00Z",
+              "2027-11-16T17:00:00Z"
+            ],
+            "wind_speed_10m": [5, 5, 5, 5, 5]
+          },
+          "night": {
+            "end": "2027-11-16T17:00:00Z",
+            "start": "2027-11-16T13:00:00Z"
+          }
+        }
+      ],
+      "id": "outlook-none-when-the-models-agree-covered",
+      "result": {
+        "category": "poor",
+        "cloud": 85,
+        "cloudMax": 100,
+        "cloudMin": 70,
+        "outlook": {
+          "direction": null,
+          "high": { "model": "jma_seamless", "score": 0 },
+          "low": { "model": "ecmwf_ifs025", "score": 0 },
+          "models": 4,
+          "uncertain": false,
+          "usable": 0
+        },
+        "precipitation": null,
+        "samples": 5,
+        "score": 0,
+        "uncertain": false,
+        "visibilityKm": null,
+        "wind": 5
+      }
+    },
+    {
+      "args": [
+        {
+          "hourly": {
+            "cloud_cover": [50, 50, 50, 50, 50],
+            "cloud_cover_model_jma_seamless": [12, 9, 7, 12, 9],
+            "relative_humidity_2m": [70, 70, 70, 70, 70],
+            "time": [
+              "2027-11-16T13:00:00Z",
+              "2027-11-16T14:00:00Z",
+              "2027-11-16T15:00:00Z",
+              "2027-11-16T16:00:00Z",
+              "2027-11-16T17:00:00Z"
+            ],
+            "wind_speed_10m": [5, 5, 5, 5, 5]
+          },
+          "night": {
+            "end": "2027-11-16T17:00:00Z",
+            "start": "2027-11-16T13:00:00Z"
+          }
+        }
+      ],
+      "id": "outlook-none-with-a-single-model",
+      "result": {
+        "category": "excellent",
+        "cloud": 10,
+        "precipitation": null,
+        "samples": 5,
+        "score": 83,
+        "uncertain": false,
+        "visibilityKm": null,
+        "wind": 5
+      }
+    },
+    {
+      "args": [
+        {
+          "hourly": {
+            "cloud_cover": [50, 50, 50, 50, 50],
+            "cloud_cover_model_ecmwf_ifs025": [31, 27, 24, 31, 27],
+            "cloud_cover_model_gfs_seamless": [100, 100, 100, 100, 100],
+            "cloud_cover_model_icon_seamless": [78, 62, 51, 78, 62],
+            "cloud_cover_model_jma_seamless": [12, 9, 7, 12, 9],
+            "relative_humidity_2m": [70, 70, 70, 70, 70],
+            "time": [
+              "2027-11-16T13:00:00Z",
+              "2027-11-16T14:00:00Z",
+              "2027-11-16T15:00:00Z",
+              "2027-11-16T16:00:00Z",
+              "2027-11-16T17:00:00Z"
+            ],
+            "wind_speed_10m": [5, 5, 5, 5, 5]
+          },
+          "moon": {
+            "illumination": 100,
+            "series": [
+              { "altitude": 55, "time": "2027-11-16T12:00:00Z" },
+              { "altitude": 55, "time": "2027-11-16T18:00:00Z" }
+            ]
+          },
+          "night": {
+            "end": "2027-11-16T17:00:00Z",
+            "start": "2027-11-16T13:00:00Z"
+          }
+        }
+      ],
+      "id": "outlook-leaves-the-moon-out-of-the-judgement",
+      "result": {
+        "category": "poor",
+        "cloud": 47,
+        "cloudMax": 100,
+        "cloudMin": 10,
+        "outlook": {
+          "direction": "better",
+          "high": { "model": "jma_seamless", "score": 83 },
+          "low": { "model": "gfs_seamless", "score": 0 },
+          "models": 4,
+          "uncertain": true,
+          "usable": 1
+        },
+        "precipitation": null,
+        "samples": 5,
+        "score": 11,
+        "uncertain": false,
+        "visibilityKm": null,
+        "wind": 5
       }
     }
   ],

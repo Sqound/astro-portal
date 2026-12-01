@@ -145,6 +145,34 @@ test("past its budget the warm-up stops waiting, says so and starts no further s
   assert.equal(secondRan, false);
 });
 
+test("past its budget the steps never begun are handed back, by name in the log", async () => {
+  const lines = [];
+  const late = { name: "target-index", run: async () => assert.fail("run") };
+  const outcome = await runStartupWarmUp({
+    steps: [
+      {
+        name: "slow",
+        run: () => new Promise((resolve) => setTimeout(resolve, 300)),
+      },
+      late,
+    ],
+    budgetMs: 50,
+    log: (line) => lines.push(line),
+  });
+  assert.equal(outcome.timedOut, true);
+  assert.deepEqual(outcome.notStarted, [late]);
+  const budget = lines.find(({ event }) => event === "startup.warm-up.budget");
+  assert.match(budget.message, / Not started: target-index\.$/);
+  assert.deepEqual(budget.context.notStarted, ["target-index"]);
+  // Every step begun: nothing handed back.
+  const whole = await runStartupWarmUp({
+    steps: [{ name: "quick", run: async () => {} }],
+    log: () => {},
+  });
+  assert.deepEqual(whole.notStarted, []);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+});
+
 test("no step, no line", async () => {
   const lines = [];
   const outcome = await runStartupWarmUp({

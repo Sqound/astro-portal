@@ -6,6 +6,7 @@
 import { message, sentenceSeparator } from "portal/i18n.js";
 import { durationText, scoreOn100 } from "portal/written-forms.js";
 import { targetArcminLabel } from "./target-facts-model.js";
+import { visualShownScore } from "./suggestion-ranking.js";
 import { clock, fill, windPresetLabelKey } from "./wind-section.js";
 
 const nbsp = " ";
@@ -36,6 +37,17 @@ const verdictKeys = Object.freeze({
   possible: "targetScoreVerdictPossible",
   difficult: "targetScoreVerdictDifficult",
 });
+
+// VISUAL-SUGGEST-VERDICT-02/03: « Difficile sous ce ciel », what a visual
+// suggestion the preview calls hard under this sky says of itself, "" for a
+// photo list or a target not hard. One rule for the line of the list (a
+// mention after the facts) and for the title of the note's dialog (which
+// replaces the night's verdict).
+export function visualVerdictMention(locale, { visual, visualDifficult }) {
+  return visual && visualDifficult
+    ? message(locale, "tonightVisualVerdictDifficult")
+    : "";
+}
 
 function decimal(value, locale, digits = 1) {
   return new Intl.NumberFormat(locale, {
@@ -346,6 +358,16 @@ export function targetScoreName(target) {
   return designation || title || String(target?.objects?.[0] || "");
 }
 
+function visualMalusSentence(score, visualMalus, locale) {
+  const night = scoreOn100(score);
+  const shown = scoreOn100(visualShownScore(score, visualMalus));
+  if (night === null || shown === null || night - shown <= 0) return null;
+  return fill(message(locale, "targetScoreVisualMalus"), {
+    points: night - shown,
+    night,
+  });
+}
+
 // Everything the sheet shows, in its order (the dialog "Statistiques de la
 // cible" — the head, "Pourquoi cette cible ce soir" with the note's total,
 // then the blocks of `target-facts-model.js`, then "Détail de la note").
@@ -354,6 +376,11 @@ export function targetScoreName(target) {
 // the catalogue's version, which has no note.
 export function targetScoreSheet({
   score = null,
+  visualMalus = 0,
+  // VISUAL-SUGGEST-VERDICT-03: the suggestion is hard under this sky for the
+  // preview (`visualMode`: a visual list): its title is the line's mention.
+  visualDifficult = false,
+  visualMode = false,
   card,
   locale,
   timeZone,
@@ -365,6 +392,10 @@ export function targetScoreSheet({
   const name = targetScoreName(target);
   const criteria = score?.criteria || [];
   const reduced = criteria.some((entry) => !entry.available);
+  const hardMention = visualVerdictMention(locale, {
+    visual: visualMode,
+    visualDifficult,
+  });
   return {
     title: message(locale, "targetFactsTitle"),
     whyTitle: message(locale, "targetScoreTitle"),
@@ -375,12 +406,18 @@ export function targetScoreSheet({
     night: [placeName, targetScoreNightDate(date, locale)]
       .filter(Boolean)
       .join(" · "),
-    total: String(score ? (scoreOn100(score) ?? "—") : ""),
-    outOf: fill(message(locale, "targetScoreOutOf"), { max: 100 }),
-    verdict: message(
-      locale,
-      verdictKeys[score?.verdict] || verdictKeys.difficult,
+    // The total is the line's note: the night's, the visual malus taken off.
+    total: String(
+      score ? (scoreOn100(visualShownScore(score, visualMalus)) ?? "—") : "",
     ),
+    // « À l’observation visuelle : −10 sur la note de la nuit (78). »: what
+    // the malus takes off, in the points the two notes show; null without.
+    visualMalus: visualMalusSentence(score, visualMalus, locale),
+    outOf: fill(message(locale, "targetScoreOutOf"), { max: 100 }),
+    verdict:
+      hardMention ||
+      message(locale, verdictKeys[score?.verdict] || verdictKeys.difficult),
+    verdictHard: Boolean(hardMention),
     sum: message(locale, reduced ? "targetScoreSumReduced" : "targetScoreSum"),
     // « Fenêtre courte : 31 min (moins de 45 min). La note est plafonnée à
     // 49. »: the cap of a useful window under 45 min, else null.

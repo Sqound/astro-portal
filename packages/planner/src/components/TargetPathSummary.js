@@ -77,9 +77,13 @@ function noWindowReasonText(reason, locale, minAltitude) {
       );
     case "moon":
       return message(locale, "targetPathNoWindowMoon");
+    // POSITIONS-LIMITES-PLANIFICATEUR-01: the true cause, named.
     case "zenith":
+      return message(locale, "targetPathNoWindowZenith");
     case "cables":
-      return message(locale, "targetPathNoWindowMount");
+      return message(locale, "targetPathNoWindowCables");
+    case "limitZone":
+      return message(locale, "targetPathNoWindowLimitZone");
     default:
       return "";
   }

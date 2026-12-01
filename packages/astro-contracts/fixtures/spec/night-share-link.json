@@ -18,7 +18,13 @@
             "https://planastro.space/N/KM7Q2X",
             "https://portal.planastro.space/n/KM7Q2X",
             "https://www.planastro.space/n/KM7Q2O",
-            "https://www.planastro.space/auth/link"
+            "https://www.planastro.space/auth/link",
+            "https://www.omnastro.space/n/km7q2x",
+            "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
+            "https://omnastro.space/N/KM7Q2X",
+            "https://portal.omnastro.space/n/KM7Q2X",
+            "https://www.omnastro.space/n/KM7Q2O",
+            "https://www.omnastro.space.example.com/n/KM7Q2X"
           ],
           "steps": [
             {
@@ -1830,6 +1836,362 @@
               "guided": {
                 "v": 1,
                 "evening": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "the-star-seekers-a-viewer-of-version-2-says-its-name-and-avatar-and-what-it-found-an-older-one-still-counts",
+      "args": [
+        {
+          "code": "KM7Q2X",
+          "deviceId": "dev-host",
+          "epoch": "run-host",
+          "label": "Soirée guidée",
+          "links": [],
+          "steps": [
+            {
+              "guided": {
+                "v": 2,
+                "rule": "race",
+                "evening": {
+                  "evening": "brightest-stars-tonight",
+                  "format": 1,
+                  "help": "none",
+                  "index": 0,
+                  "minutes": 45,
+                  "mode": "naked",
+                  "seen": [],
+                  "startedAt": "2026-10-14T19:40:00.000Z",
+                  "steps": [
+                    {
+                      "alt": 61.2,
+                      "az": 288.4,
+                      "dec": 38.7837,
+                      "id": "star-hip-91262",
+                      "name": "Véga",
+                      "ra": 18.6156,
+                      "targetId": "star-hip-91262",
+                      "texts": ["brightest-stars-tonight.lead-first"],
+                      "type": "brightStar"
+                    }
+                  ],
+                  "subtitleKey": "brightest-stars-tonight.subtitle",
+                  "titleKey": "brightest-stars-tonight.title"
+                }
+              }
+            },
+            {
+              "connect": "lea"
+            },
+            {
+              "receive": {
+                "from": "lea",
+                "message": {
+                  "t": "hello",
+                  "v": 1,
+                  "s": 1,
+                  "b": {
+                    "device": "dev-lea",
+                    "epoch": "run-lea",
+                    "name": "Léa",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1,
+                    "avatar": "comet",
+                    "guided": 2
+                  }
+                }
+              }
+            },
+            {
+              "connect": "old"
+            },
+            {
+              "receive": {
+                "from": "old",
+                "message": {
+                  "t": "hello",
+                  "v": 1,
+                  "s": 1,
+                  "b": {
+                    "device": "dev-old",
+                    "epoch": "run-old",
+                    "name": "",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1
+                  }
+                }
+              }
+            },
+            {
+              "receive": {
+                "from": "lea",
+                "message": {
+                  "t": "seen",
+                  "v": 1,
+                  "s": 2,
+                  "b": {
+                    "step": "1792007999000:star-hip-91262",
+                    "v": 2,
+                    "at": 1792008011000,
+                    "kind": "found"
+                  }
+                }
+              }
+            },
+            {
+              "receive": {
+                "from": "lea",
+                "message": {
+                  "t": "seen",
+                  "v": 1,
+                  "s": 3,
+                  "b": {
+                    "step": "1792007999000:star-hip-91262",
+                    "v": 2,
+                    "at": 1792008012000,
+                    "kind": "seen"
+                  }
+                }
+              }
+            },
+            {
+              "receive": {
+                "from": "old",
+                "message": {
+                  "t": "seen",
+                  "v": 1,
+                  "s": 2,
+                  "b": {
+                    "step": "1792007999000:star-hip-91262",
+                    "v": 1
+                  }
+                }
+              }
+            },
+            {
+              "found": {
+                "v": 2,
+                "step": "1792007999000:star-hip-91262",
+                "by": [
+                  {
+                    "device": "dev-lea",
+                    "name": "Léa",
+                    "avatar": "comet",
+                    "ms": 12000
+                  },
+                  {
+                    "device": "dev-old",
+                    "name": "",
+                    "ms": 19000
+                  }
+                ]
+              }
+            },
+            {
+              "turn": {
+                "v": 2,
+                "step": "1792007999000:star-hip-91262",
+                "by": {
+                  "device": "dev-lea",
+                  "name": "Léa",
+                  "avatar": "comet"
+                },
+                "since": 1792008020000
+              }
+            },
+            {
+              "turn": {
+                "v": 2,
+                "step": "1792007999000:star-hip-91262",
+                "by": {
+                  "device": "dev-lea",
+                  "name": "Léa",
+                  "avatar": "comet"
+                },
+                "since": 1792008020000
+              }
+            },
+            {
+              "connect": "tom"
+            },
+            {
+              "receive": {
+                "from": "tom",
+                "message": {
+                  "t": "hello",
+                  "v": 1,
+                  "s": 1,
+                  "b": {
+                    "device": "dev-tom",
+                    "epoch": "run-tom",
+                    "name": "Tom",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1,
+                    "avatar": "rocket",
+                    "guided": 2
+                  }
+                }
+              }
+            },
+            {
+              "receive": {
+                "from": "lea",
+                "message": {
+                  "t": "hello",
+                  "v": 1,
+                  "s": 4,
+                  "b": {
+                    "device": "dev-lea",
+                    "epoch": "run-lea",
+                    "name": "Léa B.",
+                    "avatar": "owl",
+                    "guided": 2,
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1
+                  }
+                }
+              }
+            },
+            {
+              "guided": {
+                "v": 2,
+                "rule": "race",
+                "evening": {
+                  "evening": "brightest-stars-tonight",
+                  "format": 1,
+                  "help": "none",
+                  "index": 1,
+                  "minutes": 45,
+                  "mode": "naked",
+                  "seen": [0],
+                  "startedAt": "2026-10-14T19:40:00.000Z",
+                  "steps": [
+                    {
+                      "alt": 61.2,
+                      "az": 288.4,
+                      "dec": 38.7837,
+                      "id": "star-hip-91262",
+                      "name": "Véga",
+                      "ra": 18.6156,
+                      "targetId": "star-hip-91262",
+                      "texts": ["brightest-stars-tonight.lead-first"],
+                      "type": "brightStar"
+                    }
+                  ],
+                  "subtitleKey": "brightest-stars-tonight.subtitle",
+                  "titleKey": "brightest-stars-tonight.title"
+                }
+              }
+            },
+            {
+              "receive": {
+                "from": "tom",
+                "message": {
+                  "t": "turn",
+                  "v": 1,
+                  "s": 2,
+                  "b": {
+                    "v": 2,
+                    "step": "1792007999000:star-hip-91262",
+                    "by": null
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a-host-in-the-demo-says-its-demo-time-in-its-hello-the-viewers-read-the-night-at-that-time",
+      "args": [
+        {
+          "code": "KM7Q2X",
+          "label": "Soirée visuelle au col",
+          "deviceId": "dev-host",
+          "epoch": "run-host",
+          "steps": [
+            {
+              "connect": "a"
+            },
+            {
+              "receive": {
+                "from": "a",
+                "message": {
+                  "v": 1,
+                  "t": "hello",
+                  "s": 1,
+                  "b": {
+                    "device": "dev-a",
+                    "epoch": "run-v",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "name": "",
+                    "version": 1
+                  }
+                }
+              }
+            },
+            {
+              "demo": {
+                "at": 1791063000000,
+                "device": "iPhone 16 Pro"
+              }
+            },
+            {
+              "connect": "b"
+            },
+            {
+              "receive": {
+                "from": "b",
+                "message": {
+                  "v": 1,
+                  "t": "hello",
+                  "s": 1,
+                  "b": {
+                    "device": "dev-b",
+                    "epoch": "run-v",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "name": "",
+                    "version": 1
+                  }
+                }
+              }
+            },
+            {
+              "demo": {
+                "at": 1791063060000,
+                "real": true,
+                "device": "iPhone 16 Pro"
+              }
+            },
+            {
+              "connect": "c"
+            },
+            {
+              "receive": {
+                "from": "c",
+                "message": {
+                  "v": 1,
+                  "t": "hello",
+                  "s": 1,
+                  "b": {
+                    "device": "dev-c",
+                    "epoch": "run-v",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "name": "",
+                    "version": 1
+                  }
+                }
               }
             }
           ]

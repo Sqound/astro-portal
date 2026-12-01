@@ -159,6 +159,7 @@ export function targetAdjustmentsFromChecklist(rows = []) {
           ...(note ? { note } : {}),
           ...(acquiredMinutes !== null ? { acquiredMinutes } : {}),
           ...declaredFigures(row),
+          ...redoOf(row),
         };
       }
       const reason = SKIP_REASONS.includes(row.reason) ? row.reason : null;
@@ -171,9 +172,20 @@ export function targetAdjustmentsFromChecklist(rows = []) {
         // « Retirée au débriefing »: sent with `skipped`, the value an
         // older reader understands.
         ...(row.removed ? { removed: true } : {}),
+        ...(row.removed ? {} : redoOf(row)),
       };
     })
     .filter(Boolean);
+}
+
+/**
+ * « À refaire » (additive): the mark and its short reason, 120 characters at
+ * most; a reason without the mark is not sent.
+ */
+function redoOf(row) {
+  if (row.redo !== true) return {};
+  const reason = clampedNote(row.redoReason, 120);
+  return { redo: true, ...(reason ? { redoReason: reason } : {}) };
 }
 
 /**
@@ -214,6 +226,7 @@ export function addedTargetsFromRows(rows = []) {
         targetId,
         ...declaredFigures(row),
         ...(filter ? { filter } : {}),
+        ...redoOf(row),
       };
     })
     .filter(Boolean)
@@ -251,6 +264,12 @@ export function buildDebriefDecisionBody({
   // person gives: never targets, never a note.
   if (outcome === "abandoned") {
     if (SKIP_REASONS.includes(reason)) body.reason = reason;
+    // The sky of the night is the one thing it still says
+    // (JOURNAL-COMPLET-CODE-03, A1): `condition` events only.
+    const sky = addedEvents
+      .filter((event) => event?.type === "condition")
+      .map(({ targetId: _target, ...event }) => event);
+    if (sky.length) body.addedEvents = sky;
     return body;
   }
 
@@ -265,6 +284,23 @@ export function buildDebriefDecisionBody({
     };
     const added = addedTargetsFromRows(addedRows);
     if (added.length) body.addedTargets = added;
+  }
+
+  // « Exécuté tel quel » keeps every target `done`: only a note or the mark
+  // « À refaire » the person gave a target travels (A1), as a `done` entry.
+  if (outcome === "executed") {
+    const own = targetAdjustmentsFromChecklist(
+      targetRows.map((row) => ({ ...row, checked: true })),
+    )
+      .filter((entry) => entry.note || entry.redo)
+      .map((entry) => ({
+        targetId: entry.targetId,
+        state: "done",
+        ...(entry.note ? { note: entry.note } : {}),
+        ...(entry.redo ? { redo: true } : {}),
+        ...(entry.redoReason ? { redoReason: entry.redoReason } : {}),
+      }));
+    if (own.length) body.sessionAdjustments = { targets: own };
   }
 
   // Events the person adds at the debriefing and reports they move (the forms

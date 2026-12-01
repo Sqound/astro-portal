@@ -64,7 +64,7 @@ async function writeAtomically(path, content) {
 async function imageFor(source) {
   const direct = `https://images-assets.nasa.gov/image/${source.nasaId}/${source.nasaId}~${source.assetVariant || "small"}.jpg`;
   let response = await fetch(direct, {
-    headers: { "user-agent": "PlanAstro solar-system image importer" },
+    headers: { "user-agent": "OmnAstro solar-system image importer" },
     signal: AbortSignal.timeout(45_000),
   });
   let assetUrl = direct;
@@ -78,7 +78,7 @@ async function imageFor(source) {
       .find((url) => /~(?:small|medium|thumb)\.jpg$/i.test(url));
     if (!assetUrl) throw new Error(`No JPEG asset for ${source.nasaId}`);
     response = await fetch(assetUrl, {
-      headers: { "user-agent": "PlanAstro solar-system image importer" },
+      headers: { "user-agent": "OmnAstro solar-system image importer" },
       signal: AbortSignal.timeout(45_000),
     });
   }

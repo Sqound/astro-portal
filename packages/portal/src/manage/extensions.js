@@ -3,12 +3,13 @@
 // application that embeds it registers its tabs, so that SpacePage.js, and
 // every build that registers none, imports nothing of an optional package.
 //
-// A tab is `{ label(locale), Component, after? }`: the label, drawn after the
+// A tab is `{ label(locale), Component, after?, mark? }`: the label, drawn after the
 // core's tab `after` (at the end of the tabs when it is not named), and the
 // component drawn in the panel when its tab is open, given
 // `{ locale, item, fetcher, csrf, leaves, navigate, spaceEmail, timeZone,
 // data }` (`item`: the rest of its address, `/{locale}/manage/<tab>/<item>`;
-// `data`: what the composition handed over for this tab, or `null`). Registering a
+// `data`: what the composition handed over for this tab, or `null`; `mark`: a
+// decorative component drawn before the label). Registering a
 // tab draws nothing by itself: the page draws it only when its composition
 // says, for the request being drawn, that the tab exists (`extraTabs`), so
 // that a tab never appears then vanishes.

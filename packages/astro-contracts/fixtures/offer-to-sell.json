@@ -1,0 +1,177 @@
+{
+  "cases": [
+    {
+      "args": [[]],
+      "id": "nothing-owned",
+      "result": {
+        "bundle": "buy",
+        "planning": "advanced_planning",
+        "pointing": "advanced_pointing"
+      }
+    },
+    {
+      "args": [null],
+      "id": "nothing-owned-null",
+      "result": {
+        "bundle": "buy",
+        "planning": "advanced_planning",
+        "pointing": "advanced_pointing"
+      }
+    },
+    {
+      "args": [["advanced_planning"]],
+      "id": "planning-owned",
+      "result": {
+        "bundle": "totalIsPack",
+        "planning": null,
+        "pointing": "advanced_pointing_complement"
+      }
+    },
+    {
+      "args": [["advanced_pointing"]],
+      "id": "pointing-owned",
+      "result": {
+        "bundle": "totalIsPack",
+        "planning": "advanced_planning_complement",
+        "pointing": null
+      }
+    },
+    {
+      "args": [["advanced_bundle"]],
+      "id": "bundle-owned",
+      "result": { "bundle": "owned", "planning": null, "pointing": null }
+    },
+    {
+      "args": [["advanced_planning", "advanced_pointing"]],
+      "id": "both-full-owned",
+      "result": { "bundle": "owned", "planning": null, "pointing": null }
+    },
+    {
+      "args": [["advanced_planning", "advanced_pointing_complement"]],
+      "id": "planning-then-pointing-complement",
+      "result": { "bundle": "owned", "planning": null, "pointing": null }
+    },
+    {
+      "args": [["advanced_pointing", "advanced_planning_complement"]],
+      "id": "pointing-then-planning-complement",
+      "result": { "bundle": "owned", "planning": null, "pointing": null }
+    },
+    {
+      "args": [["advanced_bundle", "advanced_planning"]],
+      "id": "bundle-and-planning-owned",
+      "result": { "bundle": "owned", "planning": null, "pointing": null }
+    },
+    {
+      "args": [["advanced_planning_complement"]],
+      "id": "planning-complement-alone-after-refund-of-pointing",
+      "result": {
+        "bundle": "totalIsPack",
+        "planning": null,
+        "pointing": "advanced_pointing_complement"
+      }
+    },
+    {
+      "args": [["advanced_pointing_complement"]],
+      "id": "pointing-complement-alone-after-refund-of-planning",
+      "result": {
+        "bundle": "totalIsPack",
+        "planning": "advanced_planning_complement",
+        "pointing": null
+      }
+    },
+    {
+      "args": [["synchronization"]],
+      "id": "monthly-subscription-alone-is-not-owned",
+      "result": {
+        "bundle": "buy",
+        "planning": "advanced_planning",
+        "pointing": "advanced_pointing"
+      }
+    },
+    {
+      "args": [["synchronization_advanced"]],
+      "id": "annual-advanced-subscription-alone-is-not-owned",
+      "result": {
+        "bundle": "buy",
+        "planning": "advanced_planning",
+        "pointing": "advanced_pointing"
+      }
+    },
+    {
+      "args": [["synchronization", "advanced_pointing"]],
+      "id": "subscription-and-pointing-owned",
+      "result": {
+        "bundle": "totalIsPack",
+        "planning": "advanced_planning_complement",
+        "pointing": null
+      }
+    },
+    {
+      "args": [["advanced_telescope"]],
+      "id": "unknown-sku-ignored",
+      "result": {
+        "bundle": "buy",
+        "planning": "advanced_planning",
+        "pointing": "advanced_pointing"
+      }
+    },
+    {
+      "args": [[], { "administrator": true }],
+      "id": "administrator-nothing-for-sale",
+      "result": { "bundle": "owned", "planning": null, "pointing": null }
+    },
+    {
+      "args": [["advanced_planning"], { "administrator": true }],
+      "id": "administrator-owning-planning",
+      "result": { "bundle": "owned", "planning": null, "pointing": null }
+    },
+    {
+      "args": [
+        [],
+        { "serverIncludes": { "planning": true, "pointing": true } }
+      ],
+      "id": "private-server-includes-everything",
+      "result": { "bundle": "owned", "planning": null, "pointing": null }
+    },
+    {
+      "args": [[], { "serverIncludes": { "planning": true } }],
+      "id": "private-server-includes-planning-only",
+      "result": {
+        "bundle": "buy",
+        "planning": null,
+        "pointing": "advanced_pointing"
+      }
+    },
+    {
+      "args": [[], { "serverIncludes": { "pointing": true } }],
+      "id": "private-server-includes-pointing-only",
+      "result": {
+        "bundle": "buy",
+        "planning": "advanced_planning",
+        "pointing": null
+      }
+    },
+    {
+      "args": [
+        ["advanced_pointing"],
+        { "serverIncludes": { "planning": true } }
+      ],
+      "id": "private-server-includes-planning-pointing-owned",
+      "result": { "bundle": "totalIsPack", "planning": null, "pointing": null }
+    },
+    {
+      "args": [
+        ["advanced_planning"],
+        { "serverIncludes": { "planning": false, "pointing": false } }
+      ],
+      "id": "private-server-includes-nothing-planning-owned",
+      "result": {
+        "bundle": "totalIsPack",
+        "planning": null,
+        "pointing": "advanced_pointing_complement"
+      }
+    }
+  ],
+  "generatedFrom": "astro-contracts@1.0.0",
+  "module": "offer-to-sell"
+}

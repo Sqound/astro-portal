@@ -2,6 +2,10 @@ import {
   skyCultureImageKind,
   skyCultureImageUrl,
 } from "astro-core/sky-culture-images.js";
+import {
+  magnitudeReading,
+  magnitudeValueKey,
+} from "astro-core/magnitude-reading.js";
 import { message } from "./i18n.js";
 
 /**
@@ -83,19 +87,23 @@ export function skyCatalogueMetaLine(target, locale) {
       .filter(Boolean)
       .join(" · ");
   }
-  const magnitude = Number(target?.magnitude);
+  // A sky list's line is short of room: « V ≈ 12,6 » for an estimate.
+  const reading = magnitudeReading(target);
   return [
     target?.type,
     target?.constellation,
-    target?.magnitude !== null &&
-    target?.magnitude !== undefined &&
-    Number.isFinite(magnitude)
-      ? message(locale, "targetPhotoViewerMagnitude").replace(
+    reading
+      ? message(
+          locale,
+          magnitudeValueKey(reading, "targetPhotoViewerMagnitude", {
+            short: true,
+          }),
+        ).replace(
           "{value}",
           new Intl.NumberFormat(locale, {
             minimumFractionDigits: 1,
             maximumFractionDigits: 1,
-          }).format(magnitude),
+          }).format(reading.value),
         )
       : null,
   ]

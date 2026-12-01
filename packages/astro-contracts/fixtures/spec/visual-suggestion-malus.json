@@ -124,6 +124,85 @@
           }
         }
       ]
+    },
+    {
+      "id": "unknown-nebula-without-magnitude-pays-difficult",
+      "args": [
+        {
+          "status": "unknown",
+          "visible": true,
+          "sizeShare": 0
+        },
+        {
+          "id": "x",
+          "skyTarget": {
+            "typeKey": "Nébuleuse en émission"
+          },
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "unknown-galaxy-without-magnitude-pays-difficult",
+      "args": [
+        {
+          "status": "unknown",
+          "visible": true,
+          "sizeShare": 0
+        },
+        {
+          "id": "x",
+          "skyTarget": {
+            "typeKey": "Galaxie"
+          },
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "unknown-cluster-without-magnitude-pays-nothing",
+      "args": [
+        {
+          "status": "unknown",
+          "visible": true,
+          "sizeShare": 0
+        },
+        {
+          "id": "x",
+          "skyTarget": {
+            "typeKey": "Amas ouvert"
+          },
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "unknown-without-target-pays-nothing",
+      "args": [
+        {
+          "status": "unknown",
+          "visible": true,
+          "sizeShare": 0
+        },
+        null
+      ]
+    },
+    {
+      "id": "difficult-with-target-unchanged",
+      "args": [
+        {
+          "status": "difficult",
+          "magnitudeMargin": -0.92,
+          "sizeShare": 0
+        },
+        {
+          "id": "x",
+          "skyTarget": {
+            "typeKey": "Galaxie"
+          },
+          "tags": []
+        }
+      ]
     }
   ]
 }

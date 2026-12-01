@@ -12,7 +12,14 @@ import {
   placeLabel,
   placesReferenceOf,
 } from "../places-rules.js";
-import { PlaceSuggestedDetail } from "./PlaceSuggestedDetail.js";
+import {
+  PlaceSuggestedDetail,
+  horizonRowLine,
+} from "./PlaceSuggestedDetail.js";
+import { PlannerHorizonEditor } from "portal/components/planner/PlannerHorizonEditor.js";
+import { PlaceHorizonSelector } from "portal/components/planner/PlaceHorizonSelector.js";
+import { placeHorizon, placeHorizons } from "portal/planner/horizon-mask.js";
+import { preferredPlanHorizonId } from "portal/planner/place-horizon-edits.js";
 import {
   PlacesSuggestedPane,
   initialPlacesSettings,
@@ -48,6 +55,45 @@ import {
 // foot has "Mes lieux" (a link, against the left edge) facing "Choisir ce lieu"
 // (the primary, against the right one); there is no help line under "Trouver un
 // lieu idéal".
+//
+// A place with several horizons, once chosen, shows « Horizon de ce plan »
+// under its row (planche H): the selector in its `choice` mode, preset on the
+// plan's horizon when it is the plan's place, else on the one the latest plan
+// there used (else the most recently surveyed), what the chosen horizon is,
+// « Le plan lira cet horizon, et lui seul. » and its map. « Choisir ce lieu »
+// takes the place and that horizon at once. A place with one horizon shows
+// nothing more.
+
+// « Horizon de ce plan »: the choice, its facts and its compact map.
+function PlanHorizonChoice({ locale, place, horizonId, onChange }) {
+  const chosen = placeHorizon(place, horizonId);
+  if (placeHorizons(place).length < 2 || !chosen) return null;
+  const facts = horizonRowLine(locale, chosen, place.timeZone);
+  return (
+    <div className="places-picker-horizon" data-testid="places-picker-horizon">
+      <div className="places-picker-horizon-text">
+        <PlaceHorizonSelector
+          locale={locale}
+          place={place}
+          mode="choice"
+          label={message(locale, "placeHorizonPlanLabel")}
+          selectedId={chosen.id}
+          onChange={onChange}
+        />
+        <small>{facts}</small>
+        <small>{message(locale, "placeHorizonPlanOnly")}</small>
+      </div>
+      <div className="places-picker-horizon-map" aria-hidden="true">
+        <PlannerHorizonEditor
+          locale={locale}
+          mask={chosen.mask}
+          readOnly
+          compact
+        />
+      </div>
+    </div>
+  );
+}
 
 function PickerRow({
   locale,
@@ -58,6 +104,8 @@ function PickerRow({
   website,
   onSelect,
   onDetails,
+  horizonId = null,
+  onHorizon = () => {},
 }) {
   // The measured or typed value first, with
   // its source — the very lines of the card of "Mes lieux".
@@ -94,6 +142,14 @@ function PickerRow({
         </span>
       </label>
       {selected && (
+        <PlanHorizonChoice
+          locale={locale}
+          place={place}
+          horizonId={horizonId}
+          onChange={onHorizon}
+        />
+      )}
+      {selected && (
         <div className="places-picker-extras">
           <button type="button" className="btn-tertiary" onClick={onDetails}>
             {message(locale, "placePickerDetails")}
@@ -118,8 +174,9 @@ function PickerRow({
 
 /**
  * The picker. `places` are the planner's known places, `selectedId` the one in
- * use; `onChoose(place)` answers a choice (also a place just added from "Trouver
- * un lieu"); `onUsePosition` and `onAddByHand` hand over to the place dialog;
+ * use, `selectedHorizonId` the horizon the plan reads, `plans` the plans (the
+ * horizon last used at a place); `onChoose(place, horizonId)` answers a choice
+ * (also a place just added from "Trouver un lieu", without a horizon); `onUsePosition` and `onAddByHand` hand over to the place dialog;
  * `onOpenMine` goes to "Mes lieux" (the link at the left of the foot);
  * `onAddSuggestion(suggestion)` adds a place of mine and answers it (or `null`).
  */
@@ -136,6 +193,8 @@ export function PlacePickerSheet({
   onAddSuggestion,
   onViewHorizon,
   usageOf = (place) => place.usage ?? { pendingPlans: [], pastPlans: [] },
+  plans = [],
+  selectedHorizonId = null,
   onClose,
 }) {
   const usable = places.filter((place) => placesReferenceOf(place) !== null);
@@ -154,6 +213,13 @@ export function PlacePickerSheet({
   );
   const [websites, setWebsites] = useState({});
   const chosen = usable.find((place) => place.id === chosenId) ?? null;
+  // The horizon chosen with each place, once touched; else its preset.
+  const [horizonIds, setHorizonIds] = useState({});
+  const horizonOf = (place) =>
+    horizonIds[place.id] ??
+    (place.id === selectedId && placeHorizon(place, selectedHorizonId)
+      ? selectedHorizonId
+      : preferredPlanHorizonId(place, plans));
   const chosenLink = chosen ? knownPlaceLinkOf(chosen)?.id : null;
   useEffect(() => {
     if (!chosenLink || websites[chosenLink] !== undefined) return undefined;
@@ -267,6 +333,10 @@ export function PlacePickerSheet({
                 isDefault={place.id === defaultId}
                 reference={reference}
                 website={websites[knownPlaceLinkOf(place)?.id] ?? null}
+                horizonId={horizonOf(place)}
+                onHorizon={(id) =>
+                  setHorizonIds((current) => ({ ...current, [place.id]: id }))
+                }
                 onSelect={(id) => {
                   setChosenId(id);
                   setSettings((current) => ({ ...current, around: id }));
@@ -322,7 +392,7 @@ export function PlacePickerSheet({
                 type="button"
                 className="btn-primary"
                 disabled={!chosen}
-                onClick={() => onChoose(chosen)}
+                onClick={() => onChoose(chosen, horizonOf(chosen))}
               >
                 {message(locale, "placePickerChoose")}
               </button>

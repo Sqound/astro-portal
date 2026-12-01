@@ -1,0 +1,237 @@
+{
+  "module": "effective-magnitude",
+  "package": "astro-core",
+  "file": "magnitude-reading",
+  "export": "effectiveMagnitude",
+  "cases": [
+    {
+      "id": "measured-visual-beside-magnitude",
+      "args": [
+        {
+          "magnitude": 7.6,
+          "magnitudeBand": "V",
+          "magnitudeV": 7.6,
+          "magnitudeVKind": "measured"
+        }
+      ]
+    },
+    {
+      "id": "estimated-visual-over-blue",
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeBand": "B",
+          "magnitudeV": 11.6,
+          "magnitudeVKind": "estimated"
+        }
+      ]
+    },
+    {
+      "id": "estimated-visual-index-row-no-band",
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeV": 11.6,
+          "magnitudeVKind": "estimated"
+        }
+      ]
+    },
+    {
+      "id": "measured-visual-over-blue",
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeBand": "B",
+          "magnitudeV": 12.1,
+          "magnitudeVKind": "measured"
+        }
+      ]
+    },
+    {
+      "id": "blue-only",
+      "args": [
+        {
+          "magnitude": 11.1,
+          "magnitudeBand": "B"
+        }
+      ]
+    },
+    {
+      "id": "visual-band-only",
+      "args": [
+        {
+          "magnitude": 7.6,
+          "magnitudeBand": "V"
+        }
+      ]
+    },
+    {
+      "id": "band-unknown",
+      "args": [
+        {
+          "magnitude": 5.8
+        }
+      ]
+    },
+    {
+      "id": "no-magnitude",
+      "args": [
+        {
+          "magnitude": null
+        }
+      ]
+    },
+    {
+      "id": "empty-source",
+      "args": [{}]
+    },
+    {
+      "id": "no-source",
+      "args": [null]
+    },
+    {
+      "id": "catalogue-without-the-fields",
+      "args": [
+        {
+          "magnitude": 9.7,
+          "magnitudeBand": "B",
+          "type": "Galaxie"
+        }
+      ]
+    },
+    {
+      "id": "visual-without-kind-is-ignored",
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeBand": "B",
+          "magnitudeV": 11.6
+        }
+      ]
+    },
+    {
+      "id": "visual-with-unknown-kind-is-ignored",
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeV": 11.6,
+          "magnitudeVKind": "guessed"
+        }
+      ]
+    },
+    {
+      "id": "visual-not-a-number-is-ignored",
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeV": "n/a",
+          "magnitudeVKind": "estimated"
+        }
+      ]
+    },
+    {
+      "id": "visual-null-is-ignored",
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeV": null,
+          "magnitudeVKind": null
+        }
+      ]
+    },
+    {
+      "id": "visual-zero-is-a-value",
+      "args": [
+        {
+          "magnitude": 1.0,
+          "magnitudeV": 0,
+          "magnitudeVKind": "measured"
+        }
+      ]
+    },
+    {
+      "id": "visual-negative",
+      "args": [
+        {
+          "magnitude": -1.4,
+          "magnitudeV": -1.46,
+          "magnitudeVKind": "measured"
+        }
+      ]
+    },
+    {
+      "id": "candidate-estimated",
+      "args": [
+        {
+          "integratedMagnitude": 12.3,
+          "integratedMagnitudeBand": "B",
+          "integratedMagnitudeV": 11.6,
+          "integratedMagnitudeVKind": "estimated"
+        }
+      ]
+    },
+    {
+      "id": "candidate-blue",
+      "args": [
+        {
+          "integratedMagnitude": 11.1,
+          "integratedMagnitudeBand": "B"
+        }
+      ]
+    },
+    {
+      "id": "candidate-and-knowledge-estimated-in-knowledge",
+      "args": [
+        {
+          "integratedMagnitude": 12.3,
+          "integratedMagnitudeBand": "B"
+        },
+        {
+          "magnitude": 12.3,
+          "magnitudeBand": "B",
+          "magnitudeV": 11.6,
+          "magnitudeVKind": "estimated"
+        }
+      ]
+    },
+    {
+      "id": "candidate-without-magnitude-knowledge-has-one",
+      "args": [
+        {
+          "integratedMagnitude": null
+        },
+        {
+          "magnitude": 6.4,
+          "magnitudeBand": "V"
+        }
+      ]
+    },
+    {
+      "id": "string-numbers",
+      "args": [
+        {
+          "magnitude": "12.3",
+          "magnitudeBand": "B",
+          "magnitudeV": "11.6",
+          "magnitudeVKind": "estimated"
+        }
+      ]
+    },
+    {
+      "id": "empty-string-magnitude",
+      "args": [
+        {
+          "magnitude": ""
+        }
+      ]
+    },
+    {
+      "id": "not-finite-magnitude",
+      "args": [
+        {
+          "magnitude": "NaN"
+        }
+      ]
+    }
+  ]
+}

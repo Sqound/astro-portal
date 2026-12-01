@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  DATA_EXPORT_ADDED_PARTS,
   DATA_EXPORT_FILES,
+  DATA_EXPORT_FIRST_PARTS,
   DATA_EXPORT_FORMAT_VERSION,
-  DATA_EXPORT_PARTS,
   DATA_EXPORT_README,
   parseDataExportReadme,
 } from "../data-export/rules.js";
@@ -19,8 +20,18 @@ import { ZipReadError, ZipTooLargeError, readZip } from "./zip-reader.js";
  * against its schema (`packages/astro-contracts/schemas/export/`); one that
  * breaks it refuses the file and names its box. A file the format does not
  * name is ignored and reported; a box whose JSON is not there is « absent
- * du fichier ».
+ * du fichier ». The boxes read are the first six (`DATA_EXPORT_IMPORTED_PARTS`):
+ * the galleries' file is known and left aside, unread and unreported — its
+ * selections name captures the file does not carry, and an address is never
+ * in it, so there is nothing a portal could recreate from it.
  */
+
+/** The boxes the import reads, in the order of the screen. */
+export const DATA_EXPORT_IMPORTED_PARTS = DATA_EXPORT_FIRST_PARTS;
+
+const LEFT_ASIDE_FILES = new Set(
+  DATA_EXPORT_ADDED_PARTS.map((part) => DATA_EXPORT_FILES[part]),
+);
 
 export class DataImportError extends Error {
   constructor(code, message, { status = 400, ...details } = {}) {
@@ -65,13 +76,14 @@ function exportSchemas() {
         ),
       );
     cachedSchemas = { readme: read("readme") };
-    for (const part of DATA_EXPORT_PARTS) cachedSchemas[part] = read(part);
+    for (const part of DATA_EXPORT_IMPORTED_PARTS)
+      cachedSchemas[part] = read(part);
   }
   return cachedSchemas;
 }
 
 const PART_OF_FILE = new Map(
-  Object.entries(DATA_EXPORT_FILES).map(([part, file]) => [file, part]),
+  DATA_EXPORT_IMPORTED_PARTS.map((part) => [DATA_EXPORT_FILES[part], part]),
 );
 
 /**
@@ -99,7 +111,7 @@ export function readDataExport(bytes, { limit } = {}) {
       throw notAnExport(
         error.reason === "damaged"
           ? "An entry of the archive is damaged."
-          : "This file is not a PlanAstro export.",
+          : "This file is not an OmnAstro export.",
         {
           reason: error.reason,
           ...(error.entry ? { entry: error.entry } : {}),
@@ -110,10 +122,10 @@ export function readDataExport(bytes, { limit } = {}) {
 
   const readme = entries.get(DATA_EXPORT_README);
   if (!readme)
-    throw notAnExport("This file is not a PlanAstro export (no README.md).");
+    throw notAnExport("This file is not an OmnAstro export (no README.md).");
   const front = parseDataExportReadme(readme.toString("utf8"));
   if (!front)
-    throw notAnExport("This file is not a PlanAstro export (README.md).");
+    throw notAnExport("This file is not an OmnAstro export (README.md).");
   if (front.formatVersion !== DATA_EXPORT_FORMAT_VERSION)
     throw new DataImportError(
       "unsupported_format_version",
@@ -122,12 +134,12 @@ export function readDataExport(bytes, { limit } = {}) {
     );
   const schemas = exportSchemas();
   if (schemaErrors(schemas.readme, front).length)
-    throw notAnExport("This file is not a PlanAstro export (README.md).");
+    throw notAnExport("This file is not an OmnAstro export (README.md).");
 
   const documents = {};
   const unknownFiles = [];
   for (const [name, data] of entries) {
-    if (name === DATA_EXPORT_README) continue;
+    if (name === DATA_EXPORT_README || LEFT_ASIDE_FILES.has(name)) continue;
     const part = PART_OF_FILE.get(name);
     if (!part) {
       unknownFiles.push(name);
@@ -151,7 +163,7 @@ export function readDataExport(bytes, { limit } = {}) {
     formatVersion: front.formatVersion,
     exportedAt: front.exportedAt,
     documents,
-    absent: DATA_EXPORT_PARTS.filter((part) => !documents[part]),
+    absent: DATA_EXPORT_IMPORTED_PARTS.filter((part) => !documents[part]),
     unknownFiles,
   };
 }

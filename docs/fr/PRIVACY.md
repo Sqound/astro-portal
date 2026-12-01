@@ -218,6 +218,48 @@ prononciation. Elles sont effacées avec les autres réponses de la bêta, au
 plus tard trente jours après sa fin, ou sur demande. Les extraits eux-mêmes
 sont déposés pour la bêta et retirés après elle.
 
+## Le suivi de la bêta d’un testeur
+
+Vers le service hébergé seulement, et seulement pour une personne inscrite à
+la bêta fermée qui l’a acceptée, à l’inscription puis dans l’application. Le
+suivi est une condition de la bêta : les journaux de diagnostic de
+l’application et des appareils connectés (télescopes intelligents et
+montures) sont envoyés au service hébergé pour pouvoir diagnostiquer les
+problèmes. Ils contiennent le modèle, la version, les commandes envoyées et
+les réponses reçues, jamais un nom, un numéro de série ni une adresse réseau,
+et la position au degré entier. L’application relève aussi les écrans que le
+testeur a ouverts et les fonctions qu’il a essayées, dans une liste fermée de
+clés : par clé le premier et le dernier jour (UTC) et un nombre, avec la plateforme, la version de l’application et le jeton
+de diagnostic de l’installation, jamais un contenu, un lieu, une cible ni une
+heure plus fine que le jour. Rien ne part au titre du suivi avant l’accord
+donné dans l’application, et rien n’est relevé en mode démo ni vers un
+serveur privé.
+
+- **Rattachement.** Les journaux des appareils (motif `beta`) à l’espace, donc
+  à l’adresse de l’inscription. Le relevé des écrans à l’inscription. Par le
+  jeton de diagnostic de l’installation, les erreurs de l’application et les
+  incidents d’appareil de cette installation sont aussi reliés à
+  l’inscription, y compris ceux reçus avant l’accord. Une note de la bêta qui
+  porte le jeton les relie de la même façon.
+- **Quand.** Le relevé des écrans s’arrête à la fin de la bêta du testeur (jour
+  30, le service le refuse ensuite). Les journaux des appareils s’arrêtent le
+  même jour (le service n’en garde plus et l’application cesse de les
+  envoyer) et, jusque-là, ne dépendent pas de l’interrupteur des
+  diagnostics de l’application.
+- **Qui les lit.** L’équipe du projet seulement.
+- **Combien de temps.** Les journaux des appareils sont gardés 30 jours, les
+  erreurs de l’application 30 jours, les incidents d’appareil 90 jours.
+  L’inscription, les journaux des appareils de la bêta, le relevé des écrans,
+  les installations et le lien avec le jeton sont effacés ensemble : 60 jours
+  après la première connexion du testeur depuis l’application (60 jours après
+  sa dernière étape s’il ne s’est jamais connecté), ou avant sur demande à
+  l’adresse de contact. Les erreurs et incidents encore gardés ne sont alors
+  plus reliés à l’inscription. Les lignes d’un essai sous le ciel ont une
+  autre finalité et ne sont pas touchées par cet effacement.
+- **Retrait.** En écrivant à l’adresse de contact : l’inscription est effacée
+  avec ces données. L’application n’a pas d’interrupteur pour le retirer.
+- **Ni vendus, ni partagés.**
+
 ## Les diagnostics de l’application
 
 « Envoyer les diagnostics de l’application », dans les Réglages → « Données »
@@ -283,7 +325,9 @@ personne faisait, et un retour qui porte le jeton est relié aux incidents. La
 personne peut aussi donner le jeton (Réglages → « Copier », ou la case « Joindre
 mon jeton de diagnostic » du rapport de problème, cochée par défaut). Un
 téléphone sans espace les envoie aussi, au service qu’il utilise, sous son
-identité anonyme. Ils sont lus par le seul administrateur.
+identité anonyme. Pour un testeur de la bêta fermée qui a accepté son suivi,
+le jeton est relié à son inscription (voir « Le suivi de la bêta d’un
+testeur »). Ils sont lus par le seul administrateur.
 
 **Effacement.** Sur demande : la personne écrit avec l’identifiant et les
 incidents de cet identifiant sont effacés. Avec l’espace : les incidents

@@ -15,6 +15,8 @@ const places = await read("../fixtures/places/places.json");
 const conflict = await read("../fixtures/places/places-conflict.json");
 const duplicates = await read("../fixtures/places/places-duplicates.json");
 const phoneWrites = await read("../fixtures/places/places-phone-writes.json");
+const horizons = await read("../fixtures/places/places-horizons.json");
+const merges = await read("../fixtures/places/places-merge.json");
 
 const definition = (name) => ({ $ref: `#/$defs/${name}`, $defs: schema.$defs });
 const errors = (name, value) =>
@@ -31,7 +33,11 @@ test("places.json: every example satisfies the definition it names, and the root
     const [file, pointer] = example.schema.split("#/$defs/");
     assert.equal(file, "place.schema.json");
     assert.deepEqual(errors(pointer, example.value), [], example.id);
-    if (!["placeWrite", "defaultWrite", "importRequest"].includes(pointer))
+    if (
+      !["placeWrite", "defaultWrite", "importRequest", "mergeRequest"].includes(
+        pointer,
+      )
+    )
       assert.deepEqual(schemaErrors(schema, example.value), [], example.id);
   }
 });
@@ -44,6 +50,7 @@ test("places.json covers every answer and every error of the routes", () => {
   assert.deepEqual(codes, [
     "entitlement_read_only",
     "invalid_request",
+    "place_already_merged",
     "place_in_use",
     "place_limit_reached",
     "place_not_found",
@@ -58,6 +65,8 @@ test("places.json covers every answer and every error of the routes", () => {
     "defaultAnswer",
     "importRequest",
     "importAnswer",
+    "mergeRequest",
+    "mergeAnswer",
   ])
     assert.ok(
       places.examples.some((example) =>
@@ -251,8 +260,9 @@ function metres(a, b, radius) {
 }
 
 test("places-duplicates.json: each case says what the rule computes", () => {
-  const { thresholdMetres, earthRadiusMetres } = duplicates.rule;
+  const { thresholdMetres, nearbyMetres, earthRadiusMetres } = duplicates.rule;
   assert.equal(thresholdMetres, 100);
+  assert.equal(nearbyMetres, 20);
   for (const entry of duplicates.cases) {
     const pairs = [];
     entry.places.forEach((a, i) =>
@@ -264,10 +274,20 @@ test("places-duplicates.json: each case says what the rule computes", () => {
             ids: [a.id, b.id],
             sameName,
             distanceMetres: Math.round(distance),
+            nearby: distance < nearbyMetres,
           });
       }),
     );
     assert.deepEqual(entry.duplicates, pairs, entry.id);
+    assert.deepEqual(
+      entry.nearby,
+      entry.places
+        .filter((place) =>
+          pairs.some((pair) => pair.nearby && pair.ids.includes(place.id)),
+        )
+        .map((place) => place.id),
+      entry.id,
+    );
     assert.deepEqual(
       entry.flagged,
       entry.places
@@ -289,6 +309,11 @@ test("places-duplicates.json: each case says what the rule computes", () => {
   assert.equal(byId["just-under-100-m"].flagged.length, 2);
   assert.equal(byId["just-over-100-m"].flagged.length, 0);
   assert.equal(byId["sharp-s-not-folded"].flagged.length, 0);
+  assert.deepEqual(byId["merge-pair-12-m"].nearby, ["a", "b"]);
+  assert.equal(byId["just-under-20-m"].nearby.length, 2);
+  assert.deepEqual(byId["just-over-20-m"].nearby, []);
+  assert.equal(byId["just-over-20-m"].flagged.length, 2);
+  assert.deepEqual(byId["same-name-far-not-to-merge"].nearby, []);
 });
 
 test("places-phone-writes.json: every body the phone builds is a valid write, in the shape of its input", () => {
@@ -310,4 +335,150 @@ test("places-phone-writes.json: every body the phone builds is a valid write, in
     for (const local of ["needsOnlineResolution", "version", "sourceProfileId"])
       assert.ok(!(local in write.body), `${write.id}: ${local}`);
   }
+});
+
+test("places-horizons.json: every horizon is a valid one, and a place holds six at most", () => {
+  assert.equal(horizons.contract, "place.schema.json");
+  assert.equal(horizons.limit, 6);
+  for (const entry of horizons.places) {
+    for (const horizon of entry.place.horizons ?? [])
+      if (entry.case !== "malformed-and-repeated")
+        assert.deepEqual(errors("placeHorizon", horizon), [], entry.case);
+    assert.deepEqual(
+      errors("horizonMask", entry.combined),
+      [],
+      `${entry.case}: combined`,
+    );
+  }
+  const six = horizons.places.find((entry) => entry.case === "six-horizons");
+  const seven = horizons.places.find((entry) => entry.case === "seven-given");
+  const write = (list) => ({
+    name: "Col",
+    latitude: 45,
+    longitude: 6,
+    editedAt: "2026-11-07T10:00:00.000Z",
+    horizons: list,
+  });
+  assert.deepEqual(errors("placeWrite", write(six.place.horizons)), []);
+  assert.notDeepEqual(errors("placeWrite", write(seven.place.horizons)), []);
+  const [first] = six.place.horizons;
+  for (const [change, label] of [
+    [{ id: "un poste" }, "an id with a space"],
+    [{ name: " " }, "a blank name"],
+    [{ name: "é".repeat(101) }, "a name of 101 characters"],
+    [{ mask: null }, "no mask"],
+    [
+      { surveyedAt: "2026-11-07T10:00:00.000Z" },
+      "a field the horizon does not name",
+    ],
+  ])
+    assert.notDeepEqual(
+      errors("placeHorizon", { ...first, ...change }),
+      [],
+      label,
+    );
+});
+
+test("places.json: a place with two horizons has their combined mask as its horizonMask, the lower at each 10°", () => {
+  const two = places.examples.find(
+    (example) => example.id === "place-two-horizons",
+  ).value;
+  assert.equal(two.horizons.length, 2);
+  two.horizonMask.points.forEach((point, index) => {
+    const [a, b] = two.horizons.map((horizon) => horizon.mask.points[index]);
+    assert.equal(point.altitude, Math.min(a.altitude, b.altitude), `${index}`);
+  });
+  // A place stored with one recorded mask is read with one horizon of it.
+  assert.deepEqual(full.value.horizons, [
+    {
+      id: `${full.value.id}:horizon`,
+      name: "Horizon",
+      mask: full.value.horizonMask,
+    },
+  ]);
+});
+
+test("places-merge.json: every merged place keeps valid horizons, six at most, each name once", () => {
+  assert.equal(merges.contract, "place.schema.json");
+  for (const entry of merges.cases) {
+    const { horizons: kept } = entry.expected.place;
+    assert.ok(kept.length <= 6, entry.id);
+    for (const horizon of kept)
+      assert.deepEqual(errors("placeHorizon", horizon), [], entry.id);
+    const names = kept.map((horizon) => horizon.name.trim().toLowerCase());
+    assert.equal(new Set(names).size, names.length, entry.id);
+    const ids = kept.map((horizon) => horizon.id);
+    assert.equal(new Set(ids).size, ids.length, entry.id);
+    assert.equal(entry.expected.place.id, entry.kept.id, entry.id);
+    assert.equal(entry.expected.place.name, entry.kept.name, entry.id);
+  }
+  for (const copy of merges.planCopies)
+    assert.ok(!("horizons" in copy.expected), copy.id);
+});
+
+// HORIZON-PROVENANCE-01: the provenance of a survey is additive.
+test("places-provenance.json: horizons and sectors satisfy the contract; bad provenance is refused", async () => {
+  const provenance = await read("../fixtures/places/places-provenance.json");
+  assert.equal(provenance.contract, "place.schema.json");
+  for (const horizon of provenance.horizons)
+    assert.deepEqual(errors("placeHorizon", horizon), [], horizon.id);
+  const maskWith = (point) => ({
+    enabled: true,
+    points: Array.from({ length: 36 }, (_, index) =>
+      index === 0
+        ? { ...point, azimuth: 0 }
+        : { azimuth: index * 10, altitude: 0 },
+    ),
+  });
+  for (const sector of provenance.sectors)
+    assert.deepEqual(
+      errors("horizonMask", maskWith(sector.point)),
+      [],
+      sector.name,
+    );
+  for (const sector of provenance.lenientSectors)
+    assert.notDeepEqual(
+      errors("horizonMask", maskWith(sector.point)),
+      [],
+      sector.name,
+    );
+  const horizon = provenance.horizons.find((entry) => entry.lastSurvey);
+  assert.deepEqual(errors("placeHorizon", horizon), []);
+  for (const lastSurvey of [
+    { ...horizon.lastSurvey, method: "drone" },
+    { ...horizon.lastSurvey, panels: -1 },
+    { ...horizon.lastSurvey, azimuthSource: "gps" },
+    { ...horizon.lastSurvey, at: "hier" },
+    { method: "manual", panels: 0 },
+    { ...horizon.lastSurvey, extra: 1 },
+  ])
+    assert.notDeepEqual(
+      errors("placeHorizon", { ...horizon, lastSurvey }),
+      [],
+      JSON.stringify(lastSurvey),
+    );
+  // An older horizon, with none of the new fields, is still valid.
+  const { lastSurvey: _last, ...plain } = horizon;
+  assert.deepEqual(errors("placeHorizon", plain), []);
+});
+
+// HORIZON-OBSTACLE-HAUT-CODE-02: `atLeast` is additive and a boolean.
+test("places-at-least.json: the horizons satisfy the contract; atLeast is a boolean", async () => {
+  const fixture = await read("../fixtures/places/places-at-least.json");
+  assert.equal(fixture.contract, "place.schema.json");
+  assert.deepEqual(errors("placeHorizon", fixture.phoneWrites), []);
+  assert.deepEqual(errors("placeHorizon", fixture.serviceReturns), []);
+  assert.deepEqual(errors("placeHorizon", fixture.secondPost), []);
+  const withPoint = (point) => ({
+    ...fixture.phoneWrites.mask,
+    points: fixture.phoneWrites.mask.points.map((entry, index) =>
+      index === 0 ? point : entry,
+    ),
+  });
+  assert.notDeepEqual(errors("horizonMask", withPoint(fixture.lenient[0])), []);
+  // An older mask, without the field, is still valid.
+  assert.deepEqual(
+    errors("horizonMask", withPoint({ azimuth: 0, altitude: 20 })),
+    [],
+  );
 });

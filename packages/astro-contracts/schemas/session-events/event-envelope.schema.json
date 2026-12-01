@@ -45,7 +45,8 @@
         "device_link_back",
         "plan_edited",
         "device_instrument",
-        "guided_evening"
+        "guided_evening",
+        "weather_snapshot"
       ]
     },
     "payload": {

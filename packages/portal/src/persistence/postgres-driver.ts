@@ -6,6 +6,7 @@ import type {
   SqlRow,
   SqlValue,
 } from "./driver.js";
+import { ambientTransactionOf } from "./ambient-transaction.js";
 
 type PostgresExecutor = Pool | PoolClient;
 
@@ -179,6 +180,14 @@ export class PostgresDriver implements DatabaseDriver {
     sql: string,
     params: readonly SqlValue[] = [],
   ): Promise<QueryResult<Row>> {
+    // Inside `inOneTransaction` (ambient-transaction.js): a statement sent
+    // to the pool goes on the transaction's own connection.
+    const ambient = ambientTransactionOf(this);
+    if (ambient && ambient.transaction !== this)
+      return await (ambient.transaction as DatabaseDriver).query<Row>(
+        sql,
+        params,
+      );
     const result = await this.#executor.query(postgresPlaceholders(sql), [
       ...params,
     ]);
@@ -187,6 +196,9 @@ export class PostgresDriver implements DatabaseDriver {
   }
 
   async run(sql: string, params: readonly SqlValue[] = []): Promise<RunResult> {
+    const ambient = ambientTransactionOf(this);
+    if (ambient && ambient.transaction !== this)
+      return await (ambient.transaction as DatabaseDriver).run(sql, params);
     const result = await this.#executor.query(postgresPlaceholders(sql), [
       ...params,
     ]);
@@ -196,6 +208,9 @@ export class PostgresDriver implements DatabaseDriver {
   async transaction<T>(
     fn: (transaction: DatabaseDriver) => Promise<T>,
   ): Promise<T> {
+    // Inside `inOneTransaction`: the inner gesture runs in the open one.
+    const ambient = ambientTransactionOf(this);
+    if (ambient) return await fn(ambient.transaction as DatabaseDriver);
     if (this.#inTransaction || !this.#pool)
       throw new Error("Nested database transactions are not supported.");
     const client = await this.#pool.connect();
@@ -213,6 +228,25 @@ export class PostgresDriver implements DatabaseDriver {
       transaction.#inTransaction = false;
       client.release();
     }
+  }
+
+  /** The pool's counters, for measurements only (`total` open connections,
+   * `idle` of them free, `waiting` callers queued for one); `null` on a
+   * transaction's own connection. */
+  poolStats(): {
+    total: number;
+    idle: number;
+    waiting: number;
+    max: number;
+  } | null {
+    const pool = this.#pool;
+    if (!pool) return null;
+    return {
+      total: pool.totalCount,
+      idle: pool.idleCount,
+      waiting: pool.waitingCount,
+      max: pool.options.max ?? 0,
+    };
   }
 
   async close(): Promise<void> {

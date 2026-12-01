@@ -132,39 +132,68 @@ export function planStatusCountsTowardLimit(status: string): boolean {
 }
 
 /**
- * The plans that fill a night under a one-plan profile: the one rule « one plan per
- * night ». A plan that was run -- executed, or partially -- is still the
- * night's plan: counting only the pending ones let a second plan be made for
- * a night already observed. An abandoned or archived plan was put away by the
- * person and frees the night. Unlike the numeric guard ({@link
- * planStatusCountsTowardLimit}), which counts what the service holds to
- * synchronize, this is about the night itself.
+ * The closures a device records on a plan the service still holds as
+ * pending (`payload.closedAs`, before any debriefing): the night of that plan
+ * is over on the phone.
  */
-export function planStatusCountsTowardNight(status: string): boolean {
-  return status === "pending" || status === "executed" || status === "partial";
+export const PLAN_CLOSURES = Object.freeze([
+  "executed",
+  "partial",
+  "abandoned",
+  "archived",
+] as const);
+
+/** Whether a plan's `closedAs` says its night was closed on a device. */
+export function planIsClosed(closedAs: unknown): boolean {
+  return (PLAN_CLOSURES as readonly unknown[]).includes(closedAs);
+}
+
+/**
+ * The plans that hold a night under a one-plan profile: « one plan at a time
+ * for a night ». Only a plan still planned or running holds it -- a pending
+ * plan whose night was not closed on a device (`closedAs`). A plan that is
+ * over (executed, partial, abandoned, archived, deleted) frees the night for
+ * the next plan, and a pending plan carrying a closure is over too: the
+ * service keeps a plan pending until its debriefing, the closure only says
+ * the night stopped on the phone. Unlike the numeric guard ({@link
+ * planStatusCountsTowardLimit}), which counts what the service holds to
+ * synchronize (closed or not), this is about the night itself.
+ */
+export function planStatusCountsTowardNight(
+  status: string,
+  closedAs?: unknown,
+): boolean {
+  return status === "pending" && !planIsClosed(closedAs);
 }
 
 /** Whether a pending plan may join a night, independent of its place.
  * An undated draft waits for the date selection before any refusal.
  * Exclude the plan being edited so it can keep its current date.
+ * A plan written with a closure (`closedAs`) does not hold the night, so the
+ * night refuses it nothing; it still takes a slot of the numeric guard.
  */
 export function pendingPlanPermission({
   capabilities,
   plans = [],
   date,
   planId,
+  closedAs,
 }: {
   capabilities?: Partial<Capabilities> | null;
-  plans?: { id?: string; date?: string; status: string }[];
+  plans?: { id?: string; date?: string; status: string; closedAs?: unknown }[];
   date?: string | null;
   planId?: string;
+  closedAs?: unknown;
 }): "allowed" | "night" | "guard" {
   if (!date || !capabilities) return "allowed";
   const others = plans.filter((plan) => !planId || plan.id !== planId);
   if (
     capabilities["planner.multiple"] === false &&
+    !planIsClosed(closedAs) &&
     others.some(
-      (plan) => planStatusCountsTowardNight(plan.status) && plan.date === date,
+      (plan) =>
+        planStatusCountsTowardNight(plan.status, plan.closedAs) &&
+        plan.date === date,
     )
   )
     return "night";

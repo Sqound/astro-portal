@@ -7,12 +7,14 @@ import { message } from "portal/i18n.js";
 import { statusWord } from "portal/components/status/status-tones.js";
 import { nightStory } from "portal/night-story.js";
 import {
-  cloudUncertainMedianPercent,
   forecastModelLabels,
+  nightOutlookUsableScore,
 } from "portal/astronomy-forecast.js";
 import { darknessLabelKey } from "./darkness-setting.js";
 import { durationText, scoreOn100 } from "portal/written-forms.js";
+import { visualShownScore } from "./suggestion-ranking.js";
 import { clock, fill } from "./wind-section.js";
+import { visualVerdictMention } from "./target-score-sheet.js";
 import {
   forecastHourScore,
   forecastLossShares,
@@ -1022,17 +1024,83 @@ function lossText(key, entry, locale) {
   });
 }
 
-// "Uncertain score: ICON gives 49 % cloud on average over the night, whereas
-// the models' median stays under 20 %"; the general note when the verdict
-// does not name the model.
-function uncertainNightWhy(by, locale) {
-  if (!by || typeof by.model !== "string" || !Number.isFinite(by.cover))
-    return message(locale, "plannerForecastUncertainNote");
-  return fill(message(locale, "plannerForecastUncertainNightWhy"), {
-    model: forecastModelLabels[by.model] || by.model,
-    cover: Math.round(by.cover),
-    limit: cloudUncertainMedianPercent,
-  });
+// The words of the small ≈ after the title of the night's note, drawn when
+// the weather models split on whether the night is usable (the verdict's
+// `outlook`), and of the sheet it opens: the phrase in the direction the
+// night may turn, what the models say with their names, why the score stays
+// cautious, what to do. `null` when the models do not split. The score is
+// never changed by it.
+export function nightSigilWords(verdict, { locale }) {
+  const outlook = verdict?.outlook;
+  if (!outlook || !verdictLevels.includes(verdict?.level)) return null;
+  const direction =
+    outlook.direction === "better" || outlook.direction === "worse"
+      ? outlook.direction
+      : null;
+  const total = Number(outlook.models) || 0;
+  const usable = Number(outlook.usable) || 0;
+  const name = (entry) => forecastModelLabels[entry?.model] || entry?.model;
+  const plural = (key, count) =>
+    message(locale, `${key}${count === 1 ? "One" : "Many"}`);
+  const say = (key, values = {}) => fill(message(locale, key), values);
+  const better = direction === "better";
+  return {
+    label: message(locale, "nightSigilLabel"),
+    sheet: {
+      title: message(locale, "nightSigilSheetTitle"),
+      phrase: direction
+        ? message(
+            locale,
+            better ? "nightSigilPhraseBetter" : "nightSigilPhraseWorse",
+          )
+        : null,
+      models: {
+        heading: message(locale, "nightSigilModelsHeading"),
+        count: fill(plural("nightSigilModelsCount", usable), {
+          usable,
+          total,
+          mark: nightOutlookUsableScore,
+        }),
+        usable,
+        total,
+        optimist: say("nightSigilOptimist", {
+          model: name(outlook.high),
+          score: Math.round(outlook.high?.score),
+        }),
+        pessimist: say("nightSigilPessimist", {
+          model: name(outlook.low),
+          score: Math.round(outlook.low?.score),
+        }),
+      },
+      why: direction
+        ? {
+            heading: message(locale, "nightSigilWhyHeading"),
+            text: `${message(locale, "nightSigilWhyMedian")} ${fill(
+              plural(
+                better ? "nightSigilWhyBetter" : "nightSigilWhyWorse",
+                better ? total - usable : usable,
+              ),
+              {
+                count: better ? total - usable : usable,
+                total,
+                model: better ? name(outlook.high) : name(outlook.low),
+              },
+            )}`,
+          }
+        : null,
+      todo: direction
+        ? {
+            heading: message(locale, "nightSigilDoHeading"),
+            text: message(
+              locale,
+              better ? "nightSigilDoBetter" : "nightSigilDoWorse",
+            ),
+          }
+        : null,
+      hourly: message(locale, "nightSigilHourly"),
+      calc: message(locale, "nightSigilCalc"),
+    },
+  };
 }
 
 /**
@@ -1060,15 +1128,8 @@ export function tonightScoreSheetWords(
     sentence: level
       ? tonightStorySentence(tonightVerdictStory(verdict, hours), locale)
       : null,
-    // The night's "incertaine" tag in the verdict's own text, with the
-    // model that makes it (the general note when it is not named).
-    uncertain:
-      level && verdict?.uncertain === true
-        ? {
-            word: message(locale, "plannerForecastUncertain"),
-            why: uncertainNightWhy(verdict.uncertainBy, locale),
-          }
-        : null,
+    // The small ≈ after the title and its sheet (`nightSigilWords`).
+    sigil: nightSigilWords(verdict, { locale }),
     thirds: level
       ? tonightStoryThirds(tonightVerdictStory(verdict, hours), { locale, at })
       : null,
@@ -1215,10 +1276,8 @@ export function tonightVerdictWords(
     level,
     word: level ? message(locale, verdictLevelKeys[level]) : null,
     score: level ? verdict.score : null,
-    // The "incertaine" tag, with the sentence that explains it.
-    uncertain: level ? verdict?.uncertain === true : false,
-    uncertainWord: message(locale, "plannerForecastUncertain"),
-    uncertainInfo: message(locale, "plannerForecastUncertainNote"),
+    // The small ≈ after the title and its sheet (`nightSigilWords`).
+    sigil: nightSigilWords(verdict, { locale }),
     sentence: level
       ? tonightStorySentence(tonightVerdictStory(verdict, hours), locale)
       : null,
@@ -1722,19 +1781,39 @@ export function tonightWords(
         : candidate.note.kind === "filter" && familyKeys[candidate.note.family]
           ? message(locale, familyKeys[candidate.note.family])
           : message(locale, "tonightMoonRisen");
+    // VISUAL-SUGGEST-VERDICT-01: the line's note is the ranking's, the
+    // visual malus taken off (difficulty, size, generic pair).
+    const shown = scoreOn100(
+      visualShownScore(candidate.score, candidate.visualMalus),
+    );
     return {
       id: candidate.id,
-      score:
-        scoreOn100(candidate.score) === null
-          ? ""
-          : `${scoreOn100(candidate.score)}/100`,
+      score: shown === null ? "" : `${shown}/100`,
+      // VISUAL-SUGGEST-VERDICT-02: a target the preview calls hard under
+      // this sky says so after the facts (shown on a visual list only).
+      verdictMention: visualVerdictMention(locale, {
+        visual: true,
+        visualDifficult: candidate.visualDifficult,
+      }),
       designation: candidate.designation,
       name: candidate.name,
       window:
         candidate.windowStart && candidate.windowEnd
-          ? fill(message(locale, "tonightCandidateWindow"), {
-              start: at(candidate.windowStart),
-              end: at(candidate.windowEnd),
+          ? candidate.fromNow
+            ? // Made from now: the window begins at this moment.
+              fill(message(locale, "tonightCandidateWindowNow"), {
+                end: at(candidate.windowEnd),
+              })
+            : fill(message(locale, "tonightCandidateWindow"), {
+                start: at(candidate.windowStart),
+                end: at(candidate.windowEnd),
+              })
+          : "",
+      // What is left of a window too short for the list to count on it.
+      endsIn:
+        Number.isFinite(candidate.endsInMinutes) && candidate.endsInMinutes > 0
+          ? fill(message(locale, "tonightCandidateEndsIn"), {
+              minutes: candidate.endsInMinutes,
             })
           : "",
       altitude:

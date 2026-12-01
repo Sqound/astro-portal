@@ -274,16 +274,21 @@ export function momentRowsToDecision(rows) {
         targetId: row.targetId,
         ...rowInstants(row),
         ...(frameCount !== undefined ? { frameCount } : {}),
+        ...(row.redo ? { redo: true, redoReason: row.redoReason ?? "" } : {}),
       });
       continue;
     }
     const observed = row.result !== "skipped" && !row.removed;
+    const note = String(row.note ?? "").trim();
     targetRows.push({
       targetId: row.itemId,
       checked: observed,
       partial: row.result === "partial",
       reason: observed ? "" : row.reason,
       removed: row.removed,
+      // « Note de la cible » (300 signes) and « À refaire » with its reason.
+      ...(note ? { note: note.slice(0, 300) } : {}),
+      ...(row.redo ? { redo: true, redoReason: row.redoReason ?? "" } : {}),
       ...(observed ? rowInstants(row) : {}),
       ...(observed && frameCount !== undefined ? { frameCount } : {}),
       ...(observed && exposureSeconds !== undefined ? { exposureSeconds } : {}),

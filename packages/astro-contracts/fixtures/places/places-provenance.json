@@ -1,0 +1,2496 @@
+{
+  "contract": "place.schema.json",
+  "description": "HORIZON-PROVENANCE-01: the provenance of a survey. `sectors` and `lenientSectors`: a point and the `{ method, quality }` every reader derives from it (an absent field is `manual`, `sure` when surveyed, `to-survey` when not; an unknown value is ignored — `lenientSectors` are not valid writes). `summaries`: a horizon and what its row says (`horizonSurveySummary`, `null` when nothing was surveyed; a `lastSurvey` more than a minute older than the latest surveyed sector is stale and ignored). `ages`: whole months elapsed between `at` and `now`, and `oldMonths`, the months to say when the survey is older than 18 months (`null` otherwise). `horizons`: valid `placeHorizon` values. Read by the web's and the phone's suites alike.",
+  "oldAfterMonths": 18,
+  "sectors": [
+    {
+      "name": "legacy, never surveyed",
+      "point": {
+        "azimuth": 0,
+        "altitude": 0
+      },
+      "expected": {
+        "method": "manual",
+        "quality": "to-survey"
+      }
+    },
+    {
+      "name": "legacy, surveyed",
+      "point": {
+        "azimuth": 10,
+        "altitude": 12,
+        "surveyedAt": "2026-10-31T02:12:00.000Z"
+      },
+      "expected": {
+        "method": "manual",
+        "quality": "sure"
+      }
+    },
+    {
+      "name": "automatic with the mount, no quality",
+      "point": {
+        "azimuth": 20,
+        "altitude": 12,
+        "surveyedAt": "2026-11-12T20:00:00.000Z",
+        "surveyMethod": "auto-mount"
+      },
+      "expected": {
+        "method": "auto-mount",
+        "quality": "sure"
+      }
+    },
+    {
+      "name": "uncertain panorama",
+      "point": {
+        "azimuth": 30,
+        "altitude": 12,
+        "surveyedAt": "2026-11-12T20:00:00.000Z",
+        "surveyMethod": "auto-hand",
+        "surveyQuality": "uncertain"
+      },
+      "expected": {
+        "method": "auto-hand",
+        "quality": "uncertain"
+      }
+    },
+    {
+      "name": "surveyed but flagged to survey",
+      "point": {
+        "azimuth": 40,
+        "altitude": 12,
+        "surveyedAt": "2026-11-12T20:00:00.000Z",
+        "surveyMethod": "auto-telescope",
+        "surveyQuality": "to-survey"
+      },
+      "expected": {
+        "method": "auto-telescope",
+        "quality": "to-survey"
+      }
+    }
+  ],
+  "lenientSectors": [
+    {
+      "name": "unknown method and quality are ignored",
+      "point": {
+        "azimuth": 50,
+        "altitude": 3,
+        "surveyedAt": "2026-10-31T02:12:00.000Z",
+        "surveyMethod": "drone",
+        "surveyQuality": "great"
+      },
+      "expected": {
+        "method": "manual",
+        "quality": "sure"
+      }
+    },
+    {
+      "name": "a bad instant is not a survey",
+      "point": {
+        "azimuth": 60,
+        "altitude": 3,
+        "surveyedAt": "ce matin"
+      },
+      "expected": {
+        "method": "manual",
+        "quality": "to-survey"
+      }
+    }
+  ],
+  "summaries": [
+    {
+      "name": "never surveyed",
+      "horizon": {
+        "id": "h-none",
+        "name": "Balcon",
+        "mask": {
+          "enabled": true,
+          "points": [
+            {
+              "azimuth": 0,
+              "altitude": 0
+            },
+            {
+              "azimuth": 10,
+              "altitude": 0
+            },
+            {
+              "azimuth": 20,
+              "altitude": 0
+            },
+            {
+              "azimuth": 30,
+              "altitude": 0
+            },
+            {
+              "azimuth": 40,
+              "altitude": 0
+            },
+            {
+              "azimuth": 50,
+              "altitude": 0
+            },
+            {
+              "azimuth": 60,
+              "altitude": 0
+            },
+            {
+              "azimuth": 70,
+              "altitude": 0
+            },
+            {
+              "azimuth": 80,
+              "altitude": 0
+            },
+            {
+              "azimuth": 90,
+              "altitude": 0
+            },
+            {
+              "azimuth": 100,
+              "altitude": 0
+            },
+            {
+              "azimuth": 110,
+              "altitude": 0
+            },
+            {
+              "azimuth": 120,
+              "altitude": 0
+            },
+            {
+              "azimuth": 130,
+              "altitude": 0
+            },
+            {
+              "azimuth": 140,
+              "altitude": 0
+            },
+            {
+              "azimuth": 150,
+              "altitude": 0
+            },
+            {
+              "azimuth": 160,
+              "altitude": 0
+            },
+            {
+              "azimuth": 170,
+              "altitude": 0
+            },
+            {
+              "azimuth": 180,
+              "altitude": 0
+            },
+            {
+              "azimuth": 190,
+              "altitude": 0
+            },
+            {
+              "azimuth": 200,
+              "altitude": 0
+            },
+            {
+              "azimuth": 210,
+              "altitude": 0
+            },
+            {
+              "azimuth": 220,
+              "altitude": 0
+            },
+            {
+              "azimuth": 230,
+              "altitude": 0
+            },
+            {
+              "azimuth": 240,
+              "altitude": 0
+            },
+            {
+              "azimuth": 250,
+              "altitude": 0
+            },
+            {
+              "azimuth": 260,
+              "altitude": 0
+            },
+            {
+              "azimuth": 270,
+              "altitude": 0
+            },
+            {
+              "azimuth": 280,
+              "altitude": 0
+            },
+            {
+              "azimuth": 290,
+              "altitude": 0
+            },
+            {
+              "azimuth": 300,
+              "altitude": 0
+            },
+            {
+              "azimuth": 310,
+              "altitude": 0
+            },
+            {
+              "azimuth": 320,
+              "altitude": 0
+            },
+            {
+              "azimuth": 330,
+              "altitude": 0
+            },
+            {
+              "azimuth": 340,
+              "altitude": 0
+            },
+            {
+              "azimuth": 350,
+              "altitude": 0
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "surveyed by hand before the fields existed",
+      "horizon": {
+        "id": "h-hand",
+        "name": "Balcon",
+        "mask": {
+          "enabled": true,
+          "points": [
+            {
+              "azimuth": 0,
+              "altitude": 8
+            },
+            {
+              "azimuth": 10,
+              "altitude": 8
+            },
+            {
+              "azimuth": 20,
+              "altitude": 8
+            },
+            {
+              "azimuth": 30,
+              "altitude": 8
+            },
+            {
+              "azimuth": 40,
+              "altitude": 8
+            },
+            {
+              "azimuth": 50,
+              "altitude": 8
+            },
+            {
+              "azimuth": 60,
+              "altitude": 8
+            },
+            {
+              "azimuth": 70,
+              "altitude": 8
+            },
+            {
+              "azimuth": 80,
+              "altitude": 8
+            },
+            {
+              "azimuth": 90,
+              "altitude": 8
+            },
+            {
+              "azimuth": 100,
+              "altitude": 8
+            },
+            {
+              "azimuth": 110,
+              "altitude": 8
+            },
+            {
+              "azimuth": 120,
+              "altitude": 8
+            },
+            {
+              "azimuth": 130,
+              "altitude": 8
+            },
+            {
+              "azimuth": 140,
+              "altitude": 8
+            },
+            {
+              "azimuth": 150,
+              "altitude": 8
+            },
+            {
+              "azimuth": 160,
+              "altitude": 8
+            },
+            {
+              "azimuth": 170,
+              "altitude": 8
+            },
+            {
+              "azimuth": 180,
+              "altitude": 8,
+              "surveyedAt": "2026-10-31T02:12:00.000Z"
+            },
+            {
+              "azimuth": 190,
+              "altitude": 8,
+              "surveyedAt": "2026-10-31T02:13:00.000Z"
+            },
+            {
+              "azimuth": 200,
+              "altitude": 8,
+              "surveyedAt": "2025-02-01T10:00:00.000Z"
+            },
+            {
+              "azimuth": 210,
+              "altitude": 8
+            },
+            {
+              "azimuth": 220,
+              "altitude": 8
+            },
+            {
+              "azimuth": 230,
+              "altitude": 8
+            },
+            {
+              "azimuth": 240,
+              "altitude": 8
+            },
+            {
+              "azimuth": 250,
+              "altitude": 8
+            },
+            {
+              "azimuth": 260,
+              "altitude": 8
+            },
+            {
+              "azimuth": 270,
+              "altitude": 8
+            },
+            {
+              "azimuth": 280,
+              "altitude": 8
+            },
+            {
+              "azimuth": 290,
+              "altitude": 8
+            },
+            {
+              "azimuth": 300,
+              "altitude": 8
+            },
+            {
+              "azimuth": 310,
+              "altitude": 8
+            },
+            {
+              "azimuth": 320,
+              "altitude": 8
+            },
+            {
+              "azimuth": 330,
+              "altitude": 8
+            },
+            {
+              "azimuth": 340,
+              "altitude": 8
+            },
+            {
+              "azimuth": 350,
+              "altitude": 8
+            }
+          ]
+        }
+      },
+      "expected": {
+        "at": "2026-10-31T02:13:00.000Z",
+        "method": "manual",
+        "panels": 0,
+        "sure": 3,
+        "uncertain": 0,
+        "toSurvey": 33,
+        "total": 36
+      }
+    },
+    {
+      "name": "automatic with the mount, lastSurvey given",
+      "horizon": {
+        "id": "h-auto",
+        "name": "Jardin",
+        "mask": {
+          "enabled": true,
+          "points": [
+            {
+              "azimuth": 0,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 10,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 20,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 30,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 40,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 50,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "uncertain"
+            },
+            {
+              "azimuth": 60,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "uncertain"
+            },
+            {
+              "azimuth": 70,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 80,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 90,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 100,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 110,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 120,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 130,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 140,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 150,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 160,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 170,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 180,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 190,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 200,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 210,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 220,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 230,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 240,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 250,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 260,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 270,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 280,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 290,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 300,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 310,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 320,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 330,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 340,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            },
+            {
+              "azimuth": 350,
+              "altitude": 10,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount",
+              "surveyQuality": "sure"
+            }
+          ]
+        },
+        "lastSurvey": {
+          "at": "2026-11-12T20:00:00.000Z",
+          "method": "auto-mount",
+          "panels": 12,
+          "azimuthSource": "mount"
+        }
+      },
+      "expected": {
+        "at": "2026-11-12T20:00:00.000Z",
+        "method": "auto-mount",
+        "panels": 12,
+        "azimuthSource": "mount",
+        "sure": 34,
+        "uncertain": 2,
+        "toSurvey": 0,
+        "total": 36
+      }
+    },
+    {
+      "name": "lastSurvey malformed: derived from the points",
+      "horizon": {
+        "id": "h-bad",
+        "name": "Toit",
+        "mask": {
+          "enabled": true,
+          "points": [
+            {
+              "azimuth": 0,
+              "altitude": 4
+            },
+            {
+              "azimuth": 10,
+              "altitude": 4
+            },
+            {
+              "azimuth": 20,
+              "altitude": 4
+            },
+            {
+              "azimuth": 30,
+              "altitude": 4
+            },
+            {
+              "azimuth": 40,
+              "altitude": 4
+            },
+            {
+              "azimuth": 50,
+              "altitude": 4
+            },
+            {
+              "azimuth": 60,
+              "altitude": 4
+            },
+            {
+              "azimuth": 70,
+              "altitude": 4
+            },
+            {
+              "azimuth": 80,
+              "altitude": 4
+            },
+            {
+              "azimuth": 90,
+              "altitude": 4,
+              "surveyedAt": "2026-10-31T02:12:00.000Z"
+            },
+            {
+              "azimuth": 100,
+              "altitude": 4,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-hand"
+            },
+            {
+              "azimuth": 110,
+              "altitude": 4
+            },
+            {
+              "azimuth": 120,
+              "altitude": 4
+            },
+            {
+              "azimuth": 130,
+              "altitude": 4
+            },
+            {
+              "azimuth": 140,
+              "altitude": 4
+            },
+            {
+              "azimuth": 150,
+              "altitude": 4
+            },
+            {
+              "azimuth": 160,
+              "altitude": 4
+            },
+            {
+              "azimuth": 170,
+              "altitude": 4
+            },
+            {
+              "azimuth": 180,
+              "altitude": 4
+            },
+            {
+              "azimuth": 190,
+              "altitude": 4
+            },
+            {
+              "azimuth": 200,
+              "altitude": 4
+            },
+            {
+              "azimuth": 210,
+              "altitude": 4
+            },
+            {
+              "azimuth": 220,
+              "altitude": 4
+            },
+            {
+              "azimuth": 230,
+              "altitude": 4
+            },
+            {
+              "azimuth": 240,
+              "altitude": 4
+            },
+            {
+              "azimuth": 250,
+              "altitude": 4
+            },
+            {
+              "azimuth": 260,
+              "altitude": 4
+            },
+            {
+              "azimuth": 270,
+              "altitude": 4
+            },
+            {
+              "azimuth": 280,
+              "altitude": 4
+            },
+            {
+              "azimuth": 290,
+              "altitude": 4
+            },
+            {
+              "azimuth": 300,
+              "altitude": 4
+            },
+            {
+              "azimuth": 310,
+              "altitude": 4
+            },
+            {
+              "azimuth": 320,
+              "altitude": 4
+            },
+            {
+              "azimuth": 330,
+              "altitude": 4
+            },
+            {
+              "azimuth": 340,
+              "altitude": 4
+            },
+            {
+              "azimuth": 350,
+              "altitude": 4
+            }
+          ]
+        },
+        "lastSurvey": {
+          "at": "2026-11-12T20:00:00.000Z",
+          "method": "auto-hand",
+          "panels": -1
+        }
+      },
+      "expected": {
+        "at": "2026-11-12T20:00:00.000Z",
+        "method": "auto-hand",
+        "panels": 0,
+        "sure": 2,
+        "uncertain": 0,
+        "toSurvey": 34,
+        "total": 36
+      }
+    },
+    {
+      "name": "lastSurvey alone, no sector dated",
+      "horizon": {
+        "id": "h-last",
+        "name": "Cour",
+        "mask": {
+          "enabled": true,
+          "points": [
+            {
+              "azimuth": 0,
+              "altitude": 0
+            },
+            {
+              "azimuth": 10,
+              "altitude": 0
+            },
+            {
+              "azimuth": 20,
+              "altitude": 0
+            },
+            {
+              "azimuth": 30,
+              "altitude": 0
+            },
+            {
+              "azimuth": 40,
+              "altitude": 0
+            },
+            {
+              "azimuth": 50,
+              "altitude": 0
+            },
+            {
+              "azimuth": 60,
+              "altitude": 0
+            },
+            {
+              "azimuth": 70,
+              "altitude": 0
+            },
+            {
+              "azimuth": 80,
+              "altitude": 0
+            },
+            {
+              "azimuth": 90,
+              "altitude": 0
+            },
+            {
+              "azimuth": 100,
+              "altitude": 0
+            },
+            {
+              "azimuth": 110,
+              "altitude": 0
+            },
+            {
+              "azimuth": 120,
+              "altitude": 0
+            },
+            {
+              "azimuth": 130,
+              "altitude": 0
+            },
+            {
+              "azimuth": 140,
+              "altitude": 0
+            },
+            {
+              "azimuth": 150,
+              "altitude": 0
+            },
+            {
+              "azimuth": 160,
+              "altitude": 0
+            },
+            {
+              "azimuth": 170,
+              "altitude": 0
+            },
+            {
+              "azimuth": 180,
+              "altitude": 0
+            },
+            {
+              "azimuth": 190,
+              "altitude": 0
+            },
+            {
+              "azimuth": 200,
+              "altitude": 0
+            },
+            {
+              "azimuth": 210,
+              "altitude": 0
+            },
+            {
+              "azimuth": 220,
+              "altitude": 0
+            },
+            {
+              "azimuth": 230,
+              "altitude": 0
+            },
+            {
+              "azimuth": 240,
+              "altitude": 0
+            },
+            {
+              "azimuth": 250,
+              "altitude": 0
+            },
+            {
+              "azimuth": 260,
+              "altitude": 0
+            },
+            {
+              "azimuth": 270,
+              "altitude": 0
+            },
+            {
+              "azimuth": 280,
+              "altitude": 0
+            },
+            {
+              "azimuth": 290,
+              "altitude": 0
+            },
+            {
+              "azimuth": 300,
+              "altitude": 0
+            },
+            {
+              "azimuth": 310,
+              "altitude": 0
+            },
+            {
+              "azimuth": 320,
+              "altitude": 0
+            },
+            {
+              "azimuth": 330,
+              "altitude": 0
+            },
+            {
+              "azimuth": 340,
+              "altitude": 0
+            },
+            {
+              "azimuth": 350,
+              "altitude": 0
+            }
+          ]
+        },
+        "lastSurvey": {
+          "at": "2026-11-12T20:00:00.000Z",
+          "method": "manual",
+          "panels": 0
+        }
+      },
+      "expected": {
+        "at": "2026-11-12T20:00:00.000Z",
+        "method": "manual",
+        "panels": 0,
+        "sure": 0,
+        "uncertain": 0,
+        "toSurvey": 36,
+        "total": 36
+      }
+    },
+    {
+      "name": "lastSurvey stale: a sector was surveyed hours after it",
+      "horizon": {
+        "id": "h-stale",
+        "name": "Terrasse",
+        "mask": {
+          "enabled": true,
+          "points": [
+            {
+              "azimuth": 0,
+              "altitude": 6
+            },
+            {
+              "azimuth": 10,
+              "altitude": 6
+            },
+            {
+              "azimuth": 20,
+              "altitude": 6
+            },
+            {
+              "azimuth": 30,
+              "altitude": 6,
+              "surveyedAt": "2026-11-13T08:00:00.000Z",
+              "surveyMethod": "manual"
+            },
+            {
+              "azimuth": 40,
+              "altitude": 6,
+              "surveyedAt": "2026-11-12T20:00:00.000Z",
+              "surveyMethod": "auto-mount"
+            },
+            {
+              "azimuth": 50,
+              "altitude": 6
+            },
+            {
+              "azimuth": 60,
+              "altitude": 6
+            },
+            {
+              "azimuth": 70,
+              "altitude": 6
+            },
+            {
+              "azimuth": 80,
+              "altitude": 6
+            },
+            {
+              "azimuth": 90,
+              "altitude": 6
+            },
+            {
+              "azimuth": 100,
+              "altitude": 6
+            },
+            {
+              "azimuth": 110,
+              "altitude": 6
+            },
+            {
+              "azimuth": 120,
+              "altitude": 6
+            },
+            {
+              "azimuth": 130,
+              "altitude": 6
+            },
+            {
+              "azimuth": 140,
+              "altitude": 6
+            },
+            {
+              "azimuth": 150,
+              "altitude": 6
+            },
+            {
+              "azimuth": 160,
+              "altitude": 6
+            },
+            {
+              "azimuth": 170,
+              "altitude": 6
+            },
+            {
+              "azimuth": 180,
+              "altitude": 6
+            },
+            {
+              "azimuth": 190,
+              "altitude": 6
+            },
+            {
+              "azimuth": 200,
+              "altitude": 6
+            },
+            {
+              "azimuth": 210,
+              "altitude": 6
+            },
+            {
+              "azimuth": 220,
+              "altitude": 6
+            },
+            {
+              "azimuth": 230,
+              "altitude": 6
+            },
+            {
+              "azimuth": 240,
+              "altitude": 6
+            },
+            {
+              "azimuth": 250,
+              "altitude": 6
+            },
+            {
+              "azimuth": 260,
+              "altitude": 6
+            },
+            {
+              "azimuth": 270,
+              "altitude": 6
+            },
+            {
+              "azimuth": 280,
+              "altitude": 6
+            },
+            {
+              "azimuth": 290,
+              "altitude": 6
+            },
+            {
+              "azimuth": 300,
+              "altitude": 6
+            },
+            {
+              "azimuth": 310,
+              "altitude": 6
+            },
+            {
+              "azimuth": 320,
+              "altitude": 6
+            },
+            {
+              "azimuth": 330,
+              "altitude": 6
+            },
+            {
+              "azimuth": 340,
+              "altitude": 6
+            },
+            {
+              "azimuth": 350,
+              "altitude": 6
+            }
+          ]
+        },
+        "lastSurvey": {
+          "at": "2026-11-12T20:00:00.000Z",
+          "method": "auto-mount",
+          "panels": 12,
+          "azimuthSource": "mount"
+        }
+      },
+      "expected": {
+        "at": "2026-11-13T08:00:00.000Z",
+        "method": "manual",
+        "panels": 0,
+        "sure": 2,
+        "uncertain": 0,
+        "toSurvey": 34,
+        "total": 36
+      }
+    },
+    {
+      "name": "lastSurvey a few seconds before the latest sector: still given",
+      "horizon": {
+        "id": "h-tol",
+        "name": "Mur",
+        "mask": {
+          "enabled": true,
+          "points": [
+            {
+              "azimuth": 0,
+              "altitude": 6
+            },
+            {
+              "azimuth": 10,
+              "altitude": 6
+            },
+            {
+              "azimuth": 20,
+              "altitude": 6
+            },
+            {
+              "azimuth": 30,
+              "altitude": 6,
+              "surveyedAt": "2026-11-12T20:00:30.000Z",
+              "surveyMethod": "auto-hand"
+            },
+            {
+              "azimuth": 40,
+              "altitude": 6
+            },
+            {
+              "azimuth": 50,
+              "altitude": 6
+            },
+            {
+              "azimuth": 60,
+              "altitude": 6
+            },
+            {
+              "azimuth": 70,
+              "altitude": 6
+            },
+            {
+              "azimuth": 80,
+              "altitude": 6
+            },
+            {
+              "azimuth": 90,
+              "altitude": 6
+            },
+            {
+              "azimuth": 100,
+              "altitude": 6
+            },
+            {
+              "azimuth": 110,
+              "altitude": 6
+            },
+            {
+              "azimuth": 120,
+              "altitude": 6
+            },
+            {
+              "azimuth": 130,
+              "altitude": 6
+            },
+            {
+              "azimuth": 140,
+              "altitude": 6
+            },
+            {
+              "azimuth": 150,
+              "altitude": 6
+            },
+            {
+              "azimuth": 160,
+              "altitude": 6
+            },
+            {
+              "azimuth": 170,
+              "altitude": 6
+            },
+            {
+              "azimuth": 180,
+              "altitude": 6
+            },
+            {
+              "azimuth": 190,
+              "altitude": 6
+            },
+            {
+              "azimuth": 200,
+              "altitude": 6
+            },
+            {
+              "azimuth": 210,
+              "altitude": 6
+            },
+            {
+              "azimuth": 220,
+              "altitude": 6
+            },
+            {
+              "azimuth": 230,
+              "altitude": 6
+            },
+            {
+              "azimuth": 240,
+              "altitude": 6
+            },
+            {
+              "azimuth": 250,
+              "altitude": 6
+            },
+            {
+              "azimuth": 260,
+              "altitude": 6
+            },
+            {
+              "azimuth": 270,
+              "altitude": 6
+            },
+            {
+              "azimuth": 280,
+              "altitude": 6
+            },
+            {
+              "azimuth": 290,
+              "altitude": 6
+            },
+            {
+              "azimuth": 300,
+              "altitude": 6
+            },
+            {
+              "azimuth": 310,
+              "altitude": 6
+            },
+            {
+              "azimuth": 320,
+              "altitude": 6
+            },
+            {
+              "azimuth": 330,
+              "altitude": 6
+            },
+            {
+              "azimuth": 340,
+              "altitude": 6
+            },
+            {
+              "azimuth": 350,
+              "altitude": 6
+            }
+          ]
+        },
+        "lastSurvey": {
+          "at": "2026-11-12T20:00:00.000Z",
+          "method": "auto-hand",
+          "panels": 8,
+          "azimuthSource": "compass"
+        }
+      },
+      "expected": {
+        "at": "2026-11-12T20:00:00.000Z",
+        "method": "auto-hand",
+        "panels": 8,
+        "azimuthSource": "compass",
+        "sure": 1,
+        "uncertain": 0,
+        "toSurvey": 35,
+        "total": 36
+      }
+    }
+  ],
+  "ages": [
+    {
+      "at": "2025-05-10T10:00:00.000Z",
+      "now": "2026-11-10T09:00:00.000Z",
+      "months": 17,
+      "oldMonths": null
+    },
+    {
+      "at": "2025-05-10T10:00:00.000Z",
+      "now": "2026-11-10T10:00:00.000Z",
+      "months": 18,
+      "oldMonths": null
+    },
+    {
+      "at": "2025-05-10T10:00:00.000Z",
+      "now": "2026-11-11T10:00:00.000Z",
+      "months": 18,
+      "oldMonths": 18
+    },
+    {
+      "at": "2025-01-31T10:00:00.000Z",
+      "now": "2026-07-31T10:00:01.000Z",
+      "months": 18,
+      "oldMonths": 18
+    },
+    {
+      "at": "2024-09-12T10:00:00.000Z",
+      "now": "2026-11-10T10:00:00.000Z",
+      "months": 25,
+      "oldMonths": 25
+    },
+    {
+      "at": "2026-11-12T10:00:00.000Z",
+      "now": "2026-11-10T10:00:00.000Z",
+      "months": 0,
+      "oldMonths": null
+    }
+  ],
+  "horizons": [
+    {
+      "id": "h-none",
+      "name": "Balcon",
+      "mask": {
+        "enabled": true,
+        "points": [
+          {
+            "azimuth": 0,
+            "altitude": 0
+          },
+          {
+            "azimuth": 10,
+            "altitude": 0
+          },
+          {
+            "azimuth": 20,
+            "altitude": 0
+          },
+          {
+            "azimuth": 30,
+            "altitude": 0
+          },
+          {
+            "azimuth": 40,
+            "altitude": 0
+          },
+          {
+            "azimuth": 50,
+            "altitude": 0
+          },
+          {
+            "azimuth": 60,
+            "altitude": 0
+          },
+          {
+            "azimuth": 70,
+            "altitude": 0
+          },
+          {
+            "azimuth": 80,
+            "altitude": 0
+          },
+          {
+            "azimuth": 90,
+            "altitude": 0
+          },
+          {
+            "azimuth": 100,
+            "altitude": 0
+          },
+          {
+            "azimuth": 110,
+            "altitude": 0
+          },
+          {
+            "azimuth": 120,
+            "altitude": 0
+          },
+          {
+            "azimuth": 130,
+            "altitude": 0
+          },
+          {
+            "azimuth": 140,
+            "altitude": 0
+          },
+          {
+            "azimuth": 150,
+            "altitude": 0
+          },
+          {
+            "azimuth": 160,
+            "altitude": 0
+          },
+          {
+            "azimuth": 170,
+            "altitude": 0
+          },
+          {
+            "azimuth": 180,
+            "altitude": 0
+          },
+          {
+            "azimuth": 190,
+            "altitude": 0
+          },
+          {
+            "azimuth": 200,
+            "altitude": 0
+          },
+          {
+            "azimuth": 210,
+            "altitude": 0
+          },
+          {
+            "azimuth": 220,
+            "altitude": 0
+          },
+          {
+            "azimuth": 230,
+            "altitude": 0
+          },
+          {
+            "azimuth": 240,
+            "altitude": 0
+          },
+          {
+            "azimuth": 250,
+            "altitude": 0
+          },
+          {
+            "azimuth": 260,
+            "altitude": 0
+          },
+          {
+            "azimuth": 270,
+            "altitude": 0
+          },
+          {
+            "azimuth": 280,
+            "altitude": 0
+          },
+          {
+            "azimuth": 290,
+            "altitude": 0
+          },
+          {
+            "azimuth": 300,
+            "altitude": 0
+          },
+          {
+            "azimuth": 310,
+            "altitude": 0
+          },
+          {
+            "azimuth": 320,
+            "altitude": 0
+          },
+          {
+            "azimuth": 330,
+            "altitude": 0
+          },
+          {
+            "azimuth": 340,
+            "altitude": 0
+          },
+          {
+            "azimuth": 350,
+            "altitude": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "h-hand",
+      "name": "Balcon",
+      "mask": {
+        "enabled": true,
+        "points": [
+          {
+            "azimuth": 0,
+            "altitude": 8
+          },
+          {
+            "azimuth": 10,
+            "altitude": 8
+          },
+          {
+            "azimuth": 20,
+            "altitude": 8
+          },
+          {
+            "azimuth": 30,
+            "altitude": 8
+          },
+          {
+            "azimuth": 40,
+            "altitude": 8
+          },
+          {
+            "azimuth": 50,
+            "altitude": 8
+          },
+          {
+            "azimuth": 60,
+            "altitude": 8
+          },
+          {
+            "azimuth": 70,
+            "altitude": 8
+          },
+          {
+            "azimuth": 80,
+            "altitude": 8
+          },
+          {
+            "azimuth": 90,
+            "altitude": 8
+          },
+          {
+            "azimuth": 100,
+            "altitude": 8
+          },
+          {
+            "azimuth": 110,
+            "altitude": 8
+          },
+          {
+            "azimuth": 120,
+            "altitude": 8
+          },
+          {
+            "azimuth": 130,
+            "altitude": 8
+          },
+          {
+            "azimuth": 140,
+            "altitude": 8
+          },
+          {
+            "azimuth": 150,
+            "altitude": 8
+          },
+          {
+            "azimuth": 160,
+            "altitude": 8
+          },
+          {
+            "azimuth": 170,
+            "altitude": 8
+          },
+          {
+            "azimuth": 180,
+            "altitude": 8,
+            "surveyedAt": "2026-10-31T02:12:00.000Z"
+          },
+          {
+            "azimuth": 190,
+            "altitude": 8,
+            "surveyedAt": "2026-10-31T02:13:00.000Z"
+          },
+          {
+            "azimuth": 200,
+            "altitude": 8,
+            "surveyedAt": "2025-02-01T10:00:00.000Z"
+          },
+          {
+            "azimuth": 210,
+            "altitude": 8
+          },
+          {
+            "azimuth": 220,
+            "altitude": 8
+          },
+          {
+            "azimuth": 230,
+            "altitude": 8
+          },
+          {
+            "azimuth": 240,
+            "altitude": 8
+          },
+          {
+            "azimuth": 250,
+            "altitude": 8
+          },
+          {
+            "azimuth": 260,
+            "altitude": 8
+          },
+          {
+            "azimuth": 270,
+            "altitude": 8
+          },
+          {
+            "azimuth": 280,
+            "altitude": 8
+          },
+          {
+            "azimuth": 290,
+            "altitude": 8
+          },
+          {
+            "azimuth": 300,
+            "altitude": 8
+          },
+          {
+            "azimuth": 310,
+            "altitude": 8
+          },
+          {
+            "azimuth": 320,
+            "altitude": 8
+          },
+          {
+            "azimuth": 330,
+            "altitude": 8
+          },
+          {
+            "azimuth": 340,
+            "altitude": 8
+          },
+          {
+            "azimuth": 350,
+            "altitude": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "h-auto",
+      "name": "Jardin",
+      "mask": {
+        "enabled": true,
+        "points": [
+          {
+            "azimuth": 0,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 10,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 20,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 30,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 40,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 50,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "uncertain"
+          },
+          {
+            "azimuth": 60,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "uncertain"
+          },
+          {
+            "azimuth": 70,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 80,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 90,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 100,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 110,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 120,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 130,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 140,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 150,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 160,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 170,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 180,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 190,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 200,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 210,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 220,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 230,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 240,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 250,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 260,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 270,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 280,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 290,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 300,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 310,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 320,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 330,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 340,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          },
+          {
+            "azimuth": 350,
+            "altitude": 10,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount",
+            "surveyQuality": "sure"
+          }
+        ]
+      },
+      "lastSurvey": {
+        "at": "2026-11-12T20:00:00.000Z",
+        "method": "auto-mount",
+        "panels": 12,
+        "azimuthSource": "mount"
+      }
+    },
+    {
+      "id": "h-last",
+      "name": "Cour",
+      "mask": {
+        "enabled": true,
+        "points": [
+          {
+            "azimuth": 0,
+            "altitude": 0
+          },
+          {
+            "azimuth": 10,
+            "altitude": 0
+          },
+          {
+            "azimuth": 20,
+            "altitude": 0
+          },
+          {
+            "azimuth": 30,
+            "altitude": 0
+          },
+          {
+            "azimuth": 40,
+            "altitude": 0
+          },
+          {
+            "azimuth": 50,
+            "altitude": 0
+          },
+          {
+            "azimuth": 60,
+            "altitude": 0
+          },
+          {
+            "azimuth": 70,
+            "altitude": 0
+          },
+          {
+            "azimuth": 80,
+            "altitude": 0
+          },
+          {
+            "azimuth": 90,
+            "altitude": 0
+          },
+          {
+            "azimuth": 100,
+            "altitude": 0
+          },
+          {
+            "azimuth": 110,
+            "altitude": 0
+          },
+          {
+            "azimuth": 120,
+            "altitude": 0
+          },
+          {
+            "azimuth": 130,
+            "altitude": 0
+          },
+          {
+            "azimuth": 140,
+            "altitude": 0
+          },
+          {
+            "azimuth": 150,
+            "altitude": 0
+          },
+          {
+            "azimuth": 160,
+            "altitude": 0
+          },
+          {
+            "azimuth": 170,
+            "altitude": 0
+          },
+          {
+            "azimuth": 180,
+            "altitude": 0
+          },
+          {
+            "azimuth": 190,
+            "altitude": 0
+          },
+          {
+            "azimuth": 200,
+            "altitude": 0
+          },
+          {
+            "azimuth": 210,
+            "altitude": 0
+          },
+          {
+            "azimuth": 220,
+            "altitude": 0
+          },
+          {
+            "azimuth": 230,
+            "altitude": 0
+          },
+          {
+            "azimuth": 240,
+            "altitude": 0
+          },
+          {
+            "azimuth": 250,
+            "altitude": 0
+          },
+          {
+            "azimuth": 260,
+            "altitude": 0
+          },
+          {
+            "azimuth": 270,
+            "altitude": 0
+          },
+          {
+            "azimuth": 280,
+            "altitude": 0
+          },
+          {
+            "azimuth": 290,
+            "altitude": 0
+          },
+          {
+            "azimuth": 300,
+            "altitude": 0
+          },
+          {
+            "azimuth": 310,
+            "altitude": 0
+          },
+          {
+            "azimuth": 320,
+            "altitude": 0
+          },
+          {
+            "azimuth": 330,
+            "altitude": 0
+          },
+          {
+            "azimuth": 340,
+            "altitude": 0
+          },
+          {
+            "azimuth": 350,
+            "altitude": 0
+          }
+        ]
+      },
+      "lastSurvey": {
+        "at": "2026-11-12T20:00:00.000Z",
+        "method": "manual",
+        "panels": 0
+      }
+    },
+    {
+      "id": "h-stale",
+      "name": "Terrasse",
+      "mask": {
+        "enabled": true,
+        "points": [
+          {
+            "azimuth": 0,
+            "altitude": 6
+          },
+          {
+            "azimuth": 10,
+            "altitude": 6
+          },
+          {
+            "azimuth": 20,
+            "altitude": 6
+          },
+          {
+            "azimuth": 30,
+            "altitude": 6,
+            "surveyedAt": "2026-11-13T08:00:00.000Z",
+            "surveyMethod": "manual"
+          },
+          {
+            "azimuth": 40,
+            "altitude": 6,
+            "surveyedAt": "2026-11-12T20:00:00.000Z",
+            "surveyMethod": "auto-mount"
+          },
+          {
+            "azimuth": 50,
+            "altitude": 6
+          },
+          {
+            "azimuth": 60,
+            "altitude": 6
+          },
+          {
+            "azimuth": 70,
+            "altitude": 6
+          },
+          {
+            "azimuth": 80,
+            "altitude": 6
+          },
+          {
+            "azimuth": 90,
+            "altitude": 6
+          },
+          {
+            "azimuth": 100,
+            "altitude": 6
+          },
+          {
+            "azimuth": 110,
+            "altitude": 6
+          },
+          {
+            "azimuth": 120,
+            "altitude": 6
+          },
+          {
+            "azimuth": 130,
+            "altitude": 6
+          },
+          {
+            "azimuth": 140,
+            "altitude": 6
+          },
+          {
+            "azimuth": 150,
+            "altitude": 6
+          },
+          {
+            "azimuth": 160,
+            "altitude": 6
+          },
+          {
+            "azimuth": 170,
+            "altitude": 6
+          },
+          {
+            "azimuth": 180,
+            "altitude": 6
+          },
+          {
+            "azimuth": 190,
+            "altitude": 6
+          },
+          {
+            "azimuth": 200,
+            "altitude": 6
+          },
+          {
+            "azimuth": 210,
+            "altitude": 6
+          },
+          {
+            "azimuth": 220,
+            "altitude": 6
+          },
+          {
+            "azimuth": 230,
+            "altitude": 6
+          },
+          {
+            "azimuth": 240,
+            "altitude": 6
+          },
+          {
+            "azimuth": 250,
+            "altitude": 6
+          },
+          {
+            "azimuth": 260,
+            "altitude": 6
+          },
+          {
+            "azimuth": 270,
+            "altitude": 6
+          },
+          {
+            "azimuth": 280,
+            "altitude": 6
+          },
+          {
+            "azimuth": 290,
+            "altitude": 6
+          },
+          {
+            "azimuth": 300,
+            "altitude": 6
+          },
+          {
+            "azimuth": 310,
+            "altitude": 6
+          },
+          {
+            "azimuth": 320,
+            "altitude": 6
+          },
+          {
+            "azimuth": 330,
+            "altitude": 6
+          },
+          {
+            "azimuth": 340,
+            "altitude": 6
+          },
+          {
+            "azimuth": 350,
+            "altitude": 6
+          }
+        ]
+      },
+      "lastSurvey": {
+        "at": "2026-11-12T20:00:00.000Z",
+        "method": "auto-mount",
+        "panels": 12,
+        "azimuthSource": "mount"
+      }
+    },
+    {
+      "id": "h-tol",
+      "name": "Mur",
+      "mask": {
+        "enabled": true,
+        "points": [
+          {
+            "azimuth": 0,
+            "altitude": 6
+          },
+          {
+            "azimuth": 10,
+            "altitude": 6
+          },
+          {
+            "azimuth": 20,
+            "altitude": 6
+          },
+          {
+            "azimuth": 30,
+            "altitude": 6,
+            "surveyedAt": "2026-11-12T20:00:30.000Z",
+            "surveyMethod": "auto-hand"
+          },
+          {
+            "azimuth": 40,
+            "altitude": 6
+          },
+          {
+            "azimuth": 50,
+            "altitude": 6
+          },
+          {
+            "azimuth": 60,
+            "altitude": 6
+          },
+          {
+            "azimuth": 70,
+            "altitude": 6
+          },
+          {
+            "azimuth": 80,
+            "altitude": 6
+          },
+          {
+            "azimuth": 90,
+            "altitude": 6
+          },
+          {
+            "azimuth": 100,
+            "altitude": 6
+          },
+          {
+            "azimuth": 110,
+            "altitude": 6
+          },
+          {
+            "azimuth": 120,
+            "altitude": 6
+          },
+          {
+            "azimuth": 130,
+            "altitude": 6
+          },
+          {
+            "azimuth": 140,
+            "altitude": 6
+          },
+          {
+            "azimuth": 150,
+            "altitude": 6
+          },
+          {
+            "azimuth": 160,
+            "altitude": 6
+          },
+          {
+            "azimuth": 170,
+            "altitude": 6
+          },
+          {
+            "azimuth": 180,
+            "altitude": 6
+          },
+          {
+            "azimuth": 190,
+            "altitude": 6
+          },
+          {
+            "azimuth": 200,
+            "altitude": 6
+          },
+          {
+            "azimuth": 210,
+            "altitude": 6
+          },
+          {
+            "azimuth": 220,
+            "altitude": 6
+          },
+          {
+            "azimuth": 230,
+            "altitude": 6
+          },
+          {
+            "azimuth": 240,
+            "altitude": 6
+          },
+          {
+            "azimuth": 250,
+            "altitude": 6
+          },
+          {
+            "azimuth": 260,
+            "altitude": 6
+          },
+          {
+            "azimuth": 270,
+            "altitude": 6
+          },
+          {
+            "azimuth": 280,
+            "altitude": 6
+          },
+          {
+            "azimuth": 290,
+            "altitude": 6
+          },
+          {
+            "azimuth": 300,
+            "altitude": 6
+          },
+          {
+            "azimuth": 310,
+            "altitude": 6
+          },
+          {
+            "azimuth": 320,
+            "altitude": 6
+          },
+          {
+            "azimuth": 330,
+            "altitude": 6
+          },
+          {
+            "azimuth": 340,
+            "altitude": 6
+          },
+          {
+            "azimuth": 350,
+            "altitude": 6
+          }
+        ]
+      },
+      "lastSurvey": {
+        "at": "2026-11-12T20:00:00.000Z",
+        "method": "auto-hand",
+        "panels": 8,
+        "azimuthSource": "compass"
+      }
+    }
+  ]
+}

@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
 
+import {
+  starDesignationsAttribution,
+  starDesignationsFileName,
+  starDesignationsHeader,
+  starDesignationsLicense,
+} from "./camera-designations.js";
+
 /**
  * The offline pack's camera star catalogue (CAM-3): the source of the narrow
  * plate-solving index of a telescope camera — a guide camera behind a 120 to
@@ -269,22 +276,43 @@ export function cameraCatalogueHeader(bytes) {
  * the bytes; `source` is the provenance the build script wrote (catalogue,
  * where and when it was downloaded, the digest of every source file).
  *
- * @param {{ bytes: Buffer | null | undefined, source?: object | null, fileUrl?: string }} input
+ * IDENTIFY-DESIGNATIONS-02: with `designations` (the bytes of
+ * `designations.bin`, `camera-designations.js`, and the provenance
+ * `designations-source.json`) the component carries a second file, the HD and
+ * SAO numbers of the faint stars the cone brings, with its own `attribution`
+ * and `license` under `designations` (the top-level ones are Tycho-2's), and
+ * its `revision` is the digest of both files' digests, so that a phone that
+ * has the stars alone sees an update. Bytes that are not a designations file
+ * are left out, the stars alone remaining.
+ *
+ * @param {{ bytes: Buffer | null | undefined, source?: object | null, fileUrl?: string, designations?: { bytes: Buffer | null | undefined, source?: object | null, fileUrl?: string } | null }} input
  */
 export function cameraCataloguePackComponent({
   bytes,
   source = null,
   fileUrl = `camera-catalogue/${cameraCatalogueFileName}`,
+  designations = null,
 }) {
   const header = cameraCatalogueHeader(bytes);
   if (!header) return null;
   const checksum = createHash("sha256").update(bytes).digest("hex");
+  const designationsHeader = designations
+    ? starDesignationsHeader(designations.bytes)
+    : null;
+  const designationsChecksum = designationsHeader
+    ? createHash("sha256").update(designations.bytes).digest("hex")
+    : null;
   return {
     id: cameraCatalogueComponentId,
     kind: "file-set",
     required: false,
-    revision: `sha256:${checksum}`,
-    estimatedBytes: bytes.length,
+    revision: designationsChecksum
+      ? `sha256:${createHash("sha256")
+          .update(`${checksum}\n${designationsChecksum}`)
+          .digest("hex")}`
+      : `sha256:${checksum}`,
+    estimatedBytes:
+      bytes.length + (designationsHeader ? designations.bytes.length : 0),
     magnitudeLimit: header.magnitudeLimit,
     stars: header.stars,
     layout: "PSTZ",
@@ -295,9 +323,33 @@ export function cameraCataloguePackComponent({
         bytes: bytes.length,
         checksum: `sha256:${checksum}`,
       },
+      ...(designationsHeader
+        ? [
+            {
+              name: starDesignationsFileName,
+              url:
+                designations.fileUrl ??
+                `camera-catalogue/${starDesignationsFileName}`,
+              bytes: designations.bytes.length,
+              checksum: `sha256:${designationsChecksum}`,
+            },
+          ]
+        : []),
     ],
     attribution: cameraCatalogueAttribution,
     license: cameraCatalogueLicense,
     ...(source ? { source } : {}),
+    ...(designationsHeader
+      ? {
+          designations: {
+            file: starDesignationsFileName,
+            layout: "PSDD",
+            stars: designationsHeader.stars,
+            attribution: starDesignationsAttribution,
+            license: starDesignationsLicense,
+            ...(designations.source ? { source: designations.source } : {}),
+          },
+        }
+      : {}),
   };
 }

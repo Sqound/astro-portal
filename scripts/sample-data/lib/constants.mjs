@@ -13,7 +13,7 @@ export const LICENSE_NAME = "Creative Commons Attribution 4.0 International";
 export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 // The signature of the example data: the product, never a person's
 // name.
-export const ATTRIBUTION = "PlanAstro";
+export const ATTRIBUTION = "OmnAstro";
 
 /**
  * Where `install.mjs` reads the manifest of the image pack when it is not

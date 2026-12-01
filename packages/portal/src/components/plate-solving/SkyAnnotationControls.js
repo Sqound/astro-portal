@@ -127,6 +127,8 @@ export function AnnotatedImage({
   // The viewer's zoom (`ImageZoom.js`) sizes and moves this box, so it holds
   // its ref.
   canvasRef: givenCanvasRef = null,
+  // The quarter turns the image is drawn with (« Orientation »).
+  orientation = 0,
   children,
 }) {
   const imageRef = useRef(null);
@@ -143,6 +145,7 @@ export function AnnotatedImage({
           canvasRef={canvasRef}
           magnitude={controls.magnitude}
           locale={locale}
+          orientation={orientation}
         />
       )}
     </div>

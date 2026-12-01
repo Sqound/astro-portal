@@ -2,6 +2,7 @@ import { createSessionTrashService } from "portal/api/session-trash.js";
 import { databaseDriver } from "portal/persistence/database.js";
 import { enabledServiceExtension } from "../service-extensions.js";
 import { requireOwnerCaptureService } from "./owner-capture-service.js";
+import { requireNightImageService } from "./night-image-service.js";
 import { v1Error, v1Json } from "./response.js";
 
 // The deleted sessions: delete, restore, list, erase, and
@@ -50,6 +51,12 @@ export async function requireSessionTrashService() {
             night,
           ),
       },
+      // The files of the night's photos and sketches, once their rows went
+      // with the session.
+      filesErased: async ({ tenantId, digests }) =>
+        await (
+          await requireNightImageService()
+        ).attemptFileDeletions({ tenantId, digests }),
       removeCapture: async ({ tenantId, captureId }) =>
         await (
           await requireOwnerCaptureService()

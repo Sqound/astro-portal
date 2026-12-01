@@ -8,6 +8,7 @@ import {
   requireObservationSessionService,
 } from "../../../../lib/v1/observation-session-service.js";
 import { v1Error, v1Json } from "../../../../lib/v1/response.js";
+import { targetSummariesFor } from "../../../../lib/v1/session-target-summary.js";
 import { readJsonBody } from "portal/api/json-body.js";
 
 /**
@@ -60,15 +61,31 @@ export async function POST(request) {
 }
 
 /**
- * GET /v1/sessions?since=&limit=&deleted= — the membership's session page.
- * `deleted`: `exclude` (the default), `include` (a deleted session is listed
- * with its `deletedAt`: how a device learns a deletion) or `only`.
+ * GET /v1/sessions?since=&limit=&deleted=&include= — the membership's
+ * session page. `deleted`: `exclude` (the default), `include` (a deleted
+ * session is listed with its `deletedAt`: how a device learns a deletion) or
+ * `only`. Additive: `include=targetSummary` adds `targetSummaries`, what was
+ * done target by target on each finished night of the page
+ * (`session-target-summary.js`); any other value of `include` answers
+ * `400 invalid_request`.
  */
 export async function GET(request) {
   const access = await eitherV1Access(request);
   if (access.response) return access.response;
   try {
     const url = new URL(request.url);
+    const include = url.searchParams.getAll("include").flatMap((value) =>
+      value
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean),
+    );
+    if (include.some((part) => part !== "targetSummary"))
+      return v1Error(null, {
+        code: "invalid_request",
+        message: "include accepts only targetSummary.",
+        status: 400,
+      });
     const result = await (
       await requireObservationSessionService()
     ).list({
@@ -77,6 +94,15 @@ export async function GET(request) {
       limit: url.searchParams.get("limit"),
       deleted: url.searchParams.get("deleted"),
     });
+    if (include.includes("targetSummary"))
+      return v1Json({
+        ...result,
+        targetSummaries: await targetSummariesFor({
+          tenantId: access.tenantId,
+          userId: access.userId ?? null,
+          sessions: result.sessions,
+        }),
+      });
     return v1Json(result);
   } catch (error) {
     return observationSessionFailure(error);

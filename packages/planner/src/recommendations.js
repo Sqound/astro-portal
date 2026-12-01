@@ -1,7 +1,10 @@
+import { targetValuesMatchCandidate } from "astro-core/target-value-filters.js";
+import { targetDoneMatches, targetDoneState } from "./target-done-state.js";
 import {
-  horizonAltitude,
+  horizonVisibilityAltitude,
   normaliseHorizonMask,
 } from "portal/planner/horizon-mask.js";
+import { skyCutoutAddress } from "portal/sky-cutout/address.js";
 import {
   accumulatedReviewReasons,
   normaliseMountSafety,
@@ -36,7 +39,7 @@ export function withHorizonMask(
         : moonSeparationMinimum;
       const series = card.series.map((point) => {
         const profileAltitude = normalizedMask.enabled
-          ? horizonAltitude(normalizedMask, point.azimuth)
+          ? horizonVisibilityAltitude(normalizedMask, point.azimuth)
           : 0;
         const constraintState = plannerPointConstraint({
           point,
@@ -155,7 +158,8 @@ export function availabilityWindow(card, night) {
 }
 
 // A planet has its own artwork; everything else gets a survey cutout scaled
-// to the object's own apparent size.
+// to the object's own apparent size, cut by the portal from its own tiles
+// (`GET /api/v1/sky-cutout`, an address without a host).
 export function hipsPreviewUrl(card) {
   if (card.target.tags?.includes("planet")) return null;
   const coordinate =
@@ -171,17 +175,13 @@ export function hipsPreviewUrl(card) {
     return null;
   const size = Math.max(...(card.target.apparentSizeArcmin || [18, 18]));
   const fov = Math.min(2.5, Math.max(0.16, (size / 60) * 1.35));
-  const parameters = new URLSearchParams({
-    hips: "CDS/P/DSS2/color",
+  return skyCutoutAddress({
+    survey: "dss-colour",
     ra: coordinate.ra.toFixed(6),
     dec: coordinate.dec.toFixed(6),
     fov: fov.toFixed(3),
-    width: "320",
-    height: "320",
-    projection: "TAN",
-    format: "jpg",
+    size: "320",
   });
-  return `https://alasky.cds.unistra.fr/hips-image-services/hips2fits?${parameters}`;
 }
 
 export function recommendationTypeFor(target) {
@@ -265,10 +265,18 @@ function searchKey(value, locale) {
     .toLocaleLowerCase(locale);
 }
 
+// « Déjà faite » (ALREADY-CAPTURED-FILTER-01): `done` is `photo`, `visual`,
+// `both` or `none`, read against `doneIndex` (`targetDoneIndex`).
 export function recommendationFilteredCards({
   cards = [],
   type = "",
   catalogue = "",
+  done = "",
+  doneIndex = null,
+  // SEARCH-CRITERIA-CODE-01: constellation, magnitude and size (the plan's
+  // view keeps them as `criteria`): a card without the value of a criterion
+  // that is set is left out.
+  values = null,
   query = "",
   locale = "fr",
 } = {}) {
@@ -278,6 +286,9 @@ export function recommendationFilteredCards({
       (!type || recommendationTypeFor(card.target) === type) &&
       (!catalogue ||
         recommendationCataloguesFor(card.target).includes(catalogue)) &&
+      (!done ||
+        targetDoneMatches(targetDoneState(card.target, doneIndex), done)) &&
+      targetValuesMatchCandidate(values, card.target) &&
       (!needle ||
         [
           card.target.title,
@@ -397,6 +408,14 @@ export function framingFitKey(card) {
   if (card?.framing?.fit === "comfortable") return "plannerFramingComfortable";
   if (card?.framing?.fit === "tight") return "plannerFramingTight";
   if (card?.framing?.fit === "mosaic") return "plannerFramingMosaic";
+  // The size is known and the equipment's field is not (a plan
+  // without equipment): the line says what is missing, not the size.
+  if (
+    card?.framing?.fit === "unknown" &&
+    Array.isArray(card.framing.size) &&
+    card.framing.size.length >= 2
+  )
+    return "plannerFramingFieldUnknown";
   return "plannerFramingUnknown";
 }
 
@@ -420,9 +439,6 @@ export function targetCardSummary(card) {
       Number.isFinite(Number(coordinate?.dec))
         ? { ra: Number(coordinate.ra), dec: Number(coordinate.dec) }
         : null,
-    capturedMarker: Boolean(
-      target.plannerSource === "catalogue" && target.hasCapture,
-    ),
     ownCapture: target.plannerSource === "capture",
     visualStatus,
     magnification: Number.isFinite(card?.visual?.magnification)

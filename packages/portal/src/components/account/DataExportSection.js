@@ -10,7 +10,8 @@ import { message } from "portal/i18n.js";
  * « Exporter mes données » on the web (a section of the account page — kind `web`): the
  * counts come from `GET /api/v1/data-export/summary`, the file from
  * `GET /api/v1/data-export?parts=…&date=…` with the browser's local date.
- * Six boxes and three states;
+ * Seven boxes (those the summary counts: a service of before counts six,
+ * without « Galeries privées ») and three states;
  * « Enregistrer le fichier » downloads it and « Partager le fichier » shows
  * only where the browser can share a file (`navigator.canShare`).
  * The file is the space's: what the service holds for the credential.
@@ -72,7 +73,20 @@ const PART_NAMES = {
   framings: "dataExportPartFramings",
   journal: "dataExportPartJournal",
   "sky-measurements": "dataExportPartSky",
+  galleries: "dataExportPartGalleries",
 };
+
+/**
+ * The boxes the service offers: those its summary counts, in the order of
+ * the screen (a service of before has no « Galeries privées »); all of
+ * them while the summary is not read.
+ */
+export function offeredParts(summary) {
+  const parts = summary?.status === "ready" ? summary.data?.parts : null;
+  return parts
+    ? DATA_EXPORT_PARTS.filter((part) => parts[part])
+    : [...DATA_EXPORT_PARTS];
+}
 
 function partLines(locale, part, counts) {
   const number = (value) => new Intl.NumberFormat(locale).format(value);
@@ -107,6 +121,11 @@ function partLines(locale, part, counts) {
       return {
         detail: null,
         count: counted(locale, "dataExportMeasures", count),
+      };
+    case "galleries":
+      return {
+        detail: message(locale, "dataExportGalleriesDetail"),
+        count: number(count),
       };
     default:
       return { detail: null, count: number(count) };
@@ -215,7 +234,8 @@ export function DataExportView({
 }) {
   const t = (key) => message(locale, key);
   const parts = summary.status === "ready" ? summary.data.parts : null;
-  const allTicked = ticked.length === DATA_EXPORT_PARTS.length;
+  const offered = offeredParts(summary);
+  const allTicked = ticked.length === offered.length;
   const estimate =
     summary.status === "ready"
       ? summary.data.overheadBytes +
@@ -272,7 +292,7 @@ export function DataExportView({
                     ? "dataExportSelectedOne"
                     : "dataExportSelectedMany",
                 ),
-                { count: ticked.length, total: DATA_EXPORT_PARTS.length },
+                { count: ticked.length, total: offered.length },
               )}
             </span>
             <button
@@ -285,7 +305,7 @@ export function DataExportView({
             </button>
           </div>
           <ul className="data-export-boxes">
-            {DATA_EXPORT_PARTS.map((part) => {
+            {offered.map((part) => {
               const lines = partLines(locale, part, parts[part]);
               const checked = ticked.includes(part);
               return (
@@ -420,7 +440,9 @@ export function DataExportSection({
   const [summary, setSummary] = useState(
     () => initial?.summary || { status: "loading" },
   );
-  const [ticked, setTicked] = useState(() => [...DATA_EXPORT_PARTS]);
+  const [chosen, setTicked] = useState(() => [...DATA_EXPORT_PARTS]);
+  const offered = offeredParts(summary);
+  const ticked = chosen.filter((part) => offered.includes(part));
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -454,11 +476,9 @@ export function DataExportSection({
     changed(
       ticked.includes(part)
         ? ticked.filter((entry) => entry !== part)
-        : DATA_EXPORT_PARTS.filter(
-            (entry) => entry === part || ticked.includes(entry),
-          ),
+        : offered.filter((entry) => entry === part || ticked.includes(entry)),
     );
-  const onTickAll = (tick) => changed(tick ? [...DATA_EXPORT_PARTS] : []);
+  const onTickAll = (tick) => changed(tick ? [...offered] : []);
 
   async function onExport() {
     setBusy(true);

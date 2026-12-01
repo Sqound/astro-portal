@@ -4,13 +4,12 @@ import { setTimeout as delay } from "node:timers/promises";
 
 /**
  * `LISTEN`/`NOTIFY` between processes sharing one PostgreSQL database.
- * Each process owns exactly one module-level bus (`tenants` map,
- * `postgresBridge` singleton) by design (`change-bus.js`'s own module
- * note) — to exercise "two processes" from a single Node test process,
- * this file imports the compiled module twice under two distinct
- * specifiers (a `?instance=` query string), which Node's ESM loader always
- * treats as two separate module instances, each with its own module-level
- * state. That is the whole reason this lives in its own file rather than
+ * Each process owns exactly one bus (`tenants` map, bridge), kept on
+ * `globalThis` so that every copy of the module in one process shares it
+ * (`change-bus.js`'s own note). To exercise "two processes" from a single
+ * Node test process, this file imports the compiled module twice with an
+ * `?instance=` query string: two module instances, and the one address that
+ * `change-bus.js` reads to give each its own state. That is the whole reason this lives in its own file rather than
  * `change-bus.test.mjs`: importing the module twice there would also give
  * the ordinary in-process tests two independent copies of `_resetForTests`
  * et al., which is not what they want.

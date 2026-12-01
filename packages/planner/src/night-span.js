@@ -259,6 +259,22 @@ export function nightSpanForecastSummary(hourly, moonSeries, span) {
 }
 
 /**
+ * Whether « exploitable » may be said of the whole night. The span
+ * summary's forecast must back it: a clear sky (the clouds never above 50 %)
+ * and no rain. Without a forecast, or with one that says otherwise, only the
+ * darkness is said (`plannerNightSpanWholeDark`). Mirrors
+ * `nightSpanWholeNightUsable` of the mobile app.
+ */
+export function nightSpanWholeNightUsable(summary) {
+  const forecast = summary?.forecast;
+  if (!forecast) return false;
+  if (typeof forecast.cloudMax !== "number" || forecast.cloudMax > 50)
+    return false;
+  if (forecast.rain && forecast.rain.level !== "none") return false;
+  return true;
+}
+
+/**
  * A recommendation card seen through the span of the night, for the
  * placement cascade (`plannedItemPlacement`): its quality windows
  * (`visibilityWindows`) cut to the span, and its usable period

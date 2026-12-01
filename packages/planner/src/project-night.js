@@ -3,7 +3,7 @@ import { meridianTransit } from "./schedule.js";
 import { planetBody } from "./solar-system-position.js";
 import { plannerPointConstraint, visibilityWindows } from "./constraints.js";
 import {
-  horizonAltitude,
+  horizonVisibilityAltitude,
   normaliseHorizonMask,
 } from "portal/planner/horizon-mask.js";
 
@@ -134,7 +134,7 @@ function constrainedWindows(series, context) {
     ...plannerPointConstraint({
       point,
       profileAltitude: context.maskEnabled
-        ? horizonAltitude(context.mask, point.azimuth)
+        ? horizonVisibilityAltitude(context.mask, point.azimuth)
         : 0,
       horizonEnabled: context.maskEnabled,
       minAltitude: context.minAltitude,

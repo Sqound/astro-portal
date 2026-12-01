@@ -11,7 +11,9 @@
  * address), the shards of the catalogue texts (`target-texts`, about forty
  * megabytes a language, addressed by the same revision), the units of the
  * spoken reading (`read-aloud`, addressed by the hash of their content) and
- * its language manifests, the sky tiles and their archives.
+ * its language manifests, the archives of the targets' pictures
+ * (`target-photos`, each addressed by its own digest), the sky tiles and
+ * their archives.
  * What stays here: the manifest itself, the catalogue pages and the published
  * pages (they change with the catalogue and are small).
  *
@@ -99,6 +101,13 @@ export function withDownloadOrigin(manifest, origin) {
           ]),
         );
       }
+      if (component.id === "target-photos" && Array.isArray(component.parts))
+        // Each archive under its own digest: an archive whose pictures did
+        // not change keeps its address, and the cached copy with it.
+        next.parts = component.parts.map((part) => ({
+          ...part,
+          url: absolute(origin, part.url, part.sha256),
+        }));
       if (component.id === "sky-backdrop") {
         // The survey's tiles never change at the same address.
         for (const key of ["archiveUrlTemplate", "tileUrlTemplate"])

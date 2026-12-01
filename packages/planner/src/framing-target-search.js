@@ -64,6 +64,14 @@ function dictionaryEntry(dictionary, index) {
     : { key: null, label: null };
 }
 
+// The two columns of a visual magnitude, kept together or not at all.
+function visualMagnitudeColumns(value, kind) {
+  const number = finiteOrNull(value);
+  return number !== null && (kind === "measured" || kind === "estimated")
+    ? { magnitudeV: number, magnitudeVKind: kind }
+    : {};
+}
+
 // The index is columnar: the column names are stated once in `fields` and a
 // target is a positional array in `rows`. A column is read by name, so one a
 // later version adds is ignored and one an older portal lacks is tolerated.
@@ -98,6 +106,13 @@ export function decodeTargetIndex(document) {
         dec: finiteOrNull(read(row, "dec")),
         sizeArcmin: Array.isArray(sizes) ? sizes : [],
         magnitude: finiteOrNull(read(row, "magnitude")),
+        magnitudeBand: read(row, "magnitudeBand") === "B" ? "B" : null,
+        // The visual magnitude and its nature (a portal predating the
+        // columns answers neither: the row behaves as it always did).
+        ...visualMagnitudeColumns(
+          read(row, "magnitudeV"),
+          read(row, "magnitudeVKind"),
+        ),
         photoUrl: read(row, "photoUrl") || null,
         typeKey: type.key,
         typeLabel: type.label,
@@ -146,6 +161,15 @@ export function framingSearchTarget(row, now = new Date()) {
       ? [...row.sizeArcmin]
       : [],
     integratedMagnitude: row.magnitude ?? null,
+    ...(row.magnitudeBand
+      ? { integratedMagnitudeBand: row.magnitudeBand }
+      : {}),
+    ...(row.magnitudeV !== undefined
+      ? {
+          integratedMagnitudeV: row.magnitudeV,
+          integratedMagnitudeVKind: row.magnitudeVKind,
+        }
+      : {}),
     skyTarget: {
       typeKey: row.typeKey,
       constellationKey: row.constellationKey,

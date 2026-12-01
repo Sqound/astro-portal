@@ -165,6 +165,9 @@ export function SuggestNightDialog({
   // (`suggestFilterBadges`); `null` hides it. The page keeps the filters and
   // makes the list again.
   filters = null,
+  // The setting « Cibles déjà faites » is « Masquer »: the sentence that says
+  // which targets are left out is shown.
+  doneHidden = false,
 }) {
   const defaults = suggestionDefaults(visual);
   const opening = Number.isInteger(initial.requested)
@@ -189,8 +192,7 @@ export function SuggestNightDialog({
   const [tier, setTier] = useState(
     Math.floor(((initial.position?.from || 1) - 1) / 10) + 1,
   );
-  const [excludeCaptured, setExcludeCaptured] = useState(false),
-    [exhausted, setExhausted] = useState(false),
+  const [exhausted, setExhausted] = useState(false),
     [recomputing, setRecomputing] = useState(false),
     [info, setInfo] = useState(null);
   const [captured] = useState(initial.captured || []);
@@ -220,7 +222,6 @@ export function SuggestNightDialog({
   latest.current = {
     proposal,
     selected,
-    excludeCaptured,
     tier,
     count,
     all,
@@ -270,16 +271,11 @@ export function SuggestNightDialog({
       selected: now.selected,
       placement: now.proposalPlacement,
     }).filter((entry) => now.selected.has(entry.target.id));
-  function load({
-    refresh = false,
-    best = false,
-    capturedValue = excludeCaptured,
-  } = {}) {
+  function load({ refresh = false, best = false } = {}) {
     const nextTier = best ? 1 : refresh ? tier + 1 : tier;
     const next = propose({
       count: all ? "all" : count,
       tier: nextTier,
-      excludeCaptured: capturedValue,
       placement,
       kept: refresh ? shownTicked(latest.current) : [],
       excluded: refresh
@@ -297,7 +293,6 @@ export function SuggestNightDialog({
     install(next, { placementValue: placement, nextTier });
     setProposalCount(all ? "all" : count);
     setTier(nextTier);
-    setExcludeCaptured(capturedValue);
   }
   // A new count recomputes the list in place after a short wait (the
   // − and + of "Autre" touched in a row compute once); the ticked targets
@@ -316,7 +311,6 @@ export function SuggestNightDialog({
           tier: now.tier,
           placement: now.placement,
           selected: now.selected,
-          excludeCaptured: now.excludeCaptured,
         }),
       );
       if (placed) {
@@ -341,7 +335,6 @@ export function SuggestNightDialog({
         chain: state.chain,
         placement: now.placement,
         count: wanted,
-        excludeCaptured: now.excludeCaptured,
         tier: now.tier,
       }),
     );
@@ -437,7 +430,7 @@ export function SuggestNightDialog({
           recomputing={recomputing}
           tier={tier}
           exhausted={exhausted}
-          excludeCaptured={excludeCaptured}
+          doneHidden={doneHidden}
           captured={captured}
           renderVisual={renderVisual}
           visualNote={visualNote}
@@ -534,7 +527,7 @@ export function SuggestNightContent({
   recomputing = false,
   tier = 1,
   exhausted = false,
-  excludeCaptured = false,
+  doneHidden = false,
   captured = [],
   renderVisual,
   visualNote = null,
@@ -633,7 +626,7 @@ export function SuggestNightContent({
     return (
       <li key={entry.target.id}>
         <label
-          className={`planner-autofill-item${entry.previousText || inPlan ? " has-previous" : ""}`}
+          className={`planner-autofill-item${entry.previousText || entry.redoText || inPlan ? " has-previous" : ""}`}
         >
           <input
             type="checkbox"
@@ -682,6 +675,14 @@ export function SuggestNightContent({
           {entry.previousText && (
             <span className="planner-autofill-muted planner-autofill-previous">
               {entry.previousText}
+            </span>
+          )}
+          {entry.redoText && (
+            <span
+              className="planner-autofill-muted planner-autofill-previous is-redo"
+              data-testid={`suggest-redo-${entry.target.id}`}
+            >
+              {entry.redoText}
             </span>
           )}
           {/* SUGGEST-FILTERS-01: the mask ignored, the stretch of its slot
@@ -1003,23 +1004,8 @@ export function SuggestNightContent({
               {say("suggestLower", range)}
             </p>
           )}
-          {!!captured.length && (
-            <>
-              <label className="planner-suggest-switch">
-                <input
-                  type="checkbox"
-                  checked={excludeCaptured}
-                  disabled={recomputing}
-                  onChange={(event) =>
-                    onLoad({ capturedValue: event.target.checked })
-                  }
-                />
-                {say("suggestExcludeCaptured")}
-              </label>
-              {excludeCaptured && (
-                <p className="planner-autofill-muted">{captureText}</p>
-              )}
-            </>
+          {doneHidden && !!captured.length && (
+            <p className="planner-autofill-muted">{captureText}</p>
           )}
           {/* 12 above the line, 8 between the button and its sentence. */}
           <div className="planner-suggest-others">

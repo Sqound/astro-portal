@@ -1,4 +1,5 @@
 import { copyFor } from "astro-contracts/locales";
+import { tableWithProductName } from "portal/i18n.js";
 /**
  * The words of the web sign-in by e-mail code. Formal
  * address, short sentences, no jargon.
@@ -10,7 +11,7 @@ import { copyFor } from "astro-contracts/locales";
  * `closedSignInCopy` holds only the sentences that differ, laid over the
  * table by `signInCopyFor`.
  */
-const APP_NAME = "PlanAstro";
+const APP_NAME = "OmnAstro";
 
 /** The Russian plural form (`one`, `few`, `many`) of a whole number. */
 const russianPlurals = new Intl.PluralRules("ru");
@@ -19,7 +20,7 @@ const russianCount = (count, forms) =>
 
 export const signInCopy = {
   fr: {
-    title: "Votre espace Astro Portal",
+    title: "Votre espace {productName}",
     intro: "Vos plans, vos sessions et vos captures, sur le web.",
     emailLabel: "Adresse e-mail",
     emailHelp:
@@ -30,10 +31,11 @@ export const signInCopy = {
     terms: "conditions d’utilisation",
     legalBetween: " et la ",
     privacy: "politique de confidentialité",
-    legalAfter: " d’Astro Portal.",
+    legalAfter: " d’{productName}.",
     codeTitle: "Saisissez votre code",
-    codeSentTo: "Nous avons envoyé un code à ",
-    codeSentAfter: ".",
+    codeSentTo: "Un code part vers ",
+    codeSentAfter:
+      ". S’il n’arrive pas d’ici quelques minutes, regardez dans les indésirables ou demandez-en un autre.",
     validity: "Ce code est valable 10 minutes.",
     verify: "Valider le code",
     verifying: "Vérification du code…",
@@ -44,7 +46,7 @@ export const signInCopy = {
     resendAria: (seconds) =>
       `Renvoyer le code, possible dans ${seconds} ${seconds > 1 ? "secondes" : "seconde"}`,
     resent: (address) =>
-      `Nouveau code envoyé à ${address}. Le précédent ne fonctionne plus.`,
+      `Un nouveau code part vers ${address}. Le précédent ne fonctionne plus.`,
     changeAddress: "Changer d’adresse",
     codeGroup: "Code à six chiffres",
     digit: (index) => `Chiffre ${index} sur 6`,
@@ -95,7 +97,7 @@ export const signInCopy = {
     recoveryLink: "Utiliser un code de secours",
   },
   en: {
-    title: "Your Astro Portal space",
+    title: "Your {productName} space",
     intro: "Your plans, your sessions and your captures, on the web.",
     emailLabel: "E-mail address",
     emailHelp:
@@ -106,10 +108,11 @@ export const signInCopy = {
     terms: "terms of use",
     legalBetween: " and the ",
     privacy: "privacy policy",
-    legalAfter: " of Astro Portal.",
+    legalAfter: " of {productName}.",
     codeTitle: "Enter your code",
-    codeSentTo: "We sent a code to ",
-    codeSentAfter: ".",
+    codeSentTo: "A code is on its way to ",
+    codeSentAfter:
+      ". If it does not arrive within a few minutes, check your junk mail or ask for another one.",
     validity: "This code is valid for 10 minutes.",
     verify: "Confirm the code",
     verifying: "Checking the code…",
@@ -119,7 +122,7 @@ export const signInCopy = {
     resendAria: (seconds) =>
       `Resend the code, possible in ${seconds} ${seconds > 1 ? "seconds" : "second"}`,
     resent: (address) =>
-      `New code sent to ${address}. The previous one no longer works.`,
+      `A new code is on its way to ${address}. The previous one no longer works.`,
     changeAddress: "Change address",
     codeGroup: "Six-digit code",
     digit: (index) => `Digit ${index} of 6`,
@@ -163,21 +166,22 @@ export const signInCopy = {
     recoveryLink: "Use a recovery code",
   },
   ja: {
-    title: "Astro Portal スペース",
+    title: "{productName} スペース",
     intro: "プラン、セッション、キャプチャをウェブで。",
     emailLabel: "メールアドレス",
     emailHelp:
       "6桁のコードをお送りします。このアドレスにまだスペースがない場合は、新しく作成されます。",
     requestCode: "サインインコードを受け取る",
     requesting: "コードを送信中…",
-    legalBefore: "続行すると、Astro Portal の",
+    legalBefore: "続行すると、{productName} の",
     terms: "利用規約",
     legalBetween: "と",
     privacy: "プライバシーポリシー",
     legalAfter: "に同意したことになります。",
     codeTitle: "コードを入力してください",
     codeSentTo: "",
-    codeSentAfter: " にコードを送信しました。",
+    codeSentAfter:
+      " にコードを送ります。数分たっても届かないときは、迷惑メールフォルダーを確認するか、コードを再送信してください。",
     validity: "このコードの有効期限は10分です。",
     verify: "コードを確認",
     verifying: "コードを確認中…",
@@ -187,7 +191,7 @@ export const signInCopy = {
     resendIn: (time) => `コードを再送信（${time}）`,
     resendAria: (seconds) => `コードの再送信：あと${seconds}秒で可能`,
     resent: (address) =>
-      `新しいコードを ${address} に送信しました。前のコードは使えなくなりました。`,
+      `新しいコードを ${address} に送ります。前のコードは使えなくなりました。`,
     changeAddress: "アドレスを変更",
     codeGroup: "6桁のコード",
     digit: (index) => `6桁中${index}桁目`,
@@ -232,7 +236,7 @@ export const signInCopy = {
     recoveryLink: "リカバリーコードを使う",
   },
   de: {
-    title: "Dein Bereich in Astro Portal",
+    title: "Dein Bereich in {productName}",
     intro: "Deine Pläne, Sitzungen und Aufnahmen im Web.",
     emailLabel: "E-Mail-Adresse",
     emailHelp:
@@ -243,10 +247,11 @@ export const signInCopy = {
     terms: "Nutzungsbedingungen",
     legalBetween: " und die ",
     privacy: "Datenschutzerklärung",
-    legalAfter: " von Astro Portal.",
+    legalAfter: " von {productName}.",
     codeTitle: "Code eingeben",
-    codeSentTo: "Wir haben einen Code an ",
-    codeSentAfter: " gesendet.",
+    codeSentTo: "Ein Code ist unterwegs an ",
+    codeSentAfter:
+      ". Kommt er in ein paar Minuten nicht an, sieh im Spam-Ordner nach oder fordere einen neuen an.",
     validity: "Dieser Code ist 10 Minuten lang gültig.",
     verify: "Code bestätigen",
     verifying: "Code wird geprüft …",
@@ -256,7 +261,7 @@ export const signInCopy = {
     resendAria: (seconds) =>
       `Code erneut senden, möglich in ${seconds === 1 ? `1 Sekunde` : `${seconds} Sekunden`}`,
     resent: (address) =>
-      `Neuer Code an ${address} gesendet. Der vorherige funktioniert nicht mehr.`,
+      `Ein neuer Code ist unterwegs an ${address}. Der vorherige funktioniert nicht mehr.`,
     changeAddress: "Adresse ändern",
     codeGroup: "Sechsstelliger Code",
     digit: (index) => `Ziffer ${index} von 6`,
@@ -302,7 +307,7 @@ export const signInCopy = {
     recoveryLink: "Wiederherstellungscode verwenden",
   },
   es: {
-    title: "Tu espacio de Astro Portal",
+    title: "Tu espacio de {productName}",
     intro: "Tus planes, sesiones y capturas, en la web.",
     emailLabel: "Correo electrónico",
     emailHelp:
@@ -313,10 +318,11 @@ export const signInCopy = {
     terms: "condiciones de uso",
     legalBetween: " y la ",
     privacy: "política de privacidad",
-    legalAfter: " de Astro Portal.",
+    legalAfter: " de {productName}.",
     codeTitle: "Escribe tu código",
-    codeSentTo: "Enviamos un código a ",
-    codeSentAfter: ".",
+    codeSentTo: "Un código va de camino a ",
+    codeSentAfter:
+      ". Si no llega en unos minutos, mira en el correo no deseado o pide otro.",
     validity: "Este código es válido durante 10 minutos.",
     verify: "Confirmar el código",
     verifying: "Comprobando el código…",
@@ -327,7 +333,7 @@ export const signInCopy = {
     resendAria: (seconds) =>
       `Reenviar el código, posible dentro de ${seconds === 1 ? `1 segundo` : `${seconds} segundos`}`,
     resent: (address) =>
-      `Nuevo código enviado a ${address}. El anterior ya no funciona.`,
+      `Un nuevo código va de camino a ${address}. El anterior ya no funciona.`,
     changeAddress: "Cambiar de dirección",
     codeGroup: "Código de seis dígitos",
     digit: (index) => `Dígito ${index} de 6`,
@@ -354,7 +360,7 @@ export const signInCopy = {
     askLater: (seconds, clock) =>
       `Espera ${seconds < 60 ? `${seconds} s` : clock} antes de pedir otro código.`,
     suspendedTitle: "El envío de códigos está suspendido momentáneamente.",
-    suspendedBody: (when) => `Podrá volver a intentarlo ${when}.`,
+    suspendedBody: (when) => `Podrás volver a intentarlo ${when}.`,
     atToday: (time) => `a las ${time}`,
     atTomorrow: (date, time) => `mañana, ${date}, a las ${time}`,
     atLater: (date, time) => `el ${date}, a las ${time}`,
@@ -371,7 +377,7 @@ export const signInCopy = {
     recoveryLink: "Usar un código de recuperación",
   },
   it: {
-    title: "Lo spazio Astro Portal",
+    title: "Lo spazio {productName}",
     intro: "I piani, le sessioni e le riprese, sul web.",
     emailLabel: "Indirizzo e-mail",
     emailHelp:
@@ -382,10 +388,11 @@ export const signInCopy = {
     terms: "i termini di utilizzo",
     legalBetween: " e ",
     privacy: "l’informativa sulla privacy",
-    legalAfter: " di Astro Portal.",
+    legalAfter: " di {productName}.",
     codeTitle: "Inserisci il codice",
-    codeSentTo: "È stato inviato un codice a ",
-    codeSentAfter: ".",
+    codeSentTo: "Un codice sta arrivando a ",
+    codeSentAfter:
+      ". Se non arriva entro qualche minuto, controlla la posta indesiderata o chiedine un altro.",
     validity: "Questo codice è valido per 10 minuti.",
     verify: "Confermare il codice",
     verifying: "Verifica del codice…",
@@ -396,7 +403,7 @@ export const signInCopy = {
     resendAria: (seconds) =>
       `Inviare di nuovo il codice, possibile tra ${seconds === 1 ? `1 secondo` : `${seconds} secondi`}`,
     resent: (address) =>
-      `Nuovo codice inviato a ${address}. Il precedente non funziona più.`,
+      `Un nuovo codice sta arrivando a ${address}. Il precedente non funziona più.`,
     changeAddress: "Cambiare indirizzo",
     codeGroup: "Codice di sei cifre",
     digit: (index) => `Cifra ${index} di 6`,
@@ -441,7 +448,7 @@ export const signInCopy = {
     recoveryLink: "Usare un codice di ripristino",
   },
   "pt-BR": {
-    title: "Seu espaço do Astro Portal",
+    title: "Seu espaço do {productName}",
     intro: "Seus planos, sessões e capturas, na web.",
     emailLabel: "Endereço de e-mail",
     emailHelp:
@@ -452,10 +459,11 @@ export const signInCopy = {
     terms: "termos de uso",
     legalBetween: " e a ",
     privacy: "política de privacidade",
-    legalAfter: " do Astro Portal.",
+    legalAfter: " do {productName}.",
     codeTitle: "Digite seu código",
-    codeSentTo: "Enviamos um código para ",
-    codeSentAfter: ".",
+    codeSentTo: "Um código está a caminho de ",
+    codeSentAfter:
+      ". Se ele não chegar em alguns minutos, olhe na caixa de spam ou peça outro.",
     validity: "Este código é válido por 10 minutos.",
     verify: "Confirmar o código",
     verifying: "Verificando o código…",
@@ -465,7 +473,7 @@ export const signInCopy = {
     resendAria: (seconds) =>
       `Reenviar o código, possível em ${seconds === 1 ? `1 segundo` : `${seconds} segundos`}`,
     resent: (address) =>
-      `Novo código enviado para ${address}. O anterior não funciona mais.`,
+      `Um novo código está a caminho de ${address}. O anterior não funciona mais.`,
     changeAddress: "Alterar endereço",
     codeGroup: "Código de seis dígitos",
     digit: (index) => `Dígito ${index} de 6`,
@@ -509,21 +517,21 @@ export const signInCopy = {
     recoveryLink: "Usar um código de recuperação",
   },
   "zh-Hans": {
-    title: "你的Astro Portal空间",
+    title: "你的{productName}空间",
     intro: "你的计划、观测记录和拍摄图像，都在网页上。",
     emailLabel: "电子邮件地址",
     emailHelp:
       "我们会向你发送六位验证码。如果此地址还没有空间，将自动创建一个。",
     requestCode: "获取登录验证码",
     requesting: "正在发送验证码……",
-    legalBefore: "继续即表示你接受Astro Portal的",
+    legalBefore: "继续即表示你接受{productName}的",
     terms: "使用条款",
     legalBetween: "和",
     privacy: "隐私政策",
     legalAfter: "。",
     codeTitle: "输入验证码",
-    codeSentTo: "我们已向",
-    codeSentAfter: "发送验证码。",
+    codeSentTo: "验证码正发往",
+    codeSentAfter: "。如果几分钟后仍未收到，请查看垃圾邮件，或重新获取验证码。",
     validity: "此验证码10分钟内有效。",
     verify: "确认验证码",
     verifying: "正在检查验证码……",
@@ -531,7 +539,7 @@ export const signInCopy = {
     resend: "重新发送验证码",
     resendIn: (time) => `重新发送验证码（${time}）`,
     resendAria: (seconds) => `重新发送验证码，${seconds}秒后可用`,
-    resent: (address) => `新验证码已发送至 ${address}，之前的验证码已失效。`,
+    resent: (address) => `新验证码正发往 ${address}，之前的验证码已失效。`,
     changeAddress: "更换地址",
     codeGroup: "六位验证码",
     digit: (index) => `第${index}位，共6位`,
@@ -570,21 +578,21 @@ export const signInCopy = {
     recoveryLink: "使用恢复码",
   },
   "zh-Hant": {
-    title: "你的 Astro Portal 空間",
+    title: "你的 {productName} 空間",
     intro: "你的計畫、觀測記錄與拍攝影像，都在網頁上。",
     emailLabel: "電子郵件地址",
     emailHelp:
       "我們會寄給你一組六位數驗證碼。若此地址尚無空間，將自動建立一個。",
     requestCode: "取得登入驗證碼",
     requesting: "正在傳送驗證碼……",
-    legalBefore: "繼續即表示你接受 Astro Portal 的",
+    legalBefore: "繼續即表示你接受 {productName} 的",
     terms: "使用條款",
     legalBetween: "與",
     privacy: "隱私權政策",
     legalAfter: "。",
     codeTitle: "輸入驗證碼",
-    codeSentTo: "我們已將驗證碼寄至 ",
-    codeSentAfter: "。",
+    codeSentTo: "驗證碼正寄往 ",
+    codeSentAfter: "。若幾分鐘後仍未收到，請查看垃圾郵件匣，或重新索取驗證碼。",
     validity: "此驗證碼的有效期限為 10 分鐘。",
     verify: "確認驗證碼",
     verifying: "正在檢查驗證碼……",
@@ -592,7 +600,7 @@ export const signInCopy = {
     resend: "重新傳送驗證碼",
     resendIn: (time) => `重新傳送驗證碼（${time}）`,
     resendAria: (seconds) => `重新傳送驗證碼，${seconds} 秒後可進行`,
-    resent: (address) => `新驗證碼已寄至 ${address}，先前的驗證碼已失效。`,
+    resent: (address) => `新驗證碼正寄往 ${address}，先前的驗證碼已失效。`,
     changeAddress: "變更地址",
     codeGroup: "六位數驗證碼",
     digit: (index) => `第 ${index} 位，共 6 位`,
@@ -631,7 +639,7 @@ export const signInCopy = {
     recoveryLink: "使用備用碼",
   },
   ru: {
-    title: "Ваше пространство Astro Portal",
+    title: "Ваше пространство {productName}",
     intro: "Ваши планы, сеансы и снимки — в браузере.",
     emailLabel: "Адрес электронной почты",
     emailHelp:
@@ -642,10 +650,11 @@ export const signInCopy = {
     terms: "условия использования",
     legalBetween: " и ",
     privacy: "политику конфиденциальности",
-    legalAfter: " Astro Portal.",
+    legalAfter: " {productName}.",
     codeTitle: "Введите код",
-    codeSentTo: "Мы отправили код на ",
-    codeSentAfter: ".",
+    codeSentTo: "Код отправляется на ",
+    codeSentAfter:
+      ". Если он не придёт в течение нескольких минут, загляните в папку «Спам» или запросите другой.",
     validity: "Код действителен 10 минут.",
     verify: "Подтвердить код",
     verifying: "Проверка кода…",
@@ -655,7 +664,7 @@ export const signInCopy = {
     resendAria: (seconds) =>
       `Отправить код ещё раз можно через ${seconds} ${russianCount(seconds, { one: "секунду", few: "секунды", many: "секунд" })}`,
     resent: (address) =>
-      `Новый код отправлен на ${address}. Предыдущий больше не действует.`,
+      `Новый код отправляется на ${address}. Предыдущий больше не действует.`,
     changeAddress: "Изменить адрес",
     codeGroup: "Шестизначный код",
     digit: (index) => `Цифра ${index} из 6`,
@@ -888,7 +897,10 @@ export { copyFor };
 /** The words of the sign-in page, for the service it is shown on. */
 export function signInCopyFor(locale, { spaceCreation = "open" } = {}) {
   const words = copyFor(signInCopy, locale);
-  return spaceCreation === "closed"
-    ? { ...words, ...copyFor(closedSignInCopy, locale) }
-    : words;
+  return tableWithProductName(
+    spaceCreation === "closed"
+      ? { ...words, ...copyFor(closedSignInCopy, locale) }
+      : words,
+    locale,
+  );
 }

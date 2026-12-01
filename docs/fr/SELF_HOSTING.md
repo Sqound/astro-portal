@@ -3,7 +3,7 @@
 Astro Portal (`apps/portal-oss`) est votre galerie d’astrophotographie
 (originaux servis sans recompression), le
 journal et le débriefing de vos sessions, le planificateur de nuit et sa carte
-du ciel, et le serveur auquel l’application mobile PlanAstro
+du ciel, et le serveur auquel l’application mobile OmnAstro
 et Astro Sync se connectent comme **serveur privé**. Un serveur privé
 est celui d’une seule personne : son propriétaire se connecte, les visiteurs
 voient ce qu’il publie.

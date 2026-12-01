@@ -42,13 +42,10 @@ test("the time left — on the day to the start of the astronomical night, then 
     kind: "startsIn",
     minutes: Math.floor((start - afternoon) / 60000),
   });
-  assert.match(
-    plain(planTimeLeftText("fr", today)),
-    /^commence dans \d+ h \d+$/,
-  );
+  assert.match(plain(planTimeLeftText("fr", today)), /^début dans \d+ h \d+$/);
   assert.equal(
     plain(planTimeLeftText("fr", { kind: "startsIn", minutes: 99 })),
-    "commence dans 1 h 39",
+    "début dans 1 h 39",
   );
   assert.deepEqual(
     planTimeLeft({ date: "2026-10-14", location: place, now: start + 60000 }),
@@ -71,7 +68,7 @@ test("the time left — on the day to the start of the astronomical night, then 
   assert.equal(planTimeLeftHeadline("fr", on("2026-10-17")), "Dans 3 jours");
   assert.equal(
     plain(planTimeLeftHeadline("fr", { kind: "startsIn", minutes: 99 })),
-    "Ce soir · commence dans 1 h 39",
+    "Ce soir · début dans 1 h 39",
   );
   assert.equal(planTimeLeftText("en", on("2026-10-17")), "in 3 days");
   assert.equal(planTimeLeftText("ja", on("2026-10-17")), "3日後");

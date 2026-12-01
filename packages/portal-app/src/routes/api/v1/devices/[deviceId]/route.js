@@ -1,6 +1,10 @@
 import { authEnabled, authService } from "../../../../../lib/auth.server.js";
 import { spaceSignIn } from "../../../../../lib/space-sign-in.server.js";
-import { deviceOrSessionWriteV1Access } from "../../../../../lib/v1/access.js";
+import {
+  csrfCheckFailure,
+  deviceOrSessionWriteV1Access,
+  sessionCheckFailure,
+} from "../../../../../lib/v1/access.js";
 import {
   v1Error,
   v1NotFound,
@@ -53,20 +57,12 @@ export async function DELETE(request, { params }) {
   try {
     session = await auth.requireSession(request.headers);
   } catch (error) {
-    return v1Error(error, {
-      code: "authentication_required",
-      message: "Authentication required.",
-      status: 401,
-    });
+    return sessionCheckFailure(error, request);
   }
   try {
     await auth.verifyCsrf(request.headers, session);
   } catch (error) {
-    return v1Error(error, {
-      code: "csrf_invalid",
-      message: "A valid CSRF token is required.",
-      status: 403,
-    });
+    return csrfCheckFailure(error, request);
   }
   try {
     const clientInstanceIdHeader = request.headers

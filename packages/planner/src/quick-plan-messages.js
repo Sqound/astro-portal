@@ -4,7 +4,8 @@ export const quickPlanMessages = {
     quickNightName: "Nuit du {date}",
     quickLaunchNightName: "Lancement rapide du {date}",
     planExistsTitle: "Un plan existe déjà pour ce soir",
-    planExistsIntro: "Un seul plan par nuit.",
+    planExistsIntro:
+      "Un seul plan à la fois par nuit : un plan terminé libère la nuit.",
     planExistsMergeTitle: "Fusionner avec le plan de ce soir",
     planExistsMergeBody:
       "Les cibles cochées vont dans le temps libre de « {name} » ({free}) ; rien de ce qui est placé ne bouge.",
@@ -32,6 +33,11 @@ export const quickPlanMessages = {
       "Le plan du {date} et ses {count} cibles sont effacés de cet appareil. Les sessions déjà faites restent dans le Journal.",
     planExistsConfirmSync:
       "Le plan du {date} et ses {count} cibles sont effacés de cet appareil et de vos autres appareils. Les sessions déjà faites restent dans le Journal.",
+    planExistsSummaryOne: "{name} · {date} · {count} cible",
+    planExistsConfirmLocalOne:
+      "Le plan du {date} et sa cible sont effacés de cet appareil. Les sessions déjà faites restent dans le Journal.",
+    planExistsConfirmSyncOne:
+      "Le plan du {date} et sa cible sont effacés de cet appareil et de vos autres appareils. Les sessions déjà faites restent dans le Journal.",
     planExistsConfirmAction: "Effacer ce plan",
     planExistsConfirmLabel: "Effacer le plan",
     planExistsNothingPlaced:
@@ -43,7 +49,8 @@ export const quickPlanMessages = {
     quickNightName: "Night of {date}",
     quickLaunchNightName: "Quick launch of {date}",
     planExistsTitle: "A plan already exists for tonight",
-    planExistsIntro: "One plan per night.",
+    planExistsIntro:
+      "One plan at a time per night: a finished plan frees the night.",
     planExistsMergeTitle: "Merge with tonight’s plan",
     planExistsMergeBody:
       "The ticked targets go into the free time in “{name}” ({free}); nothing already placed moves.",
@@ -69,6 +76,11 @@ export const quickPlanMessages = {
       "The plan for {date} and its {count} targets are erased from this device. The sessions already done stay in the Journal.",
     planExistsConfirmSync:
       "The plan for {date} and its {count} targets are erased from this device and your other devices. The sessions already done stay in the Journal.",
+    planExistsSummaryOne: "{name} · {date} · {count} target",
+    planExistsConfirmLocalOne:
+      "The plan for {date} and its target are erased from this device. The sessions already done stay in the Journal.",
+    planExistsConfirmSyncOne:
+      "The plan for {date} and its target are erased from this device and your other devices. The sessions already done stay in the Journal.",
     planExistsConfirmAction: "Erase this plan",
     planExistsConfirmLabel: "Erase the plan",
     planExistsNothingPlaced:
@@ -80,7 +92,8 @@ export const quickPlanMessages = {
     quickNightName: "{date}の夜",
     quickLaunchNightName: "{date}のクイック開始",
     planExistsTitle: "今夜のプランがすでにあります",
-    planExistsIntro: "1つの夜につき1つのプランです。",
+    planExistsIntro:
+      "1つの夜に同時に持てるプランは1つです。終了したプランは夜を空けます。",
     planExistsMergeTitle: "今夜のプランに統合",
     planExistsMergeBody:
       "チェックした対象を「{name}」の空き時間（{free}）に配置します。配置済みの対象は移動しません。",
@@ -105,6 +118,11 @@ export const quickPlanMessages = {
       "{date}のプランと対象{count}件をこの端末から消去します。実行済みのセッションは記録に残ります。",
     planExistsConfirmSync:
       "{date}のプランと対象{count}件をこの端末と他の端末から消去します。実行済みのセッションは記録に残ります。",
+    planExistsSummaryOne: "{name} · {date} · 対象{count}件",
+    planExistsConfirmLocalOne:
+      "{date}のプランと対象{count}件をこの端末から消去します。実行済みのセッションは記録に残ります。",
+    planExistsConfirmSyncOne:
+      "{date}のプランと対象{count}件をこの端末と他の端末から消去します。実行済みのセッションは記録に残ります。",
     planExistsConfirmAction: "このプランを消去",
     planExistsConfirmLabel: "プランを消去",
     planExistsNothingPlaced:
@@ -116,7 +134,8 @@ export const quickPlanMessages = {
     quickNightName: "Nacht am {date}",
     quickLaunchNightName: "Schnellstart am {date}",
     planExistsTitle: "Für heute Nacht besteht bereits ein Plan",
-    planExistsIntro: "Ein Plan pro Nacht.",
+    planExistsIntro:
+      "Nur ein Plan gleichzeitig pro Nacht: Ein abgeschlossener Plan gibt die Nacht frei.",
     planExistsMergeTitle: "Mit dem Plan für heute Nacht zusammenführen",
     planExistsMergeBody:
       "Die markierten Ziele werden in die freie Zeit von „{name}“ ({free}) eingefügt; bereits platzierte Ziele bleiben unverändert.",
@@ -145,6 +164,11 @@ export const quickPlanMessages = {
       "Der Plan für {date} und seine {count} Ziele werden von diesem Gerät gelöscht. Die bereits durchgeführten Sitzungen bleiben im Journal.",
     planExistsConfirmSync:
       "Der Plan für {date} und seine {count} Ziele werden von diesem und deinen anderen Geräten gelöscht. Die bereits durchgeführten Sitzungen bleiben im Journal.",
+    planExistsSummaryOne: "{name} · {date} · {count} Ziel",
+    planExistsConfirmLocalOne:
+      "Der Plan für {date} und sein Ziel werden von diesem Gerät gelöscht. Die bereits durchgeführten Sitzungen bleiben im Journal.",
+    planExistsConfirmSyncOne:
+      "Der Plan für {date} und sein Ziel werden von diesem und deinen anderen Geräten gelöscht. Die bereits durchgeführten Sitzungen bleiben im Journal.",
     planExistsConfirmAction: "Diesen Plan löschen",
     planExistsConfirmLabel: "Plan löschen",
     planExistsNothingPlaced:
@@ -156,7 +180,8 @@ export const quickPlanMessages = {
     quickNightName: "Noche del {date}",
     quickLaunchNightName: "Inicio rápido del {date}",
     planExistsTitle: "Ya existe un plan para esta noche",
-    planExistsIntro: "Un plan por noche.",
+    planExistsIntro:
+      "Un solo plan a la vez por noche: un plan terminado libera la noche.",
     planExistsMergeTitle: "Fusionar con el plan de esta noche",
     planExistsMergeBody:
       "Los objetivos marcados se añaden al tiempo libre de «{name}» ({free}); nada de lo ya colocado se mueve.",
@@ -184,6 +209,11 @@ export const quickPlanMessages = {
       "El plan del {date} y sus {count} objetivos se borran de este dispositivo. Las sesiones ya hechas se conservan en el Diario.",
     planExistsConfirmSync:
       "El plan del {date} y sus {count} objetivos se borran de este dispositivo y de tus otros dispositivos. Las sesiones ya hechas se conservan en el Diario.",
+    planExistsSummaryOne: "{name} · {date} · {count} objetivo",
+    planExistsConfirmLocalOne:
+      "El plan del {date} y su objetivo se borran de este dispositivo. Las sesiones ya hechas se conservan en el Diario.",
+    planExistsConfirmSyncOne:
+      "El plan del {date} y su objetivo se borran de este dispositivo y de tus otros dispositivos. Las sesiones ya hechas se conservan en el Diario.",
     planExistsConfirmAction: "Borrar este plan",
     planExistsConfirmLabel: "Borrar el plan",
     planExistsNothingPlaced:
@@ -195,7 +225,8 @@ export const quickPlanMessages = {
     quickNightName: "Notte del {date}",
     quickLaunchNightName: "Avvio rapido del {date}",
     planExistsTitle: "Esiste già un piano per questa notte",
-    planExistsIntro: "Un piano per notte.",
+    planExistsIntro:
+      "Un solo piano alla volta per notte: un piano concluso libera la notte.",
     planExistsMergeTitle: "Unire al piano di questa notte",
     planExistsMergeBody:
       "I target selezionati vanno nel tempo libero di «{name}» ({free}); quelli già posizionati non si spostano.",
@@ -223,6 +254,11 @@ export const quickPlanMessages = {
       "Il piano del {date} e i suoi {count} target vengono cancellati da questo dispositivo. Le sessioni già svolte restano nel Diario.",
     planExistsConfirmSync:
       "Il piano del {date} e i suoi {count} target vengono cancellati da questo e dagli altri tuoi dispositivi. Le sessioni già svolte restano nel Diario.",
+    planExistsSummaryOne: "{name} · {date} · {count} target",
+    planExistsConfirmLocalOne:
+      "Il piano del {date} e il suo target vengono cancellati da questo dispositivo. Le sessioni già svolte restano nel Diario.",
+    planExistsConfirmSyncOne:
+      "Il piano del {date} e il suo target vengono cancellati da questo e dagli altri tuoi dispositivi. Le sessioni già svolte restano nel Diario.",
     planExistsConfirmAction: "Cancellare questo piano",
     planExistsConfirmLabel: "Cancellare il piano",
     planExistsNothingPlaced:
@@ -234,7 +270,8 @@ export const quickPlanMessages = {
     quickNightName: "Noite de {date}",
     quickLaunchNightName: "Início rápido de {date}",
     planExistsTitle: "Já existe um plano para esta noite",
-    planExistsIntro: "Um plano por noite.",
+    planExistsIntro:
+      "Um plano por vez por noite: um plano concluído libera a noite.",
     planExistsMergeTitle: "Mesclar com o plano desta noite",
     planExistsMergeBody:
       "Os alvos marcados entram no tempo livre de “{name}” ({free}); nada já posicionado se move.",
@@ -261,6 +298,11 @@ export const quickPlanMessages = {
       "O plano de {date} e seus {count} alvos são apagados deste dispositivo. As sessões já feitas continuam no Diário.",
     planExistsConfirmSync:
       "O plano de {date} e seus {count} alvos são apagados deste dispositivo e de seus outros dispositivos. As sessões já feitas continuam no Diário.",
+    planExistsSummaryOne: "{name} · {date} · {count} alvo",
+    planExistsConfirmLocalOne:
+      "O plano de {date} e seu alvo são apagados deste dispositivo. As sessões já feitas continuam no Diário.",
+    planExistsConfirmSyncOne:
+      "O plano de {date} e seu alvo são apagados deste dispositivo e de seus outros dispositivos. As sessões já feitas continuam no Diário.",
     planExistsConfirmAction: "Apagar este plano",
     planExistsConfirmLabel: "Apagar o plano",
     planExistsNothingPlaced:
@@ -272,7 +314,7 @@ export const quickPlanMessages = {
     quickNightName: "{date}的夜晚",
     quickLaunchNightName: "{date}的快速开始",
     planExistsTitle: "今晚已有计划",
-    planExistsIntro: "每晚只能有一个计划。",
+    planExistsIntro: "每晚同一时间只能有一个计划：已结束的计划会释放这一夜。",
     planExistsMergeTitle: "合并到今晚的计划",
     planExistsMergeBody:
       "勾选的目标会安排到“{name}”的空闲时间（{free}）；已安排的目标不会移动。",
@@ -294,6 +336,11 @@ export const quickPlanMessages = {
       "{date}的计划及其{count}个目标将从此设备删除。已完成的观测记录会保留在日志中。",
     planExistsConfirmSync:
       "{date}的计划及其{count}个目标将从此设备及你的其他设备删除。已完成的观测记录会保留在日志中。",
+    planExistsSummaryOne: "{name} · {date} · {count}个目标",
+    planExistsConfirmLocalOne:
+      "{date}的计划及其{count}个目标将从此设备删除。已完成的观测记录会保留在日志中。",
+    planExistsConfirmSyncOne:
+      "{date}的计划及其{count}个目标将从此设备及你的其他设备删除。已完成的观测记录会保留在日志中。",
     planExistsConfirmAction: "删除此计划",
     planExistsConfirmLabel: "删除计划",
     planExistsNothingPlaced: "勾选的目标都无法安排在这一夜。",
@@ -304,7 +351,7 @@ export const quickPlanMessages = {
     quickNightName: "{date}的夜晚",
     quickLaunchNightName: "{date}的快速開始",
     planExistsTitle: "今晚已有計畫",
-    planExistsIntro: "每晚只能有一個計畫。",
+    planExistsIntro: "每晚同一時間只能有一個計畫：已結束的計畫會釋出這一夜。",
     planExistsMergeTitle: "合併到今晚的計畫",
     planExistsMergeBody:
       "勾選的目標會安排到「{name}」的空閒時間（{free}）；已安排的目標不會移動。",
@@ -326,6 +373,11 @@ export const quickPlanMessages = {
       "{date}的計畫及其{count}個目標將從此裝置刪除。已完成的觀測記錄會保留在日誌中。",
     planExistsConfirmSync:
       "{date}的計畫及其{count}個目標將從此裝置及你的其他裝置刪除。已完成的觀測記錄會保留在日誌中。",
+    planExistsSummaryOne: "{name} · {date} · {count}個目標",
+    planExistsConfirmLocalOne:
+      "{date}的計畫及其{count}個目標將從此裝置刪除。已完成的觀測記錄會保留在日誌中。",
+    planExistsConfirmSyncOne:
+      "{date}的計畫及其{count}個目標將從此裝置及你的其他裝置刪除。已完成的觀測記錄會保留在日誌中。",
     planExistsConfirmAction: "刪除此計畫",
     planExistsConfirmLabel: "刪除計畫",
     planExistsNothingPlaced: "勾選的目標都無法安排在這一夜。",
@@ -336,7 +388,8 @@ export const quickPlanMessages = {
     quickNightName: "Ночь {date}",
     quickLaunchNightName: "Быстрый запуск {date}",
     planExistsTitle: "На эту ночь уже есть план",
-    planExistsIntro: "Один план на ночь.",
+    planExistsIntro:
+      "Только один план за раз на ночь: завершённый план освобождает ночь.",
     planExistsMergeTitle: "Объединить с планом на эту ночь",
     planExistsMergeBody:
       "Отмеченные цели займут свободное время в «{name}» ({free}); уже размещённые цели не перемещаются.",
@@ -350,7 +403,7 @@ export const quickPlanMessages = {
     planExistsMergeTitleNight: "Объединить с планом на ночь {date}",
     planExistsEraseTitleNight: "Стереть план на ночь {date} и начать заново",
     planCreatedOtherNight: "План на ночь {date} готов.",
-    planExistsSummary: "{name} · {date} · {count} целей",
+    planExistsSummary: "{name} · {date} · Цели: {count}",
     planExistsJournal:
       "Сеансы, уже проведённые по этому плану, остаются в Журнале.",
     planExistsEraseAction: "Стереть и начать заново",
@@ -359,9 +412,14 @@ export const quickPlanMessages = {
       "Этот план ожидает подведения итогов: его нельзя стереть отсюда.",
     planExistsConfirmTitle: "Стереть «{name}»?",
     planExistsConfirmLocal:
-      "План на {date} и его {count} целей удаляются с этого устройства. Уже проведённые сеансы остаются в Журнале.",
+      "План на {date} и его цели ({count}) удаляются с этого устройства. Уже проведённые сеансы остаются в Журнале.",
     planExistsConfirmSync:
-      "План на {date} и его {count} целей удаляются с этого и других ваших устройств. Уже проведённые сеансы остаются в Журнале.",
+      "План на {date} и его цели ({count}) удаляются с этого и других ваших устройств. Уже проведённые сеансы остаются в Журнале.",
+    planExistsSummaryOne: "{name} · {date} · {count} цель",
+    planExistsConfirmLocalOne:
+      "План на {date} и его цель удаляются с этого устройства. Уже проведённые сеансы остаются в Журнале.",
+    planExistsConfirmSyncOne:
+      "План на {date} и его цель удаляются с этого и других ваших устройств. Уже проведённые сеансы остаются в Журнале.",
     planExistsConfirmAction: "Стереть этот план",
     planExistsConfirmLabel: "Стереть план",
     planExistsNothingPlaced:
@@ -372,6 +430,14 @@ export const quickPlanMessages = {
 };
 export const quickPlanCopy = (locale) =>
   copyFor(quickPlanMessages, locale, "quick-plan-messages.quickPlanMessages");
+/**
+ * The key of a sentence that counts targets: its `…One` form for one target
+ * (« 1 cible », never « 1 cibles »), else the key itself.
+ */
+export function countedKey(key, count) {
+  return Number(count) === 1 ? `${key}One` : key;
+}
+
 export function quickPlanMessage(locale, key, values = {}) {
   return Object.entries(values).reduce(
     (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),

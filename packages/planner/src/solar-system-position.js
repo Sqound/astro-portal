@@ -18,6 +18,13 @@ const bodies = {
   "solar-system-pluto": Body.Pluto,
 };
 
+/** The astronomy-engine body of the Solar System id [id], or `null`. */
+export function solarSystemBodyOf(id) {
+  return typeof id === "string" && Object.hasOwn(bodies, id)
+    ? bodies[id]
+    : null;
+}
+
 /** Whether [id] is one of the eleven bodies (the Earth included). */
 export function isSolarSystemBodyId(id) {
   return (

@@ -4,6 +4,7 @@ import { targetLibrarySearch } from "../../../../lib/target-library.server.js";
 import { targetFavoriteRepository } from "../../../../lib/target-favorite-repository.server.js";
 import {
   favoriteFilterIds,
+  targetDoneFrom,
   targetSelectionFrom,
 } from "../../../../lib/v1/targets-query.js";
 
@@ -44,6 +45,7 @@ export async function GET(request) {
     const favorites = repository
       ? await repository.favoriteTargetIdsByMode(access.userId)
       : null;
+    const done = targetDoneFrom(url);
     const result = await targetLibrarySearch({
       ...targetSelectionFrom(url),
       offset: url.searchParams.get("offset") || 0,
@@ -51,10 +53,14 @@ export async function GET(request) {
       targetIds: favoritesOnly
         ? favoriteFilterIds(favorites, favoriteMode)
         : null,
+      done,
     });
     if (!favorites)
       return v1Json(result, {
-        headers: { "Cache-Control": "public, max-age=300" },
+        headers: {
+          // « Déjà faite » carries what one device has done: never shared.
+          "Cache-Control": done ? "no-store" : "public, max-age=300",
+        },
       });
     const photoFavorites = new Set(favorites.photoTargetIds);
     const visualFavorites = new Set(favorites.visualTargetIds);

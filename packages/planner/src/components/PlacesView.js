@@ -5,11 +5,17 @@ import { message } from "portal/i18n.js";
 import { placeCoordinates, placeDistanceKm } from "portal/planner/state.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  duplicateDistanceLabel,
   placesDistanceLabel,
   placesDuplicateLine,
   placesMineCountLabel,
+  placesText,
 } from "../places-copy.js";
 import { createPlacesReturnMemory } from "../places-return.js";
+import {
+  removePlaceHorizon,
+  renamePlaceHorizon,
+} from "portal/planner/place-horizon-edits.js";
 import {
   readDefaultPlaceId,
   writeDefaultPlaceId,
@@ -17,17 +23,20 @@ import {
 import {
   compareSky,
   defaultPlaceOf,
+  nearbyPlacesOf,
   placeDuplicates,
   placeKindOf,
-  placeHorizonRecorded,
+  placeHorizonTag,
   placeLabel,
   placesReferenceOf,
 } from "../places-rules.js";
 import {
   PlaceDeleteDialog,
+  PlaceMergeIcon,
   PlaceSuggestedDetail,
 } from "./PlaceSuggestedDetail.js";
 import { PlaceLightMapContext } from "./PlaceLightMapEntry.js";
+import { PlaceMergeDialog } from "./PlaceMergeDialog.js";
 import {
   HeldChip,
   lightMapRowLabel,
@@ -73,6 +82,8 @@ export function MyPlaceCard({
   measures = null,
   referenceSky = null,
   duplicate = false,
+  nearby = null,
+  onMerge = null,
   onOpen,
 }) {
   const fetchedSky = usePlaceSky(skyOverride === undefined ? place : null);
@@ -89,7 +100,8 @@ export function MyPlaceCard({
     reference && reference.placeId !== place.id
       ? placeDistanceKm(reference, place)
       : null;
-  const recorded = placeHorizonRecorded(place);
+  const horizonTag = placeHorizonTag(place);
+  const recorded = horizonTag.kind !== "toRecord";
   // The gap to the reference of
   // the distances, in front of the state tags; none on the reference itself
   // nor for a place whose sky is unknown.
@@ -133,10 +145,14 @@ export function MyPlaceCard({
             <PlaceTag tone="gold">{message(locale, "placesDefault")}</PlaceTag>
           )}
           <PlaceTag tone={recorded ? "success" : "warning"}>
-            {message(
-              locale,
-              recorded ? "placesHorizonRecorded" : "placesHorizonToRecord",
-            )}
+            {horizonTag.kind === "several"
+              ? placesText(locale, "placesHorizonsCount", {
+                  count: horizonTag.count,
+                })
+              : message(
+                  locale,
+                  recorded ? "placesHorizonRecorded" : "placesHorizonToRecord",
+                )}
           </PlaceTag>
           {duplicate && (
             <PlaceTag tone="warning">
@@ -144,6 +160,21 @@ export function MyPlaceCard({
             </PlaceTag>
           )}
         </span>
+        {nearby && onMerge && (
+          // « 2 lieux à 12 m », level 4.
+          <button
+            type="button"
+            className="btn-link places-merge-mention"
+            data-testid={`places-merge-mention-${place.id}`}
+            aria-haspopup="dialog"
+            onClick={() => onMerge(place, nearby.other, nearby.metres)}
+          >
+            <PlaceMergeIcon />
+            {placesText(locale, "placesMergeMention", {
+              distance: duplicateDistanceLabel(locale, nearby.metres),
+            })}
+          </button>
+        )}
       </div>
     </li>
   );
@@ -162,20 +193,25 @@ export function MyPlacesList({
   visitor = false,
   onOpen,
   onNewPlace,
+  onMerge = null,
 }) {
   const usable = places.filter((place) => placeCoordinates(place));
-  // The possible duplicates, over the whole list: flagged, never blocked.
+  // The possible duplicates, over the whole list: flagged, never blocked;
+  // one line per pair, with « Fusionner… » for a pair less than 20 m apart.
   const { duplicates, flagged } = useMemo(
     () => placeDuplicates(usable),
     [places],
   );
-  const first = duplicates[0]
-    ? {
-        left: usable.find((place) => place.id === duplicates[0].ids[0]),
-        right: usable.find((place) => place.id === duplicates[0].ids[1]),
-        metres: duplicates[0].distanceMetres,
-      }
-    : null;
+  const pairs = duplicates.map((pair) => ({
+    left: usable.find((place) => place.id === pair.ids[0]),
+    right: usable.find((place) => place.id === pair.ids[1]),
+    metres: pair.distanceMetres,
+    nearby: pair.nearby,
+  }));
+  const nearbyOf = (place) => {
+    const found = nearbyPlacesOf(place, usable)[0];
+    return found ? { other: found.other, metres: found.distanceMetres } : null;
+  };
   const reference = position
     ? { name: "", ...position, placeId: null }
     : placesReferenceOf(defaultPlaceOf(usable, defaultId));
@@ -221,21 +257,41 @@ export function MyPlacesList({
           onLocate={onLocate}
         />
       )}
-      {first && (
-        <InfoLine
-          locale={locale}
-          className="places-duplicate-line"
-          text={placesDuplicateLine(
-            locale,
-            placeLabel(first.left),
-            placeLabel(first.right),
-            first.metres,
+      {pairs.map((pair, index) => (
+        <div
+          key={`${pair.left.id}:${pair.right.id}`}
+          className="places-duplicate-row"
+        >
+          <InfoLine
+            locale={locale}
+            className="places-duplicate-line"
+            text={placesDuplicateLine(
+              locale,
+              placeLabel(pair.left),
+              placeLabel(pair.right),
+              pair.metres,
+            )}
+            title={message(locale, "placesDuplicate")}
+            body={message(locale, "placesDuplicateInfo")}
+            testId={
+              index === 0
+                ? "places-duplicate-info"
+                : `places-duplicate-info-${index}`
+            }
+          />
+          {pair.nearby && onMerge && (
+            <button
+              type="button"
+              className="btn-link places-merge-link"
+              data-testid={`places-merge-link-${pair.left.id}`}
+              aria-haspopup="dialog"
+              onClick={() => onMerge(pair.left, pair.right, pair.metres)}
+            >
+              {message(locale, "placesMergeLink")}
+            </button>
           )}
-          title={message(locale, "placesDuplicate")}
-          body={message(locale, "placesDuplicateInfo")}
-          testId="places-duplicate-info"
-        />
-      )}
+        </div>
+      ))}
       {!usable.length && (
         <p className="places-muted">{message(locale, "placesNoneSaved")}</p>
       )}
@@ -250,6 +306,8 @@ export function MyPlacesList({
             referenceSky={referenceSky}
             skyOverride={skies ? (skies[place.id] ?? null) : undefined}
             duplicate={flagged.includes(place.id)}
+            nearby={nearbyOf(place)}
+            onMerge={onMerge}
             onOpen={onOpen}
           />
         ))}
@@ -314,7 +372,10 @@ export function PlacesLightMapRow({ locale, lightMap, onOpen }) {
  * The "Lieux" view of the planner. `places` is the list of mine (the space's
  * for a signed-in person, the browser's document for a visitor);
  * `onAddSuggestion` adds a suggestion to them and answers the place (or
- * `null`); `onEditPlace` and `onNewPlace` open the place dialog; `onViewHorizon`
+ * `null`); `onEditPlace(place, { newHorizon })` and `onNewPlace` open the place
+ * dialog (`newHorizon`: on a new horizon of the place, « Relever un autre
+ * horizon »); `onSavePlace(place)` writes one of mine as it is (a horizon
+ * renamed or removed on its sheet, absent: none of that offered); `onViewHorizon`
  * shows a place's horizon; `onRemovePlace(id)` deletes one of mine and answers
  * `{ ok }` or `{ inUse, pendingPlans }` (a plan to execute uses it);
  * `onDetachPlace(place)` writes one of mine without its link to the
@@ -335,7 +396,9 @@ export function PlacesView({
   onEditPlace,
   onNewPlace,
   onViewHorizon,
+  onSavePlace = null,
   onRemovePlace = null,
+  onMergePlaces = null,
   onDetachPlace = null,
   usageOf = (place) => place.usage ?? { pendingPlans: [], pastPlans: [] },
   onOpenPlan = null,
@@ -346,6 +409,7 @@ export function PlacesView({
   visitor = false,
   lightMap = null,
   onConditions = null,
+  horizonsHeld = null,
 }) {
   const [tab, setTab] = useState("mine");
   // The light map's opening: `{ nearMe: true }` from the row, `{ focus }`
@@ -376,6 +440,11 @@ export function PlacesView({
     if (!detail) returnMemory.current.restore();
   }, [detail]);
   const [deleting, setDeleting] = useState(null);
+  // « Fusionner ces lieux » (PLACES-MERGE-01): `{ first, second, metres }`.
+  const [merging, setMerging] = useState(null);
+  const openMerge = onMergePlaces
+    ? (first, second, metres) => setMerging({ first, second, metres })
+    : null;
   const [settings, setSettings] = useState(() => initialPlacesSettings());
   const [markedId, setMarkedId] = useState(null);
   useEffect(() => setMarkedId(readDefaultPlaceId()), []);
@@ -460,6 +529,25 @@ export function PlacesView({
     }
   };
 
+  const confirmMerge = async (keptId, absorbedId) => {
+    const merged = await onMergePlaces(keptId, absorbedId);
+    // This browser's own default place follows the merge too (a space's is
+    // the service's).
+    if (merged !== false && !controlled && markedId === absorbedId) {
+      writeDefaultPlaceId(keptId);
+      setMarkedId(keptId);
+    }
+    setMerging(null);
+    if (detail?.placeId === absorbedId)
+      setDetail({ placeId: keptId, reference: detail.reference ?? null });
+  };
+  const sheetNearby = sheetPlace
+    ? nearbyPlacesOf(
+        sheetPlace,
+        places.filter((place) => placeCoordinates(place)),
+      )[0]
+    : null;
+
   return (
     <PlaceLightMapContext.Provider value={placeLightMap}>
       <main className="planner-page places-page">
@@ -484,6 +572,24 @@ export function PlacesView({
               isDefault: defaultPlace?.id === sheetPlace.id,
               usage: usageOf(sheetPlace),
               onOpenPlan,
+              merge:
+                sheetNearby && openMerge
+                  ? {
+                      label: placesText(locale, "placesMergeMentionWith", {
+                        distance: duplicateDistanceLabel(
+                          locale,
+                          sheetNearby.distanceMetres,
+                        ),
+                        name: placeLabel(sheetNearby.other),
+                      }),
+                      onOpen: () =>
+                        openMerge(
+                          sheetPlace,
+                          sheetNearby.other,
+                          sheetNearby.distanceMetres,
+                        ),
+                    }
+                  : null,
               actions: {
                 onEdit: () => onEditPlace(sheetPlace),
                 onMakeDefault: () => makeDefault(sheetPlace.id),
@@ -491,6 +597,21 @@ export function PlacesView({
                 onDetach: onDetachPlace
                   ? () => onDetachPlace(sheetPlace)
                   : undefined,
+                horizons: onSavePlace
+                  ? {
+                      onRename: (id, name) =>
+                        onSavePlace(renamePlaceHorizon(sheetPlace, id, name)),
+                      onRemove: (id) =>
+                        onSavePlace(removePlaceHorizon(sheetPlace, id)),
+                      // HORIZON-RIGHTS-01: a second horizon is
+                      // « Planification avancée »: its chip and its offers
+                      // where sold and not held.
+                      onRecordAnother: horizonsHeld
+                        ? horizonsHeld.open
+                        : () => onEditPlace(sheetPlace, { newHorizon: true }),
+                      recordAnotherChip: horizonsHeld?.chip ?? null,
+                    }
+                  : null,
               },
             }}
             onBack={() => setDetail(null)}
@@ -558,6 +679,7 @@ export function PlacesView({
                   })
                 }
                 onNewPlace={onNewPlace}
+                onMerge={openMerge}
               />
             ) : (
               <PlacesSuggestedPane
@@ -578,6 +700,18 @@ export function PlacesView({
               />
             )}
           </>
+        )}
+        {merging && (
+          <PlaceMergeDialog
+            locale={locale}
+            first={merging.first}
+            second={merging.second}
+            metres={merging.metres}
+            defaultPlaceId={defaultPlace?.id ?? null}
+            usageOf={usageOf}
+            onMerge={confirmMerge}
+            onCancel={() => setMerging(null)}
+          />
         )}
         {deleting && deletingPlace && (
           <PlaceDeleteDialog

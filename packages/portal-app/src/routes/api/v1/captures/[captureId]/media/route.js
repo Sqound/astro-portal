@@ -33,7 +33,8 @@ const notFound = () =>
 /**
  * GET /v1/captures/{id}/media: the files of a capture of the space for its
  * owner's devices and web session. `?variant=thumbnail` its thumbnail (WebP,
- * reduced, without metadata; 404 while it has none), `?variant=preview` its
+ * reduced, without metadata; its shared copy while it has none and the copy
+ * is written, 404 while neither is), `?variant=preview` its
  * copy without location (JPEG, 4096 px at most, no EXIF, XMP nor IPTC): both
  * to a device token or the web session. Without `variant`, the original —
  * the web session only on this route (`403 web_session_required` to a
@@ -103,5 +104,7 @@ export async function GET(request, { params }) {
       status: 403,
       headers: { "Cache-Control": "no-store", ...USER_FILE_SECURITY_HEADERS },
     });
-  return capturedFileResponse(reference, headers, request);
+  return capturedFileResponse(reference, headers, request, undefined, {
+    turn: media.orientation ?? 0,
+  });
 }

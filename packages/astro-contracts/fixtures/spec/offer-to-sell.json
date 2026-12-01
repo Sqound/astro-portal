@@ -1,0 +1,84 @@
+{
+  "module": "offer-to-sell",
+  "package": "astro-contracts",
+  "file": "offers",
+  "export": "offerSaleState",
+  "cases": [
+    { "id": "nothing-owned", "args": [[]] },
+    { "id": "nothing-owned-null", "args": [null] },
+    { "id": "planning-owned", "args": [["advanced_planning"]] },
+    { "id": "pointing-owned", "args": [["advanced_pointing"]] },
+    { "id": "bundle-owned", "args": [["advanced_bundle"]] },
+    {
+      "id": "both-full-owned",
+      "args": [["advanced_planning", "advanced_pointing"]]
+    },
+    {
+      "id": "planning-then-pointing-complement",
+      "args": [["advanced_planning", "advanced_pointing_complement"]]
+    },
+    {
+      "id": "pointing-then-planning-complement",
+      "args": [["advanced_pointing", "advanced_planning_complement"]]
+    },
+    {
+      "id": "bundle-and-planning-owned",
+      "args": [["advanced_bundle", "advanced_planning"]]
+    },
+    {
+      "id": "planning-complement-alone-after-refund-of-pointing",
+      "args": [["advanced_planning_complement"]]
+    },
+    {
+      "id": "pointing-complement-alone-after-refund-of-planning",
+      "args": [["advanced_pointing_complement"]]
+    },
+    {
+      "id": "monthly-subscription-alone-is-not-owned",
+      "args": [["synchronization"]]
+    },
+    {
+      "id": "annual-advanced-subscription-alone-is-not-owned",
+      "args": [["synchronization_advanced"]]
+    },
+    {
+      "id": "subscription-and-pointing-owned",
+      "args": [["synchronization", "advanced_pointing"]]
+    },
+    { "id": "unknown-sku-ignored", "args": [["advanced_telescope"]] },
+    {
+      "id": "administrator-nothing-for-sale",
+      "args": [[], { "administrator": true }]
+    },
+    {
+      "id": "administrator-owning-planning",
+      "args": [["advanced_planning"], { "administrator": true }]
+    },
+    {
+      "id": "private-server-includes-everything",
+      "args": [[], { "serverIncludes": { "planning": true, "pointing": true } }]
+    },
+    {
+      "id": "private-server-includes-planning-only",
+      "args": [[], { "serverIncludes": { "planning": true } }]
+    },
+    {
+      "id": "private-server-includes-pointing-only",
+      "args": [[], { "serverIncludes": { "pointing": true } }]
+    },
+    {
+      "id": "private-server-includes-planning-pointing-owned",
+      "args": [
+        ["advanced_pointing"],
+        { "serverIncludes": { "planning": true } }
+      ]
+    },
+    {
+      "id": "private-server-includes-nothing-planning-owned",
+      "args": [
+        ["advanced_planning"],
+        { "serverIncludes": { "planning": false, "pointing": false } }
+      ]
+    }
+  ]
+}

@@ -142,7 +142,7 @@ test("the words of the dialog, in order: the night and its time left, the place,
   assert.equal(words.title, "Nuit d’octobre au lac");
   assert.equal(words.state, "Planifié");
   assert.equal(words.sync, "Synchronisé");
-  assert.match(words.night, /^Ce soir · mer\. 14 oct\. · commence dans /);
+  assert.match(words.night, /^Ce soir · mer\. 14 oct\. · début dans /);
   assert.equal(words.place, "Camping du Lac Noir");
   assert.match(words.darkness, /^Nuit astronomique \d\d:\d\d → \d\d:\d\d$/);
   assert.equal(words.readOnly, null);

@@ -1254,6 +1254,55 @@
           ]
         }
       ]
+    },
+    {
+      "id": "galleries-counted",
+      "args": [
+        {
+          "galleries": [
+            {
+              "id": "default:space-1",
+              "default": true,
+              "name": null,
+              "content": "all",
+              "mode": "link",
+              "createdAt": "2026-09-01T20:00:00.000Z",
+              "updatedAt": "2026-09-01T20:00:00.000Z",
+              "captures": []
+            },
+            {
+              "id": "5b2a7c1e-3d4f-4e8a-9b00-000000000010",
+              "default": false,
+              "name": "Messier 2026",
+              "content": "selection",
+              "mode": "none",
+              "createdAt": "2026-10-02T21:00:00.000Z",
+              "updatedAt": "2026-10-04T08:15:00.000Z",
+              "captures": [
+                {
+                  "id": "7e1d2c3b-4a5f-4c6d-8e00-000000000021",
+                  "title": "M31 au col",
+                  "targetId": "m31",
+                  "sessionId": "local-session-1",
+                  "planId": "plan-col-1",
+                  "createdAt": "2026-10-03T23:40:00.000Z",
+                  "addedAt": "2026-10-04T08:15:00.000Z"
+                },
+                {
+                  "id": "7e1d2c3b-4a5f-4c6d-8e00-000000000022",
+                  "title": null,
+                  "targetId": null,
+                  "sessionId": null,
+                  "planId": null,
+                  "createdAt": "2026-10-03T23:55:00.000Z",
+                  "addedAt": "2026-10-04T08:15:00.000Z"
+                }
+              ]
+            },
+            "pas une galerie"
+          ]
+        }
+      ]
     }
   ]
 }

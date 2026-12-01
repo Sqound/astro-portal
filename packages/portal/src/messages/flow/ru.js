@@ -46,6 +46,9 @@ export const flowMessagesRu = {
   review_zenith: "безопасный предел у зенита",
   review_meridian: "безопасный предел у меридиана",
   review_cables: "предел азимута монтировки",
+  review_limitZone: "измеренная предельная зона монтировки",
+  review_limitsPending:
+    "измеренные пределы ещё не получены: применены зенит и сектор кабелей",
   "review_wind-over-tolerance":
     "порывы ветра выше допустимых для вашей монтировки",
   "review_wind-near-tolerance":
@@ -132,6 +135,7 @@ export const flowMessagesRu = {
   horizonSurveyed: "Записано",
   horizonToSurvey: "Не записано",
   horizonSurveyedOn: "Записано {date}",
+  horizonUncertain: "Сомнительно",
   horizonSectorsLegend: "Секторы горизонта",
   oldMasks: "Привязать прежнюю маску",
   oldMasksHelp:

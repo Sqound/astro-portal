@@ -153,25 +153,10 @@ async function withPlanService(capabilities, run) {
   }
 }
 
-// « un plan par nuit » counts a plan that was run. After an executed or partial
-// night, the free offer does not take a second plan for it.
-for (const status of ["executed", "partial"]) {
-  test(`an ${status} plan holds its night`, async () => {
-    await withPlanService(profile(false, 1000), async ({ driver, write }) => {
-      const first = await write("2030-01-01");
-      await driver.run("UPDATE plans SET status = ? WHERE id = ?", [
-        status,
-        first.resource.id,
-      ]);
-      await assert.rejects(
-        write("2030-01-01"),
-        (error) => error.code === "plan_limit_reached" && error.status === 409,
-      );
-      assert.equal((await write("2030-01-02")).created, true);
-    });
-  });
-}
-for (const status of ["abandoned", "archived"]) {
+// NIGHT-SEQ-1: « one plan at a time for a night ». A plan that is over --
+// executed, partial, abandoned or archived -- frees its night for the next
+// one (plan-night-sequence.test.mjs holds the rest of the rule).
+for (const status of ["executed", "partial", "abandoned", "archived"]) {
   test(`an ${status} plan frees its night`, async () => {
     await withPlanService(profile(false, 1000), async ({ driver, write }) => {
       const first = await write("2030-01-01");

@@ -44,7 +44,8 @@ export async function GET(request, { params }) {
 /**
  * PATCH /v1/manage/captures/{id} `{ visibility }` · `{ requestReview: true }`
  * · `{ acceptVerification: true }` · `{ skyAnnotations: boolean }` ·
- * `{ qualityPrivate: boolean }` · `{ qualityPublic: boolean }`: the owner's
+ * `{ qualityPrivate: boolean }` · `{ qualityPublic: boolean }` ·
+ * `{ orientation: 0 | 90 | 180 | 270 }`: the owner's
  * « Privée » / « Publique », « Demander une vérification », « Accepter la
  * vérification », « Afficher le plate solving ». The rule is the server's:
  * one refusal code per reason (`capture.schema.json`'s manage answers,

@@ -258,13 +258,47 @@ test("buildDebriefDecisionBody: the events added and the reports moved at the de
       }),
     false,
   );
-  // A night not carried out holds no event.
+  // A night not carried out holds no event of the field: the sky only
+  // (JOURNAL-COMPLET-CODE-03), on the whole night.
   assert.deepEqual(
     buildDebriefDecisionBody({
       outcome: "abandoned",
       addedEvents: rework.addedEventsBody(draft),
     }),
-    { outcome: "abandoned" },
+    {
+      outcome: "abandoned",
+      addedEvents: [
+        {
+          type: "condition",
+          at: "2026-09-16T04:00:00.000Z",
+          payload: { sky: "hazy" },
+        },
+      ],
+    },
+  );
+  // « Exécuté tel quel »: a note or a mark of a target travels as `done`.
+  assert.deepEqual(
+    buildDebriefDecisionBody({
+      outcome: "executed",
+      targetRows: [
+        { targetId: "a", note: "Beau", redo: true, redoReason: "Cadrage" },
+        { targetId: "b" },
+      ],
+    }),
+    {
+      outcome: "executed",
+      sessionAdjustments: {
+        targets: [
+          {
+            targetId: "a",
+            state: "done",
+            note: "Beau",
+            redo: true,
+            redoReason: "Cadrage",
+          },
+        ],
+      },
+    },
   );
 });
 

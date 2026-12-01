@@ -281,6 +281,16 @@ export function suggestDialogModel({
     name: autoFillTargetName(entry.target),
     reasonText: autoFillItemReason(entry.reason, { locale, timeZone }),
     previousText: suggestPreviousLine({ entry, visual, locale }),
+    // « À refaire : étoiles non rondes »: the person's own mark, kept as a
+    // reminder (never a notification).
+    redoText: entry.redo
+      ? entry.redo.reason
+        ? message(locale, "redoMarkReason").replace(
+            "{reason}",
+            entry.redo.reason,
+          )
+        : message(locale, "redoMark")
+      : "",
     windowText: `${time(entry.start)} → ${time(entry.end)}`,
     // SUGGEST-FILTERS-01: the mask ignored, the stretch of its slot behind it.
     maskHiddenText: entry.maskHidden

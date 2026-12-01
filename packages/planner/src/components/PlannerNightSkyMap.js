@@ -22,10 +22,17 @@ import { ObjectPictogram } from "portal/components/ObjectPictogram.js";
 import { DefineEquipmentLink, EquipmentPicker } from "./EquipmentPicker.js";
 import { toggledTargetId } from "../selection.js";
 import {
+  detailedPhotographicSurveyId,
   detailedSurveyVisibleAtZoom,
+  detailedVisualSurveyId,
   framingPreviewUrl,
+  knownWideSurveyAvailability,
+  plannerSurveyCreditUrl,
   plannerSurveyUrl,
+  widePlannerSurveyId,
+  wideSurveyAvailable,
 } from "../surveys.js";
+import { skyCutoutAddress } from "portal/sky-cutout/address.js";
 import { framingDraft } from "../framings.js";
 import {
   mapDisplayedTargets,
@@ -46,6 +53,7 @@ import {
   mapMarkerCandidatesAtPoint,
 } from "../map-tap-cycle.js";
 import { framingTargetsUnderFrame } from "../framing-targets.js";
+import { readMapDisplay, writeMapDisplay } from "../map-display-settings.js";
 import {
   framingAngleAfterWheel,
   framingCaptionWithAngle,
@@ -69,13 +77,13 @@ import {
 import { getPlannerExtensions } from "portal/planner/extensions.js";
 import {
   loadStellariumTranslations,
+  stellariumCjkFonts,
   translateStellariumLabel,
 } from "portal/stellarium-translations.js";
 
 const engineUrl = "/vendor/stellarium/stellarium-web-engine.js";
 const engineWasmUrl = "/vendor/stellarium/stellarium-web-engine.wasm";
 const skyDataUrl = "/vendor/stellarium/skydata/";
-const milkyWaySurveyUrl = "/api/stellarium/milkyway";
 const defaultMapFovDegrees = 120;
 
 // How long the bar stays open with nothing touching it before it folds away
@@ -149,6 +157,30 @@ const copy = {
     zoomLevel: "Current field of view",
     equipmentField: "Selected equipment field of view",
     controls: "Sky map controls",
+    foldBar: "Fold",
+    cellConstellations: "Constellations",
+    constellationsHidden: "Hidden",
+    constellationsLines: "Lines",
+    constellationsArt: "Drawings",
+    cellStarNames: "Star names",
+    starNamesShown: "Shown",
+    starNamesHidden: "Hidden",
+    starNamesShownTooltip: "Star names shown, hide them",
+    starNamesHiddenTooltip: "Star names hidden, show them",
+    cellTargets: "Targets",
+    targetsLabeled: "Labels",
+    targetsMarkers: "Markers",
+    targetsHidden: "Hidden",
+    cellSolarSystem: "Sun, Moon, planets",
+    solarSystemShown: "Shown",
+    solarSystemHidden: "Hidden",
+    solarSystemShownTooltip: "Sun, Moon and planets shown, hide them",
+    solarSystemHiddenTooltip: "Sun, Moon and planets hidden, show them",
+    cellSkyBrightness: "Sky brightness",
+    cellCoordinates: "Coordinates",
+    coordinatesShown: "Shown",
+    coordinatesHidden: "Hidden",
+    cellResetZoom: "Default zoom",
     useFraming: "Use this framing",
     centerTarget: "Center on this target",
     wideSurveyCredit: "CTA-FRAM colour · FZU / S. Karpov",
@@ -204,6 +236,30 @@ const copy = {
     zoomLevel: "Niveau de zoom actuel",
     equipmentField: "Champ du matériel sélectionné",
     controls: "Contrôles de la carte du ciel",
+    foldBar: "Replier",
+    cellConstellations: "Constellations",
+    constellationsHidden: "Masquées",
+    constellationsLines: "Traits",
+    constellationsArt: "Dessins",
+    cellStarNames: "Noms d’étoiles",
+    starNamesShown: "Affichés",
+    starNamesHidden: "Masqués",
+    starNamesShownTooltip: "Noms d’étoiles affichés, les masquer",
+    starNamesHiddenTooltip: "Noms d’étoiles masqués, les afficher",
+    cellTargets: "Cibles",
+    targetsLabeled: "Étiquettes",
+    targetsMarkers: "Repères",
+    targetsHidden: "Masquées",
+    cellSolarSystem: "Soleil, Lune, planètes",
+    solarSystemShown: "Affichés",
+    solarSystemHidden: "Masqués",
+    solarSystemShownTooltip: "Soleil, Lune, planètes affichés, les masquer",
+    solarSystemHiddenTooltip: "Soleil, Lune, planètes masqués, les afficher",
+    cellSkyBrightness: "Luminosité du ciel",
+    cellCoordinates: "Coordonnées",
+    coordinatesShown: "Affichées",
+    coordinatesHidden: "Masquées",
+    cellResetZoom: "Zoom par défaut",
     useFraming: "Utiliser ce cadrage",
     centerTarget: "Centrer sur cette cible",
     wideSurveyCredit: "CTA-FRAM couleur · FZU / S. Karpov",
@@ -257,6 +313,30 @@ const copy = {
     zoomLevel: "現在の視野角",
     equipmentField: "選択中の機材の写野",
     controls: "星図の操作",
+    foldBar: "閉じる",
+    cellConstellations: "星座",
+    constellationsHidden: "非表示",
+    constellationsLines: "線",
+    constellationsArt: "絵",
+    cellStarNames: "恒星名",
+    starNamesShown: "表示",
+    starNamesHidden: "非表示",
+    starNamesShownTooltip: "恒星名を表示中、非表示にする",
+    starNamesHiddenTooltip: "恒星名を非表示中、表示する",
+    cellTargets: "ターゲット",
+    targetsLabeled: "ラベル",
+    targetsMarkers: "マーカー",
+    targetsHidden: "非表示",
+    cellSolarSystem: "太陽・月・惑星",
+    solarSystemShown: "表示",
+    solarSystemHidden: "非表示",
+    solarSystemShownTooltip: "太陽・月・惑星を表示中、非表示にする",
+    solarSystemHiddenTooltip: "太陽・月・惑星を非表示中、表示する",
+    cellSkyBrightness: "空の明るさ",
+    cellCoordinates: "座標",
+    coordinatesShown: "表示",
+    coordinatesHidden: "非表示",
+    cellResetZoom: "標準ズーム",
     useFraming: "この構図を使う",
     centerTarget: "この天体を中央に表示",
     wideSurveyCredit: "CTA-FRAM カラー · FZU / S. Karpov",
@@ -315,6 +395,30 @@ const copy = {
     zoomLevel: "Aktuelles Bildfeld",
     equipmentField: "Bildfeld der gewählten Ausrüstung",
     controls: "Steuerung der Sternkarte",
+    foldBar: "Einklappen",
+    cellConstellations: "Sternbilder",
+    constellationsHidden: "Ausgeblendet",
+    constellationsLines: "Linien",
+    constellationsArt: "Zeichnungen",
+    cellStarNames: "Sternnamen",
+    starNamesShown: "Angezeigt",
+    starNamesHidden: "Ausgeblendet",
+    starNamesShownTooltip: "Sternnamen angezeigt, ausblenden",
+    starNamesHiddenTooltip: "Sternnamen ausgeblendet, anzeigen",
+    cellTargets: "Ziele",
+    targetsLabeled: "Beschriftungen",
+    targetsMarkers: "Markierungen",
+    targetsHidden: "Ausgeblendet",
+    cellSolarSystem: "Sonne, Mond, Planeten",
+    solarSystemShown: "Angezeigt",
+    solarSystemHidden: "Ausgeblendet",
+    solarSystemShownTooltip: "Sonne, Mond und Planeten angezeigt, ausblenden",
+    solarSystemHiddenTooltip: "Sonne, Mond und Planeten ausgeblendet, anzeigen",
+    cellSkyBrightness: "Himmelshelligkeit",
+    cellCoordinates: "Koordinaten",
+    coordinatesShown: "Angezeigt",
+    coordinatesHidden: "Ausgeblendet",
+    cellResetZoom: "Standardzoom",
     useFraming: "Diesen Bildausschnitt verwenden",
     centerTarget: "Auf dieses Ziel zentrieren",
     wideSurveyCredit: "CTA-FRAM Farbe · FZU / S. Karpov",
@@ -375,6 +479,30 @@ const copy = {
     zoomLevel: "Campo de visión actual",
     equipmentField: "Campo de visión del equipo seleccionado",
     controls: "Controles del mapa del cielo",
+    foldBar: "Plegar",
+    cellConstellations: "Constelaciones",
+    constellationsHidden: "Ocultas",
+    constellationsLines: "Líneas",
+    constellationsArt: "Dibujos",
+    cellStarNames: "Nombres de estrellas",
+    starNamesShown: "Visibles",
+    starNamesHidden: "Ocultos",
+    starNamesShownTooltip: "Nombres de estrellas visibles, ocultarlos",
+    starNamesHiddenTooltip: "Nombres de estrellas ocultos, mostrarlos",
+    cellTargets: "Objetivos",
+    targetsLabeled: "Etiquetas",
+    targetsMarkers: "Marcadores",
+    targetsHidden: "Ocultos",
+    cellSolarSystem: "Sol, Luna, planetas",
+    solarSystemShown: "Visibles",
+    solarSystemHidden: "Ocultos",
+    solarSystemShownTooltip: "Sol, Luna y planetas visibles, ocultarlos",
+    solarSystemHiddenTooltip: "Sol, Luna y planetas ocultos, mostrarlos",
+    cellSkyBrightness: "Brillo del cielo",
+    cellCoordinates: "Coordenadas",
+    coordinatesShown: "Visibles",
+    coordinatesHidden: "Ocultas",
+    cellResetZoom: "Zoom predeterminado",
     useFraming: "Usar este encuadre",
     centerTarget: "Centrar en este objetivo",
     wideSurveyCredit: "CTA-FRAM en color · FZU / S. Karpov",
@@ -435,6 +563,30 @@ const copy = {
     zoomLevel: "Campo di vista attuale",
     equipmentField: "Campo di vista dell’attrezzatura selezionata",
     controls: "Comandi della mappa del cielo",
+    foldBar: "Chiudi",
+    cellConstellations: "Costellazioni",
+    constellationsHidden: "Nascoste",
+    constellationsLines: "Linee",
+    constellationsArt: "Disegni",
+    cellStarNames: "Nomi delle stelle",
+    starNamesShown: "Visibili",
+    starNamesHidden: "Nascosti",
+    starNamesShownTooltip: "Nomi delle stelle visibili, nascondili",
+    starNamesHiddenTooltip: "Nomi delle stelle nascosti, mostrali",
+    cellTargets: "Obiettivi",
+    targetsLabeled: "Etichette",
+    targetsMarkers: "Indicatori",
+    targetsHidden: "Nascosti",
+    cellSolarSystem: "Sole, Luna, pianeti",
+    solarSystemShown: "Visibili",
+    solarSystemHidden: "Nascosti",
+    solarSystemShownTooltip: "Sole, Luna e pianeti visibili, nascondili",
+    solarSystemHiddenTooltip: "Sole, Luna e pianeti nascosti, mostrali",
+    cellSkyBrightness: "Luminosità del cielo",
+    cellCoordinates: "Coordinate",
+    coordinatesShown: "Visibili",
+    coordinatesHidden: "Nascoste",
+    cellResetZoom: "Zoom predefinito",
     useFraming: "Usare questa inquadratura",
     centerTarget: "Centrare su questo target",
     wideSurveyCredit: "CTA-FRAM a colori · FZU / S. Karpov",
@@ -495,6 +647,30 @@ const copy = {
     zoomLevel: "Campo de visão atual",
     equipmentField: "Campo de visão do equipamento selecionado",
     controls: "Controles do mapa celeste",
+    foldBar: "Recolher",
+    cellConstellations: "Constelações",
+    constellationsHidden: "Ocultas",
+    constellationsLines: "Linhas",
+    constellationsArt: "Desenhos",
+    cellStarNames: "Nomes das estrelas",
+    starNamesShown: "Exibidos",
+    starNamesHidden: "Ocultos",
+    starNamesShownTooltip: "Nomes das estrelas exibidos, ocultá-los",
+    starNamesHiddenTooltip: "Nomes das estrelas ocultos, exibi-los",
+    cellTargets: "Alvos",
+    targetsLabeled: "Rótulos",
+    targetsMarkers: "Marcadores",
+    targetsHidden: "Ocultos",
+    cellSolarSystem: "Sol, Lua, planetas",
+    solarSystemShown: "Exibidos",
+    solarSystemHidden: "Ocultos",
+    solarSystemShownTooltip: "Sol, Lua e planetas exibidos, ocultá-los",
+    solarSystemHiddenTooltip: "Sol, Lua e planetas ocultos, exibi-los",
+    cellSkyBrightness: "Brilho do céu",
+    cellCoordinates: "Coordenadas",
+    coordinatesShown: "Exibidas",
+    coordinatesHidden: "Ocultas",
+    cellResetZoom: "Zoom padrão",
     useFraming: "Usar este enquadramento",
     centerTarget: "Centralizar neste alvo",
     wideSurveyCredit: "CTA-FRAM em cores · FZU / S. Karpov",
@@ -548,6 +724,30 @@ const copy = {
     zoomLevel: "当前视场",
     equipmentField: "所选设备的视场",
     controls: "星图控件",
+    foldBar: "收起",
+    cellConstellations: "星座",
+    constellationsHidden: "已隐藏",
+    constellationsLines: "连线",
+    constellationsArt: "图案",
+    cellStarNames: "恒星名称",
+    starNamesShown: "已显示",
+    starNamesHidden: "已隐藏",
+    starNamesShownTooltip: "恒星名称已显示，点按隐藏",
+    starNamesHiddenTooltip: "恒星名称已隐藏，点按显示",
+    cellTargets: "目标",
+    targetsLabeled: "标签",
+    targetsMarkers: "标记",
+    targetsHidden: "已隐藏",
+    cellSolarSystem: "太阳、月球、行星",
+    solarSystemShown: "已显示",
+    solarSystemHidden: "已隐藏",
+    solarSystemShownTooltip: "太阳、月球、行星已显示，点按隐藏",
+    solarSystemHiddenTooltip: "太阳、月球、行星已隐藏，点按显示",
+    cellSkyBrightness: "天空亮度",
+    cellCoordinates: "坐标",
+    coordinatesShown: "已显示",
+    coordinatesHidden: "已隐藏",
+    cellResetZoom: "默认缩放",
     useFraming: "使用此构图",
     centerTarget: "以此目标为中心",
     wideSurveyCredit: "CTA-FRAM彩色 · FZU / S. Karpov",
@@ -601,6 +801,30 @@ const copy = {
     zoomLevel: "目前視野",
     equipmentField: "所選器材的視野",
     controls: "星圖控制項",
+    foldBar: "收起",
+    cellConstellations: "星座",
+    constellationsHidden: "已隱藏",
+    constellationsLines: "連線",
+    constellationsArt: "圖案",
+    cellStarNames: "恆星名稱",
+    starNamesShown: "已顯示",
+    starNamesHidden: "已隱藏",
+    starNamesShownTooltip: "恆星名稱已顯示，點按隱藏",
+    starNamesHiddenTooltip: "恆星名稱已隱藏，點按顯示",
+    cellTargets: "目標",
+    targetsLabeled: "標籤",
+    targetsMarkers: "標記",
+    targetsHidden: "已隱藏",
+    cellSolarSystem: "太陽、月球、行星",
+    solarSystemShown: "已顯示",
+    solarSystemHidden: "已隱藏",
+    solarSystemShownTooltip: "太陽、月球、行星已顯示，點按隱藏",
+    solarSystemHiddenTooltip: "太陽、月球、行星已隱藏，點按顯示",
+    cellSkyBrightness: "天空亮度",
+    cellCoordinates: "座標",
+    coordinatesShown: "已顯示",
+    coordinatesHidden: "已隱藏",
+    cellResetZoom: "預設縮放",
     useFraming: "使用此構圖",
     centerTarget: "以此目標為中心",
     wideSurveyCredit: "CTA-FRAM 彩色 · FZU / S. Karpov",
@@ -654,6 +878,30 @@ const copy = {
     zoomLevel: "Текущее поле зрения",
     equipmentField: "Поле зрения выбранного оборудования",
     controls: "Управление картой неба",
+    foldBar: "Свернуть",
+    cellConstellations: "Созвездия",
+    constellationsHidden: "Скрыты",
+    constellationsLines: "Линии",
+    constellationsArt: "Рисунки",
+    cellStarNames: "Названия звёзд",
+    starNamesShown: "Показаны",
+    starNamesHidden: "Скрыты",
+    starNamesShownTooltip: "Названия звёзд показаны, скрыть",
+    starNamesHiddenTooltip: "Названия звёзд скрыты, показать",
+    cellTargets: "Цели",
+    targetsLabeled: "Подписи",
+    targetsMarkers: "Метки",
+    targetsHidden: "Скрыты",
+    cellSolarSystem: "Солнце, Луна, планеты",
+    solarSystemShown: "Показаны",
+    solarSystemHidden: "Скрыты",
+    solarSystemShownTooltip: "Солнце, Луна и планеты показаны, скрыть",
+    solarSystemHiddenTooltip: "Солнце, Луна и планеты скрыты, показать",
+    cellSkyBrightness: "Яркость неба",
+    cellCoordinates: "Координаты",
+    coordinatesShown: "Показаны",
+    coordinatesHidden: "Скрыты",
+    cellResetZoom: "Масштаб по умолчанию",
     useFraming: "Использовать это кадрирование",
     centerTarget: "Центрировать на цели",
     wideSurveyCredit: "CTA-FRAM цветной · FZU / S. Karpov",
@@ -733,21 +981,36 @@ function loadEngine() {
   return engineLoader;
 }
 
-// Stellarium-Web's compact font lacks some accented Latin letters. Any
-// language whose names carry one (French, German, Spanish, Italian,
-// Portuguese…) loads the bundled faces below; the dictionary of the language
+// Stellarium-Web's compact font lacks some accented Latin letters and the
+// whole Cyrillic script (its labels are then not drawn at all). Any language
+// whose names carry one (French, German, Spanish, Italian, Portuguese,
+// Russian…) loads the bundled faces below; the dictionary of the language
 // says so, so no list of languages is kept here.
-const accentedLatin = /[\u00c0-\u024f]/u;
+const needsFullFace = /[\u00c0-\u024f\u0400-\u04ff]/u;
 
-function loadAccentedLatinMapFont(stel, translations) {
+function loadMapFonts(stel, translations, locale) {
+  // Japanese and Chinese names need an ideograph face; the engine has one
+  // font per slot, so that face replaces Noto Sans for these languages (it
+  // carries Latin, Greek and the punctuation too).
+  const cjk = stellariumCjkFonts(locale);
+  if (cjk) {
+    void Promise.all([
+      stel.setFont("regular", cjk.regular),
+      stel.setFont("bold", cjk.bold),
+    ]).catch(() => {
+      // Keep the interactive map usable even if a local font cannot be loaded.
+    });
+    return;
+  }
   const names = Object.values(translations || {});
   if (
-    !names.some((name) => typeof name === "string" && accentedLatin.test(name))
+    !names.some((name) => typeof name === "string" && needsFullFace.test(name))
   )
     return;
-  // Stellarium-Web's compact fallback font omits some accented Latin glyphs.
-  // Load the bundled OFL-licensed Noto Sans faces so names such as "Céphée",
-  // "Pégase", "Löwe" or "Águila" render intact on the WebGL canvas.
+  // Stellarium-Web's compact fallback font omits some accented Latin glyphs
+  // and Cyrillic. Load the bundled OFL-licensed Noto Sans faces so names such
+  // as "Céphée", "Pégase", "Löwe", "Águila" or "Орион" render intact on the
+  // WebGL canvas.
   void Promise.all([
     stel.setFont("regular", "/vendor/stellarium/fonts/NotoSans-Regular.ttf"),
     stel.setFont("bold", "/vendor/stellarium/fonts/NotoSans-Bold.ttf"),
@@ -776,6 +1039,7 @@ function keepConstellationLayersEnabled(
   stel,
   constellationModeRef,
   celestialCoordinatesVisibleRef,
+  skyBodiesRef,
 ) {
   // `addDataSource` streams a sky culture after the engine has become ready.
   // That stream can overwrite the initial module settings well after the
@@ -787,6 +1051,10 @@ function keepConstellationLayersEnabled(
       configureConstellationLayers(stel.core, constellationModeRef.current);
       stel.core.lines.equatorial.visible =
         celestialCoordinatesVisibleRef.current;
+      // The names of the stars and the Sun, the Moon and the planets follow
+      // the same rule: what the person chose outlives the streamed defaults.
+      stel.core.stars.hints_visible = skyBodiesRef.current.starNames;
+      stel.core.planets.visible = skyBodiesRef.current.solarSystem;
       // `current_id` is initially selected before the culture JSON is fully
       // parsed.  Re-selecting it once the streamed data has settled makes the
       // engine rebuild its constellation objects from the 88 parsed entries.
@@ -817,6 +1085,7 @@ function configureSky(
   constellationMode,
   celestialCoordinatesVisible,
   bortleClass,
+  skyBodies,
 ) {
   const { core } = stel;
   core.observer.longitude = Number(location.longitude) * stel.D2R;
@@ -832,7 +1101,10 @@ function configureSky(
   core.atmosphere.visible = false;
   configureConstellationLayers(core, constellationMode);
   core.lines.equatorial.visible = celestialCoordinatesVisible;
-  core.stars.hints_visible = true;
+  // The names of the stars and the Bayer letters, and the Sun, the Moon and
+  // the planets with their moons, are one switch each in the engine.
+  core.stars.hints_visible = skyBodies.starNames;
+  core.planets.visible = skyBodies.solarSystem;
   // Planner targets use the same DSO catalogue for their canonical anchors,
   // but render one permanent, filterable portal marker rather than stacking a
   // second Stellarium symbol on top when its zoom heuristic decides to show.
@@ -854,7 +1126,7 @@ function addSkyData(stel, surveyUrl, locale) {
     key: "western",
   });
   core.dsos.addDataSource({ url: `${skyDataUrl}dso` });
-  core.milkyway.addDataSource({ url: milkyWaySurveyUrl });
+  core.milkyway.addDataSource({ url: `${skyDataUrl}surveys/milkyway` });
   // The DSS module is recreated with the map when its source changes between
   // the colour photographic composition and the monochrome visual layer.
   core.dss.addDataSource({ url: surveyUrl });
@@ -939,6 +1211,7 @@ export function designation(target) {
   return target.designation || target.objects?.[0] || target.title;
 }
 
+// The portal's own cutout of the target (`GET /api/v1/sky-cutout`).
 function plannerPreviewUrl(target) {
   if (target.tags?.includes("planet")) return null;
   const coordinate = target.coordinate;
@@ -950,17 +1223,13 @@ function plannerPreviewUrl(target) {
     return null;
   const size = Math.max(...(target.apparentSizeArcmin || [18, 18]));
   const fov = Math.min(2.5, Math.max(0.16, (size / 60) * 1.35));
-  const parameters = new URLSearchParams({
-    hips: "CDS/P/DSS2/color",
+  return skyCutoutAddress({
+    survey: "dss-colour",
     ra: coordinate.ra.toFixed(6),
     dec: coordinate.dec.toFixed(6),
     fov: fov.toFixed(3),
-    width: "320",
-    height: "320",
-    projection: "TAN",
-    format: "jpg",
+    size: "320",
   });
-  return `https://alasky.cds.unistra.fr/hips-image-services/hips2fits?${parameters}`;
 }
 
 export function MapTargetPreview({ target, visualMode = false }) {
@@ -1284,7 +1553,26 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
   const equipmentControlsRef = useRef(null);
   const searchButtonRef = useRef(null);
   const [status, setStatus] = useState("loading");
-  const [constellationMode, setConstellationMode] = useState("lines");
+  // What this device last chose to see of the sky (`map-display-settings.js`),
+  // read once when the map mounts.
+  const [initialDisplay] = useState(readMapDisplay);
+  const [constellationMode, setConstellationMode] = useState(
+    initialDisplay.constellations,
+  );
+  const [starNamesVisible, setStarNamesVisible] = useState(
+    initialDisplay.starNames,
+  );
+  const [solarSystemVisible, setSolarSystemVisible] = useState(
+    initialDisplay.solarSystem,
+  );
+  const skyBodiesRef = useRef({
+    starNames: starNamesVisible,
+    solarSystem: solarSystemVisible,
+  });
+  skyBodiesRef.current = {
+    starNames: starNamesVisible,
+    solarSystem: solarSystemVisible,
+  };
   const [celestialCoordinatesVisible, setCelestialCoordinatesVisible] =
     useState(false);
   const constellationModeRef = useRef(constellationMode);
@@ -1301,6 +1589,21 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
   const [extensionState, setExtensionState] = useState({});
   const [zoomDegrees, setZoomDegrees] = useState(defaultMapFovDegrees);
   const [detailedSurveyVisible, setDetailedSurveyVisible] = useState(false);
+  // Whether CTA-FRAM can be had for the wide view (`null` until known): the
+  // DSS colour's wide orders stand in for it when it cannot.
+  const [wideAvailable, setWideAvailable] = useState(
+    knownWideSurveyAvailability,
+  );
+  useEffect(() => {
+    if (wideAvailable !== null) return undefined;
+    let live = true;
+    wideSurveyAvailable().then((available) => {
+      if (live) setWideAvailable(available);
+    });
+    return () => {
+      live = false;
+    };
+  }, [wideAvailable]);
   const [internalSelectedId, setInternalSelectedId] = useState(null);
   // Declared here, ahead of every hook that reads it during render (the
   // label layout keeps it in a ref): a `const` read before its declaration
@@ -1507,6 +1810,21 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
     setControlsExpanded(false);
   };
 
+  const controlsHandleRef = useRef(null);
+
+  // Escape folds the bar, from any cell of it, and hands the focus to the
+  // handle so a keyboard walk does not lose its place in a bar that just hid.
+  // A Bortle list open inside the bar takes the key first.
+  const foldControlsOnEscape = (event) => {
+    if (event.key !== "Escape" || !controlsExpandedRef.current) return;
+    if (bortleMenuOpenRef.current) return;
+    // The key is the bar's: it must not also close the dialog around the map.
+    event.preventDefault();
+    event.stopPropagation();
+    collapseControls();
+    controlsHandleRef.current?.focus();
+  };
+
   const toggleControls = () => {
     if (controlsExpandedRef.current) collapseControls();
     else revealControls();
@@ -1694,12 +2012,22 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
   const activeSurveyUrl = plannerSurveyUrl({
     detailed: detailedSurveyVisible,
     visualMode,
+    wideAvailable: wideAvailable !== false,
   });
-  const surveyCredit = detailedSurveyVisible
+  const activeSurveyId = detailedSurveyVisible
     ? visualMode
-      ? text.detailedVisualSurveyCredit
-      : text.detailedPhotographicSurveyCredit
-    : text.wideSurveyCredit;
+      ? detailedVisualSurveyId
+      : detailedPhotographicSurveyId
+    : wideAvailable === false
+      ? detailedPhotographicSurveyId
+      : widePlannerSurveyId;
+  const surveyCredit =
+    activeSurveyId === widePlannerSurveyId
+      ? text.wideSurveyCredit
+      : activeSurveyId === detailedVisualSurveyId
+        ? text.detailedVisualSurveyCredit
+        : text.detailedPhotographicSurveyCredit;
+  const surveyKnown = wideAvailable !== null;
   targetsRef.current = targets;
   fieldRef.current = field;
   frameAngleRef.current = frameAngleDegrees;
@@ -1714,6 +2042,9 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // The engine starts once the wide survey is known, so that it is not
+    // built twice.
+    if (!surveyKnown) return;
     let active = true;
     let dispose = () => {};
     const loadingTimeout = window.setTimeout(() => {
@@ -1732,14 +2063,15 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
             if (!active) return;
             try {
               window.clearTimeout(loadingTimeout);
-              loadAccentedLatinMapFont(stel, translations);
+              loadMapFonts(stel, translations, locale);
               configureSky(
                 stel,
                 location,
                 new Date(referenceTime),
-                constellationMode,
-                celestialCoordinatesVisible,
+                constellationModeRef.current,
+                celestialCoordinatesVisibleRef.current,
                 bortleClassRef.current,
+                skyBodiesRef.current,
               );
               const previousView = viewStateRef.current;
               if (previousView?.context === skyContextKey) {
@@ -1756,6 +2088,7 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
                 stel,
                 constellationModeRef,
                 celestialCoordinatesVisibleRef,
+                skyBodiesRef,
               );
               let refreshFrame = 0;
               let lastOverlayRefresh = 0;
@@ -1958,6 +2291,7 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
     };
   }, [
     activeSurveyUrl,
+    surveyKnown,
     locale,
     location.latitude,
     location.longitude,
@@ -2026,6 +2360,14 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
   if (!tapCycleRef.current) tapCycleRef.current = createMapTapCycle();
 
   const selectAtPoint = (point, fallbackTargetId) => {
+    // While the bar is open, the first click or tap on the map only folds it
+    // and does nothing else -- no target is selected, nothing is moved. The
+    // next one acts as usual. A drag is not a click: it never gets here, so it
+    // moves the sky and leaves the bar to its own countdown.
+    if (controlsExpandedRef.current) {
+      collapseControls();
+      return;
+    }
     const found = markerCandidatesAt(point);
     // The button the browser itself picked is the fallback: a ring can be
     // clicked on a pixel the ranking does not count as inside it (its own
@@ -2286,12 +2628,28 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
 
   const cycleConstellationMode = () => {
     const stel = engineRef.current;
-    setConstellationMode((current) => {
-      const next =
-        current === "off" ? "lines" : current === "lines" ? "art" : "off";
-      if (stel) configureConstellationLayers(stel.core, next);
-      return next;
-    });
+    const current = constellationModeRef.current;
+    const next =
+      current === "off" ? "lines" : current === "lines" ? "art" : "off";
+    if (stel) configureConstellationLayers(stel.core, next);
+    setConstellationMode(next);
+    writeMapDisplay({ constellations: next });
+  };
+
+  const toggleStarNames = () => {
+    const stel = engineRef.current;
+    const next = !skyBodiesRef.current.starNames;
+    if (stel) stel.core.stars.hints_visible = next;
+    setStarNamesVisible(next);
+    writeMapDisplay({ starNames: next });
+  };
+
+  const toggleSolarSystem = () => {
+    const stel = engineRef.current;
+    const next = !skyBodiesRef.current.solarSystem;
+    if (stel) stel.core.planets.visible = next;
+    setSolarSystemVisible(next);
+    writeMapDisplay({ solarSystem: next });
   };
 
   const markerModeLabel = {
@@ -2299,6 +2657,27 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
     markersOnly: text.targetMarkersOnly,
     off: text.targetMarkersOff,
   }[targetMarkers];
+  const targetMarkersStateLabel = {
+    labeled: text.targetsLabeled,
+    markersOnly: text.targetsMarkers,
+    off: text.targetsHidden,
+  }[targetMarkers];
+  const constellationStateLabel = {
+    off: text.constellationsHidden,
+    lines: text.constellationsLines,
+    art: text.constellationsArt,
+  }[constellationMode];
+  // What a click does, said once for the tooltip and the assistive technology.
+  const constellationActionLabel =
+    text[
+      `constellation${constellationMode[0].toUpperCase()}${constellationMode.slice(1)}`
+    ];
+  const starNamesActionLabel = starNamesVisible
+    ? text.starNamesShownTooltip
+    : text.starNamesHiddenTooltip;
+  const solarSystemActionLabel = solarSystemVisible
+    ? text.solarSystemShownTooltip
+    : text.solarSystemHiddenTooltip;
 
   const cycleTargetMarkers = () =>
     setTargetMarkers((current) =>
@@ -2516,6 +2895,7 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
           />
           <div
             className={`planner-night-map-controls${controlsExpanded ? " is-expanded" : ""}`}
+            role="group"
             aria-label={text.controls}
             onWheel={zoomMapOnWheel}
             // Anything the observer actually touches inside the bar restarts
@@ -2523,8 +2903,9 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
             // the call through each of their handlers, and focus covers a
             // keyboard walk through them.
             onPointerDownCapture={revealControlsUnlessHandle}
-            onFocusCapture={revealControls}
+            onFocusCapture={revealControlsUnlessHandle}
             onKeyDownCapture={revealControlsUnlessHandle}
+            onKeyDown={foldControlsOnEscape}
           >
             <div
               className="planner-night-map-controls-group"
@@ -2534,7 +2915,7 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
                   editor gives the map something to search for. */}
               {onSearch && (
                 <button
-                  className={`is-search${searchOpen ? " is-active" : ""}`}
+                  className={`planner-night-map-row is-search${searchOpen ? " is-active" : ""}`}
                   type="button"
                   ref={searchButtonRef}
                   aria-label={message(locale, "plannerFramingSearchTitle")}
@@ -2544,71 +2925,157 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
                   disabled={status !== "ready"}
                   onClick={onSearch}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="10.5" cy="10.5" r="6" />
-                    <path d="m15 15 5.5 5.5" />
-                  </svg>
+                  <span className="planner-night-map-row-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="10.5" cy="10.5" r="6" />
+                      <path d="m15 15 5.5 5.5" />
+                    </svg>
+                  </span>
+                  <span className="planner-night-map-row-text">
+                    <span className="planner-night-map-row-name">
+                      {message(locale, "plannerFramingSearchTitle")}
+                    </span>
+                  </span>
                 </button>
               )}
+              {/* The two zoom cells share one row and carry no name: a mouse
+                  has no pinch, and the glyphs say what they do. */}
+              <div className="planner-night-map-zoom-row">
+                <button
+                  type="button"
+                  aria-label={text.zoomIn}
+                  title={text.zoomIn}
+                  onClick={() => zoom(0.68)}
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  aria-label={text.zoomOut}
+                  title={text.zoomOut}
+                  onClick={() => zoom(1.46)}
+                >
+                  −
+                </button>
+              </div>
               <button
+                className={`planner-night-map-row is-constellation-toggle is-${constellationMode}${
+                  constellationMode === "off" ? "" : " is-active"
+                }`}
                 type="button"
-                aria-label={text.zoomIn}
-                title={text.zoomIn}
-                onClick={() => zoom(0.68)}
-              >
-                +
-              </button>
-              <button
-                type="button"
-                aria-label={text.zoomOut}
-                title={text.zoomOut}
-                onClick={() => zoom(1.46)}
-              >
-                −
-              </button>
-              <button
-                className={`is-constellation-toggle is-${constellationMode}`}
-                type="button"
-                aria-label={
-                  text[
-                    `constellation${constellationMode[0].toUpperCase()}${constellationMode.slice(1)}`
-                  ]
-                }
-                title={
-                  text[
-                    `constellation${constellationMode[0].toUpperCase()}${constellationMode.slice(1)}`
-                  ]
-                }
+                aria-label={`${text.cellConstellations}, ${constellationStateLabel}`}
+                title={constellationActionLabel}
                 onClick={cycleConstellationMode}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m4 16 5-7 5 3 6-6" />
-                  <circle cx="4" cy="16" r="1.6" />
-                  <circle cx="9" cy="9" r="1.6" />
-                  <circle cx="14" cy="12" r="1.6" />
-                  <circle cx="20" cy="6" r="1.6" />
-                  {constellationMode === "off" && <path d="M4 4l16 16" />}
-                </svg>
+                <span className="planner-night-map-row-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m4 16 5-7 5 3 6-6" />
+                    <circle cx="4" cy="16" r="1.6" />
+                    <circle cx="9" cy="9" r="1.6" />
+                    <circle cx="14" cy="12" r="1.6" />
+                    <circle cx="20" cy="6" r="1.6" />
+                    {constellationMode === "off" && <path d="M4 4l16 16" />}
+                  </svg>
+                </span>
+                <span className="planner-night-map-row-text">
+                  <span className="planner-night-map-row-name">
+                    {text.cellConstellations}
+                  </span>
+                  <span className="planner-night-map-row-state">
+                    {constellationStateLabel}
+                  </span>
+                </span>
               </button>
               <button
-                className={`is-marker-toggle is-${targetMarkers}${
+                className={`planner-night-map-row is-star-names-toggle${
+                  starNamesVisible ? " is-active" : ""
+                }`}
+                type="button"
+                aria-label={`${text.cellStarNames}, ${
+                  starNamesVisible ? text.starNamesShown : text.starNamesHidden
+                }`}
+                title={starNamesActionLabel}
+                onClick={toggleStarNames}
+              >
+                <span className="planner-night-map-row-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 3.2l1.6 3.4 3.6.5-2.6 2.5.7 3.6L9 11.5l-3.3 1.7.7-3.6L3.8 7.1l3.6-.5z" />
+                    <path d="M15.5 16.5h5.5M13 20h8" />
+                  </svg>
+                </span>
+                <span className="planner-night-map-row-text">
+                  <span className="planner-night-map-row-name">
+                    {text.cellStarNames}
+                  </span>
+                  <span className="planner-night-map-row-state">
+                    {starNamesVisible
+                      ? text.starNamesShown
+                      : text.starNamesHidden}
+                  </span>
+                </span>
+              </button>
+              <button
+                className={`planner-night-map-row is-marker-toggle is-${targetMarkers}${
                   targetLabelsVisible ? " is-active" : ""
                 }`}
                 type="button"
-                aria-label={markerModeLabel}
-                aria-pressed={targetMarkersVisible}
+                aria-label={`${text.cellTargets}, ${targetMarkersStateLabel}`}
                 title={markerModeLabel}
                 onClick={cycleTargetMarkers}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M3 12s3.1-5.5 9-5.5S21 12 21 12s-3.1 5.5-9 5.5S3 12 3 12Z" />
-                  {/* The label is what the middle state drops, so the pupil
-                      goes with it and the eye -- the marker -- stays. */}
-                  {targetMarkers !== "markersOnly" && (
-                    <circle cx="12" cy="12" r="2.3" />
-                  )}
-                  {targetMarkers === "off" && <path d="m4 4 16 16" />}
-                </svg>
+                <span className="planner-night-map-row-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 12s3.1-5.5 9-5.5S21 12 21 12s-3.1 5.5-9 5.5S3 12 3 12Z" />
+                    {/* The label is what the middle state drops, so the pupil
+                        goes with it and the eye -- the marker -- stays. */}
+                    {targetMarkers !== "markersOnly" && (
+                      <circle cx="12" cy="12" r="2.3" />
+                    )}
+                    {targetMarkers === "off" && <path d="m4 4 16 16" />}
+                  </svg>
+                </span>
+                <span className="planner-night-map-row-text">
+                  <span className="planner-night-map-row-name">
+                    {text.cellTargets}
+                  </span>
+                  <span className="planner-night-map-row-state">
+                    {targetMarkersStateLabel}
+                  </span>
+                </span>
+              </button>
+              <button
+                className={`planner-night-map-row is-solar-system-toggle${
+                  solarSystemVisible ? " is-active" : ""
+                }`}
+                type="button"
+                aria-label={`${text.cellSolarSystem}, ${
+                  solarSystemVisible
+                    ? text.solarSystemShown
+                    : text.solarSystemHidden
+                }`}
+                title={solarSystemActionLabel}
+                onClick={toggleSolarSystem}
+              >
+                <span className="planner-night-map-row-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="8" cy="9" r="2.6" />
+                    <path d="M8 3.4v1.2M8 13.4v1.2M2.4 9h1.2M12.4 9h1.2M4 5l.9.9M11.1 12.1l.9.9M12 5l-.9.9M4.9 12.1L4 13" />
+                    <path
+                      d="M20.5 14.6A5.6 5.6 0 1 1 13.4 7.6a4.4 4.4 0 0 0 7.1 7z"
+                      transform="translate(0 4)"
+                    />
+                  </svg>
+                </span>
+                <span className="planner-night-map-row-text">
+                  <span className="planner-night-map-row-name">
+                    {text.cellSolarSystem}
+                  </span>
+                  <span className="planner-night-map-row-state">
+                    {solarSystemVisible
+                      ? text.solarSystemShown
+                      : text.solarSystemHidden}
+                  </span>
+                </span>
               </button>
               {controlExtensions.map((Control, index) => (
                 <Control key={index} {...extensionProps} />
@@ -2618,7 +3085,7 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
                 ref={bortleControlRef}
               >
                 <button
-                  className="is-bortle"
+                  className="planner-night-map-row is-bortle"
                   type="button"
                   aria-expanded={bortleMenuOpen}
                   aria-haspopup="listbox"
@@ -2626,11 +3093,21 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
                   title={`${text.bortlePicker} — ${bortleLabel(bortleClass)}`}
                   onClick={() => setBortleMenuOpen((open) => !open)}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" />
-                    <path d="M17.5 4.2v2.6M16.2 5.5h2.6" />
-                  </svg>
-                  <small aria-hidden="true">{bortleClass}</small>
+                  <span className="planner-night-map-row-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" />
+                      <path d="M17.5 4.2v2.6M16.2 5.5h2.6" />
+                    </svg>
+                    <small aria-hidden="true">{bortleClass}</small>
+                  </span>
+                  <span className="planner-night-map-row-text">
+                    <span className="planner-night-map-row-name">
+                      {text.cellSkyBrightness}
+                    </span>
+                    <span className="planner-night-map-row-state">
+                      {bortleLabel(bortleClass)}
+                    </span>
+                  </span>
                 </button>
                 {bortleMenuOpen && (
                   <div
@@ -2678,18 +3155,15 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
                 )}
               </div>
               <button
-                className={
-                  celestialCoordinatesVisible
-                    ? "is-active is-coordinates"
-                    : "is-coordinates"
-                }
+                className={`planner-night-map-row is-coordinates${
+                  celestialCoordinatesVisible ? " is-active" : ""
+                }`}
                 type="button"
-                aria-label={
+                aria-label={`${text.cellCoordinates}, ${
                   celestialCoordinatesVisible
-                    ? text.hideCelestialCoordinates
-                    : text.showCelestialCoordinates
-                }
-                aria-pressed={celestialCoordinatesVisible}
+                    ? text.coordinatesShown
+                    : text.coordinatesHidden
+                }`}
                 title={
                   celestialCoordinatesVisible
                     ? text.hideCelestialCoordinates
@@ -2697,45 +3171,70 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
                 }
                 onClick={toggleCelestialCoordinates}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="8" />
-                  <path d="M4 12h16M12 4c2.3 2.1 3.5 4.8 3.5 8S14.3 17.9 12 20M12 4C9.7 6.1 8.5 8.8 8.5 12s1.2 5.9 3.5 8" />
-                </svg>
+                <span className="planner-night-map-row-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8" />
+                    <path d="M4 12h16M12 4c2.3 2.1 3.5 4.8 3.5 8S14.3 17.9 12 20M12 4C9.7 6.1 8.5 8.8 8.5 12s1.2 5.9 3.5 8" />
+                  </svg>
+                </span>
+                <span className="planner-night-map-row-text">
+                  <span className="planner-night-map-row-name">
+                    {text.cellCoordinates}
+                  </span>
+                  <span className="planner-night-map-row-state">
+                    {celestialCoordinatesVisible
+                      ? text.coordinatesShown
+                      : text.coordinatesHidden}
+                  </span>
+                </span>
               </button>
-              {/* The reset is the bar's last button -- it undoes the layer
+              {/* The reset is the bar's last cell -- it undoes the layer
                   toggles and the coordinates rather than belonging among them,
                   so it comes after both. */}
               <button
-                className="is-reset"
+                className="planner-night-map-row is-reset"
                 type="button"
                 aria-label={text.resetZoom}
                 title={text.resetZoom}
                 onClick={resetZoom}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 8V4h4" />
-                  <path d="M5 4a8 8 0 1 1-1 10" />
-                </svg>
+                <span className="planner-night-map-row-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 8V4h4" />
+                    <path d="M5 4a8 8 0 1 1-1 10" />
+                  </svg>
+                </span>
+                <span className="planner-night-map-row-text">
+                  <span className="planner-night-map-row-name">
+                    {text.cellResetZoom}
+                  </span>
+                </span>
               </button>
             </div>
             {/* The field-of-view readout is also the bar's own handle -- the
                 one cell that survives the fold, and the target a click
-                reopens it on. The chevron points at where the controls unfold
-                from. */}
+                reopens it on. Open, it is the bar's last row and says what it
+                does. The chevron points at where the controls unfold from. */}
             <button
               className="planner-night-map-controls-handle"
               type="button"
+              ref={controlsHandleRef}
               aria-controls="planner-night-map-controls-group"
               aria-expanded={controlsExpanded}
-              aria-label={`${text.zoomLevel} · ${
-                controlsExpanded ? text.hideControls : text.showControls
-              }`}
+              aria-label={
+                controlsExpanded
+                  ? `${text.foldBar} · ${text.zoomLevel} ${formatMapFov(zoomDegrees, locale)}`
+                  : `${text.zoomLevel} ${formatMapFov(zoomDegrees, locale)} · ${text.showControls}`
+              }
               title={controlsExpanded ? text.hideControls : text.showControls}
               onClick={toggleControls}
             >
               <output title={text.zoomLevel}>
                 {formatMapFov(zoomDegrees, locale)}
               </output>
+              <span className="planner-night-map-controls-handle-label">
+                {text.foldBar}
+              </span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m9 7 5 5-5 5" />
               </svg>
@@ -2968,29 +3467,29 @@ export const PlannerNightSkyMap = forwardRef(function PlannerNightSkyMap(
               {status === "error" ? text.unavailable : text.loading}
             </p>
           )}
-          {/* The legend has nothing to explain once the bar it belongs to has
-              folded away, so it fades with the bar rather than floating over
-              the sky on its own -- `controlsExpanded` stays the single source
-              of truth for both. */}
-          <div
-            className={`planner-night-map-legend${controlsExpanded ? " is-visible" : ""}`}
-            aria-hidden={!controlsExpanded}
-          >
-            {["nebula", "galaxy", "cluster", "other"].map((category) => (
-              <span className={`is-${category}`} key={category}>
-                {text[category]}
-              </span>
-            ))}
-            <span className="is-in-plan">{text.selected}</span>
-          </div>
           <a
             className="planner-night-map-survey-credit"
-            href={activeSurveyUrl}
+            href={plannerSurveyCreditUrl[activeSurveyId]}
             target="_blank"
             rel="noreferrer"
           >
             {surveyCredit}
           </a>
+        </div>
+        {/* The legend has nothing to explain once the bar it belongs to has
+            folded away, so it fades with the bar rather than floating over
+            the sky on its own -- `controlsExpanded` stays the single source
+            of truth for both. */}
+        <div
+          className={`planner-night-map-legend${controlsExpanded ? " is-visible" : ""}`}
+          aria-hidden={!controlsExpanded}
+        >
+          {["nebula", "galaxy", "cluster", "other"].map((category) => (
+            <span className={`is-${category}`} key={category}>
+              {text[category]}
+            </span>
+          ))}
+          <span className="is-in-plan">{text.selected}</span>
         </div>
       </div>
       <div className="planner-night-map-footer">

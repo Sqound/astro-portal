@@ -35,7 +35,8 @@ export function createPrivateSpaceSignIn({
 }) {
   let sender = null;
   try {
-    sender = createMailSender(configuration);
+    // The queue of the e-mail in the database of this sign-in.
+    sender = createMailSender(configuration, { driver });
   } catch {
     // A sender whose settings cannot be read: no message can leave, and a
     // request for a code says the sign-in is unavailable.

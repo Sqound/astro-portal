@@ -1,3 +1,4 @@
+import { mainCaptureFirst } from "../captures/capture-series.js";
 import {
   captureMetadata,
   readMetadataInputs,
@@ -14,6 +15,7 @@ import {
   publicTarget,
 } from "../captures/public-capture-view.js";
 import { sharedCopySize } from "../captures/shared-image-size.js";
+import { turnedSize } from "../captures/public-capture-view.js";
 import { compareCaptureTags } from "../captures/capture-tags.js";
 import { arrivalRanks } from "../captures/capture-variants.js";
 import {
@@ -30,6 +32,12 @@ import {
 import { createCaptureRepository } from "../persistence/capture-repository.js";
 import { createSkySolutionRepository } from "../persistence/sky-solution-repository.js";
 import {
+  GALLERY_CORE_MODES,
+  createGalleryRepository,
+} from "../persistence/gallery-repository.js";
+import { PortalRepositoryError } from "../persistence/portal-repository-error.js";
+import { OFFERED_CORE_MODES } from "./offered-modes.js";
+import {
   PORTAL_MODES,
   PORTAL_NAME_MAX,
   PUBLIC_NAME_MAX,
@@ -40,11 +48,15 @@ import { ensureSharedCopy } from "../uploads/derived-images.js";
 import { captureSessionLiveSql } from "../persistence/capture-session-visibility.js";
 
 /**
- * The private gallery of a space (« Galerie privée » on screen, `portal`
+ * The private galleries of a space (« Galerie privée » on screen, `portal`
  * in the names of the code, the columns and the routes): its owner's
- * settings (`GET`/`PATCH /api/v1/manage/portal`), and what a viewer of its
- * random address may see (the pages `/{locale}/p/{token}`,
- * `GET /api/v1/portals/{token}` and its media).
+ * settings of its default gallery (`GET`/`PATCH /api/v1/manage/portal`),
+ * the owner's functions over all of them (`listGalleries` and the others,
+ * no route yet), and what a viewer of a gallery's random address may see
+ * (the pages `/{locale}/p/{token}`, `GET /api/v1/portals/{token}` and its
+ * media). Each gallery has its own address, mode and content
+ * (`gallery-repository.js`); the default one (« Toutes mes captures ») is
+ * the gallery of before, at the same address.
  *
  * **One gate** decides who passes, for the pages, the JSON and the media
  * alike — `resolveGalleryAccess` (and its pure core `galleryGate`), the
@@ -52,16 +64,20 @@ import { captureSessionLiveSql } from "../persistence/capture-session-visibility
  *
  * - the owner, signed in, in every mode;
  * - `link` (« Accessible à tous par son adresse »): anyone;
- * - `none` (« Partagée avec personne », the mode at creation), an unknown
- *   or replaced address → `not_found` (gate 3), one answer whichever it is.
+ * - `open` (« Ouverte sur ma page »): anyone, and the gallery then shows
+ *   only those of its captures the public gallery shows, to everyone;
+ * - `none` (« Partagée avec personne », the mode at creation), a gallery
+ *   beyond its space's limit, an unknown or replaced address → `not_found`
+ *   (gate 3), one answer whichever it is.
  *
  * A private server has one person, its owner: the gallery is for the owner,
  * and for anyone holding its address in `link`. A composition that opens
  * spaces may add a mode of its own through `extraMode` (a function that
  * answers the composition's seam, or `null`): see `createPrivateGalleryService`.
  *
- * The gallery shows every uploaded capture of the space, private and public,
- * **never one the team refused**, each with its generic tags and the owner's
+ * A gallery shows every uploaded capture of the space (`all`) or those its
+ * owner chose (`selection`), private and public, **never one the team
+ * refused**, each with its generic tags and the owner's
  * own tags (the public gallery never shows the latter), never the place, and
  * serves **no original**: a capture's thumbnail and its shared copy, the files
  * without metadata (the copy written at the first need, through
@@ -103,7 +119,8 @@ export function galleryGate({ space, viewer = null }) {
   if (!space) return { outcome: "not_found" };
   if (viewer?.tenantId && viewer.tenantId === space.tenantId)
     return { outcome: "open", role: "owner", canReport: false };
-  if (space.mode === "link")
+  // `open` (« Ouverte sur ma page »): anyone, its public captures only.
+  if (space.mode === "link" || space.mode === "open")
     return { outcome: "open", role: "visitor", canReport: true };
   return { outcome: "not_found" };
 }
@@ -141,13 +158,16 @@ export async function createPrivateGalleryService({
   // function (read at each call, so that a composition's settings can turn
   // it off) answering `null` or `{ mode, offered({ tenantId, userId }),
   // require({ tenantId, userId }), gate({ space, viewer }),
-  // firstVisit({ tenantId, viewer }) }` — the name of one more mode of the
-  // gallery, whether it is offered to a space (`available`, `locked` or
-  // `null`), the refusal of a space it is not offered to (it throws a
-  // `PrivateGalleryError`), the gate of a gallery in that mode (`null`:
-  // not found), and the first visit of a person it admitted (`{ opened,
-  // spaceCreated }`). Absent: a private server's two modes, `none` and
-  // `link`.
+  // firstVisit({ tenantId, viewer, galleryId, isDefault }), galleryLimit?({ tenantId, userId }),
+  // galleryRemoved?(transaction, { tenantId, galleryId }) }` — the name of
+  // one more mode of the gallery, whether it is offered to a space
+  // (`available`, `locked` or `null`), the refusal of a space it is not
+  // offered to (it throws a `PrivateGalleryError`), the gate of a gallery in
+  // that mode (`null`: not found; `space` names the gallery, `galleryId`
+  // and `isDefault`), the first visit of a person it admitted (`{ opened,
+  // spaceCreated }`), how many galleries a space serves (absent: no limit),
+  // and what it deletes with a gallery. Absent: a private server's modes,
+  // `none`, `link` and `open`, and no limit.
   extraMode = () => null,
   // Where the files are (`uploads/capture-store.js`).
   captureStore: givenCaptureStore = null,
@@ -167,6 +187,7 @@ export async function createPrivateGalleryService({
         .catch(() => null),
     );
   const portals = await createPortalRepository({ driver, dialect });
+  const galleries = await createGalleryRepository({ driver, dialect, now });
   const store = await createCaptureRepository({ driver, dialect });
   const skies = await createSkySolutionRepository({ driver });
   /** The composition's seam when it is on, else `null`. */
@@ -200,40 +221,99 @@ export async function createPrivateGalleryService({
   }
 
   /**
+   * What a gallery adds to the rule of every gallery, as SQL on `captures`
+   * and its parameters: a selection shows its items only; a gallery `open`
+   * (« Ouverte sur ma page ») shows only those of its captures the public
+   * gallery shows — public, not taken out after reports, of a space that is
+   * not closed (`public-gallery-repository.js`), the rest of that rule being
+   * the rule of every gallery — to everyone, its owner included. A capture
+   * that becomes private leaves the gallery `open` and stays in its
+   * selection. `gallery` absent: the default gallery's rule, every capture.
+   */
+  const galleryRule = (gallery) => {
+    const parts = [];
+    const params = [];
+    if (gallery?.content === "selection") {
+      parts.push(
+        "AND id IN (SELECT capture_id FROM gallery_items WHERE gallery_id = ? AND tenant_id = captures.tenant_id)",
+      );
+      params.push(gallery.id);
+    }
+    if (gallery?.mode === "open")
+      parts.push(`AND visibility = 'public' AND removed_from_gallery_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
+             WHERE m.tenant_id = captures.tenant_id AND m.role = 'owner'
+               AND u.disabled_at IS NOT NULL
+           )`);
+    return { sql: parts.join("\n           "), params };
+  };
+
+  /**
    * The rows of the gallery: uploaded, never refused by the team, never
    * archived (an archived capture is the owner's alone, in
-   * « Mes captures »).
+   * « Mes captures »), and what the gallery's content and mode keep.
    */
-  const shownCaptures = async (tenantId) =>
-    (
+  const shownCaptures = async (tenantId, gallery = null) => {
+    const rule = galleryRule(gallery);
+    return (
       await db.query(
         `SELECT * FROM captures
          WHERE tenant_id = ? AND status = 'uploaded' AND stage = 'finalized'
            AND archived_at IS NULL
            AND (admin_check IS NULL OR admin_check <> 'refused')
            AND ${captureSessionLiveSql()}
+           ${rule.sql}
          ORDER BY created_at DESC, id DESC`,
-        [tenantId],
+        [tenantId, ...rule.params],
       )
     ).rows;
+  };
+
+  /** How many captures a gallery's list shows (`shownCaptures`). */
+  const shownCount = async (tenantId, gallery) => {
+    const rule = galleryRule(gallery);
+    const row = (
+      await db.query(
+        `SELECT COUNT(*) AS total FROM captures
+         WHERE tenant_id = ? AND status = 'uploaded' AND stage = 'finalized'
+           AND archived_at IS NULL
+           AND (admin_check IS NULL OR admin_check <> 'refused')
+           AND ${captureSessionLiveSql()}
+           ${rule.sql}`,
+        [tenantId, ...rule.params],
+      )
+    ).rows[0];
+    return Number(row?.total || 0);
+  };
 
   /**
    * One capture the gallery shows. The owner opens it by its address even
    * while it is a draft (he sees there all that he made of it, before he
    * finalizes it); a draft stays out of the gallery's list and is never shown
-   * to a visitor.
+   * to a visitor. A capture the gallery's content or mode leaves out is not
+   * shown to anyone through this gallery.
    */
-  const shownCapture = async (tenantId, captureId, { owner = false } = {}) =>
-    (
-      await db.query(
-        `SELECT * FROM captures
+  const shownCapture = async (
+    tenantId,
+    captureId,
+    { owner = false, gallery = null } = {},
+  ) => {
+    const rule = galleryRule(gallery);
+    return (
+      (
+        await db.query(
+          `SELECT * FROM captures
          WHERE id = ? AND tenant_id = ? AND status = 'uploaded'
            ${owner ? "" : "AND stage = 'finalized'"} AND archived_at IS NULL
            AND (admin_check IS NULL OR admin_check <> 'refused')
-           AND ${captureSessionLiveSql()}`,
-        [String(captureId ?? ""), tenantId],
-      )
-    ).rows[0] || null;
+           AND ${captureSessionLiveSql()}
+           ${rule.sql}`,
+          [String(captureId ?? ""), tenantId, ...rule.params],
+        )
+      ).rows[0] || null
+    );
+  };
 
   /**
    * The variants of a shown capture the gallery shows after its main image.
@@ -320,11 +400,54 @@ export async function createPrivateGalleryService({
       captureId,
     )}${imageId ? `?imageId=${encodeURIComponent(imageId)}` : ""}`;
 
+  /**
+   * How many galleries a space may serve: the composition's limit
+   * (`galleryLimit`, at least 1), none without it.
+   */
+  async function galleryLimitOf(tenantId, userId = null) {
+    const limit = await seam()?.galleryLimit?.({ tenantId, userId });
+    return Number.isInteger(limit) && limit >= 1 ? limit : Infinity;
+  }
+
+  /**
+   * Whether a gallery is beyond its space's limit (the space has more
+   * galleries than its offer serves, after the offer stopped): the default
+   * gallery never; the others in their order of creation. Nothing is
+   * deleted: a gallery beyond the limit is served as « Partagée avec
+   * personne » and comes back with the offer.
+   */
+  async function beyondLimit(gallery, limit) {
+    if (gallery.isDefault || limit === Infinity) return false;
+    const row = (
+      await db.query(
+        `SELECT COUNT(*) AS rank FROM galleries
+         WHERE tenant_id = ? AND (is_default = 1 OR created_at < ?
+           OR (created_at = ? AND id < ?))`,
+        [gallery.tenantId, gallery.createdAt, gallery.createdAt, gallery.id],
+      )
+    ).rows[0];
+    return Number(row?.rank || 0) >= limit;
+  }
+
   /** The gate, read from the database (see `galleryGate`). */
   async function resolveGalleryAccess({ token, viewer = null }) {
-    const space = await portals.spaceByPortalToken(token);
-    if (!space) return { outcome: "not_found" };
-    const owner = viewer?.tenantId === space.tenantId;
+    const gallery = await galleries.byToken(token);
+    if (!gallery) return { outcome: "not_found" };
+    const owner = viewer?.tenantId === gallery.tenantId;
+    const suspended = await beyondLimit(
+      gallery,
+      await galleryLimitOf(gallery.tenantId),
+    );
+    // What the gate reads: the gallery, served as « Partagée avec
+    // personne » while it is beyond the limit.
+    const space = {
+      tenantId: gallery.tenantId,
+      galleryId: gallery.id,
+      isDefault: gallery.isDefault,
+      mode: suspended ? "none" : gallery.mode,
+      portalName: gallery.name,
+      publicName: gallery.publicName,
+    };
     const more = seam();
     // A mode of the composition's: its gate decides, and a gate that does
     // not know the gallery answers like an unknown address.
@@ -332,18 +455,35 @@ export async function createPrivateGalleryService({
       !owner && more && space.mode === more.mode
         ? ((await more.gate({ space, viewer })) ?? { outcome: "not_found" })
         : galleryGate({ space, viewer });
-    return gate.outcome === "open"
-      ? {
-          ...gate,
-          administrator: Boolean(viewer?.administrator) && !owner,
-          mode: gate.mode ?? (space.mode === "link" ? "link" : "none"),
-          space: {
-            tenantId: space.tenantId,
-            portalName: space.portalName,
-            publicName: space.publicName,
-          },
-        }
-      : gate;
+    if (gate.outcome !== "open") return gate;
+    // The owner's gate does not know the mode (`galleryGate` answers the
+    // core's two): the mode the space really has, the composition's one only
+    // while the composition still holds it.
+    const exactMode = async () => {
+      if (space.mode === "link" || space.mode === "open") return space.mode;
+      if (more && space.mode === more.mode) {
+        const held = await more.allowed?.(space.tenantId);
+        return held === false ? "none" : more.mode;
+      }
+      return "none";
+    };
+    return {
+      ...gate,
+      administrator: Boolean(viewer?.administrator) && !owner,
+      mode: gate.mode ?? (await exactMode()),
+      space: {
+        tenantId: space.tenantId,
+        portalName: space.portalName,
+        publicName: space.publicName,
+      },
+      // Which gallery, for the service's own reads; never in a view.
+      gallery: {
+        id: gallery.id,
+        isDefault: gallery.isDefault,
+        content: gallery.content,
+        mode: gallery.mode,
+      },
+    };
   }
 
   /**
@@ -392,6 +532,8 @@ export async function createPrivateGalleryService({
         (await more.firstVisit({
           tenantId: access.space.tenantId,
           viewer,
+          galleryId: access.gallery?.id ?? null,
+          isDefault: access.gallery?.isDefault ?? true,
         })) || {
           opened: false,
           spaceCreated: false,
@@ -462,13 +604,426 @@ export async function createPrivateGalleryService({
     };
   }
 
+  /** A repository refusal as the service's own. */
+  const asGalleryError = (error) =>
+    error instanceof PortalRepositoryError
+      ? new PrivateGalleryError(error.code, error.message, error.status)
+      : error;
+
+  const galleryNotFound = () =>
+    new PrivateGalleryError("gallery_not_found", "Gallery not found.", 404);
+
+  /**
+   * The mode visitors of a gallery are served: « Partagée avec personne »
+   * beyond the space's limit, and for a composition's mode the composition
+   * no longer holds for the space (or that no composition adds).
+   */
+  async function servedMode(gallery, suspended) {
+    if (suspended) return "none";
+    if (GALLERY_CORE_MODES.includes(gallery.mode)) return gallery.mode;
+    const more = seam();
+    if (!more || gallery.mode !== more.mode) return "none";
+    return (await more.allowed?.(gallery.tenantId)) === false
+      ? "none"
+      : gallery.mode;
+  }
+
+  /** One gallery as its owner reads it (`listGalleries`). */
+  async function ownerGallery(gallery, { origin, limit }) {
+    const suspended = await beyondLimit(gallery, limit);
+    return {
+      id: gallery.id,
+      default: gallery.isDefault,
+      name: gallery.name,
+      nameRefusedAt: gallery.nameRefusedAt,
+      content: gallery.content,
+      mode: gallery.mode,
+      servedMode: await servedMode(gallery, suspended),
+      suspended,
+      address: addressOf(origin, gallery.token),
+      captureCount: await shownCount(gallery.tenantId, gallery),
+      createdAt: gallery.createdAt,
+      updatedAt: gallery.updatedAt,
+    };
+  }
+
+  async function ownerGalleryById({ tenantId, galleryId, origin = "" }) {
+    const gallery = await galleries.get(tenantId, galleryId);
+    if (!gallery) throw galleryNotFound();
+    return await ownerGallery(gallery, {
+      origin,
+      limit: await galleryLimitOf(tenantId),
+    });
+  }
+
+  /**
+   * The checks of a mode the owner asks for a gallery: one the service
+   * knows, the composition's held by the space, and the owner's yes to the
+   * verifiers before `link` (as `update`).
+   */
+  async function requireMode({
+    tenantId,
+    userId,
+    mode,
+    from,
+    confirmVerifiers,
+  }) {
+    const more = seam();
+    const modes = [...GALLERY_CORE_MODES, ...(more ? [more.mode] : [])];
+    if (!modes.includes(mode))
+      throw new PrivateGalleryError(
+        "invalid_request",
+        `mode is ${modes.slice(0, -1).join(", ")} or ${modes.at(-1)}.`,
+      );
+    if (more && mode === more.mode) await more.require({ tenantId, userId });
+    if (mode === "link" && from !== "link" && confirmVerifiers !== true)
+      throw new PrivateGalleryError(
+        "confirmation_required",
+        "Making the gallery open to anyone with its address needs confirmVerifiers: true.",
+        409,
+      );
+    return more ? [more.mode] : [];
+  }
+
+  /** A gallery's typed name, checked against the team's words. */
+  async function checkedName(value) {
+    const name = typedName(value, PORTAL_NAME_MAX, "name");
+    const refused =
+      name && nameRefusal
+        ? await nameRefusal({ names: { portalName: name } })
+        : null;
+    if (refused)
+      throw new PrivateGalleryError(
+        "name_forbidden",
+        "This name holds a word that is refused.",
+        422,
+        { field: "name", word: refused.word },
+      );
+    return name;
+  }
+
   return {
     async close() {
+      await galleries.close?.();
       await portals.close?.();
       await store.close?.();
     },
 
     resolveGalleryAccess,
+
+    /*
+     * The galleries of a space, for their owner — internal functions, no
+     * route of their own yet (the web's screens will call them). Each
+     * answers, or throws a `PrivateGalleryError` (`gallery_not_found` 404
+     * for a gallery the space does not have, `default_gallery` 409 for
+     * what « Toutes mes captures » refuses, `gallery_limit_reached` 403,
+     * `confirmation_required` 409, `invalid_request` 400, `name_forbidden`
+     * 422, and the composition's refusal of its mode). A gallery is
+     * `{ id, default, name, nameRefusedAt, content, mode, servedMode,
+     * suspended, address, captureCount, createdAt, updatedAt }`:
+     * `servedMode` the mode a visitor is served, `suspended` a gallery
+     * beyond the space's limit (served « Partagée avec personne »),
+     * `captureCount` the captures its list shows.
+     */
+
+    /**
+     * `{ galleries, limit, canCreate }`: every gallery of the space, the
+     * default one first then by creation; `limit` the composition's (`null`
+     * without one), `canCreate` whether one more may be created.
+     */
+    async listGalleries({ tenantId, origin = "" }) {
+      const list = await galleries.list(tenantId);
+      if (!list.length)
+        throw new PrivateGalleryError(
+          "space_not_found",
+          "Space not found.",
+          404,
+        );
+      const limit = await galleryLimitOf(tenantId);
+      return {
+        galleries: await Promise.all(
+          list.map((gallery) => ownerGallery(gallery, { origin, limit })),
+        ),
+        limit: limit === Infinity ? null : limit,
+        canCreate: list.length < limit,
+      };
+    },
+
+    /** One gallery of the space, as `listGalleries` gives it. */
+    ownerGallery: ownerGalleryById,
+
+    /**
+     * A new gallery: `{ name?, content? = "selection", mode? = "none",
+     * confirmVerifiers? }`, refused beyond the space's limit. Answers it.
+     */
+    async createGallery({
+      tenantId,
+      userId = null,
+      origin = "",
+      name = null,
+      content = "selection",
+      mode = "none",
+      confirmVerifiers = false,
+    }) {
+      if (!(await galleries.ensureDefault(tenantId)))
+        throw new PrivateGalleryError(
+          "space_not_found",
+          "Space not found.",
+          404,
+        );
+      const limit = await galleryLimitOf(tenantId, userId);
+      if ((await galleries.count(tenantId)) >= limit)
+        throw new PrivateGalleryError(
+          "gallery_limit_reached",
+          "This space has as many galleries as it may.",
+          403,
+          { limit },
+        );
+      const extraModes = await requireMode({
+        tenantId,
+        userId,
+        mode,
+        from: "none",
+        confirmVerifiers,
+      });
+      try {
+        const gallery = await galleries.create(tenantId, {
+          name: await checkedName(name),
+          content,
+          mode,
+          extraModes,
+        });
+        return await ownerGallery(gallery, { origin, limit });
+      } catch (error) {
+        throw asGalleryError(error);
+      }
+    },
+
+    /**
+     * Changes a gallery: any of `{ name, content, mode }` (with
+     * `confirmVerifiers: true` to become `link`), or `{ regenerateToken:
+     * true }` alone. The default gallery starts `all` and may become a
+     * `selection`, and back. Answers
+     * the gallery.
+     */
+    async updateGallery({
+      tenantId,
+      userId = null,
+      galleryId,
+      changes,
+      origin = "",
+    }) {
+      const body = changes && typeof changes === "object" ? changes : {};
+      const gallery = await galleries.get(tenantId, galleryId);
+      if (!gallery) throw galleryNotFound();
+      try {
+        if (body.regenerateToken !== undefined) {
+          if (
+            body.regenerateToken !== true ||
+            ["name", "content", "mode"].some((key) => body[key] !== undefined)
+          )
+            throw new PrivateGalleryError(
+              "invalid_request",
+              "regenerateToken is true, and sent alone.",
+            );
+          await galleries.regenerateToken(tenantId, gallery.id);
+        } else {
+          const fields = {};
+          if (body.name !== undefined) {
+            const name = await checkedName(body.name);
+            if (name !== gallery.name) fields.name = name;
+          }
+          if (body.content !== undefined) fields.content = body.content;
+          if (body.mode !== undefined && body.mode !== gallery.mode)
+            fields.extraModes = await requireMode({
+              tenantId,
+              userId,
+              mode: (fields.mode = body.mode),
+              from: gallery.mode,
+              confirmVerifiers: body.confirmVerifiers,
+            });
+          await galleries.update(tenantId, gallery.id, fields);
+        }
+      } catch (error) {
+        throw asGalleryError(error);
+      }
+      return await ownerGalleryById({
+        tenantId,
+        galleryId: gallery.id,
+        origin,
+      });
+    },
+
+    /** Deletes a gallery (never « Toutes mes captures »); its captures stay. */
+    async deleteGallery({ tenantId, galleryId }) {
+      try {
+        // What the composition keeps about the gallery goes with it, in the
+        // same transaction (its invitations).
+        if (
+          !(await galleries.remove(tenantId, galleryId, {
+            removed: (transaction, removed) =>
+              seam()?.galleryRemoved?.(transaction, removed),
+          }))
+        )
+          throw galleryNotFound();
+      } catch (error) {
+        throw asGalleryError(error);
+      }
+      return { deleted: true, id: String(galleryId) };
+    },
+
+    /**
+     * Adds captures of the space to a gallery's selection (`captureIds`, at
+     * most 500; a capture of another space is left out), or takes them out
+     * (`removeFromGallery`). « Toutes mes captures » has no selection.
+     * Answers `{ added | removed, gallery }`.
+     */
+    async addToGallery({ tenantId, galleryId, captureIds, origin = "" }) {
+      const gallery = await galleries.get(tenantId, galleryId);
+      if (!gallery) throw galleryNotFound();
+      // « Toutes mes captures » (the default gallery, content `all`) shows
+      // every capture and has no selection to add to; once it is a selection
+      // it has one like any other.
+      if (gallery.isDefault && gallery.content !== "selection")
+        throw new PrivateGalleryError(
+          "default_gallery",
+          "« Toutes mes captures » shows every capture.",
+          409,
+        );
+      let added;
+      try {
+        added = await galleries.addCaptures(tenantId, gallery.id, captureIds);
+      } catch (error) {
+        throw asGalleryError(error);
+      }
+      return {
+        added,
+        gallery: await ownerGalleryById({ tenantId, galleryId, origin }),
+      };
+    },
+
+    async removeFromGallery({ tenantId, galleryId, captureIds, origin = "" }) {
+      const gallery = await galleries.get(tenantId, galleryId);
+      if (!gallery) throw galleryNotFound();
+      let removed;
+      try {
+        removed = await galleries.removeCaptures(
+          tenantId,
+          gallery.id,
+          captureIds,
+        );
+      } catch (error) {
+        throw asGalleryError(error);
+      }
+      return {
+        removed,
+        gallery: await ownerGalleryById({ tenantId, galleryId, origin }),
+      };
+    },
+
+    /**
+     * The galleries a capture of the space is in: `{ all, selections }` —
+     * the galleries that show every capture, and those whose selection
+     * holds it (`{ id, name }` each, in the order of the list).
+     */
+    async galleriesOfCapture({ tenantId, captureId }) {
+      const list = await galleries.list(tenantId);
+      const chosen = new Set(
+        await galleries.galleryIdsOfCapture(tenantId, captureId),
+      );
+      const entry = (gallery) => ({
+        id: gallery.id,
+        default: gallery.isDefault,
+        name: gallery.name,
+      });
+      return {
+        all: list.filter((gallery) => gallery.content === "all").map(entry),
+        selections: list
+          .filter(
+            (gallery) =>
+              gallery.content === "selection" && chosen.has(gallery.id),
+          )
+          .map(entry),
+      };
+    },
+
+    /** The captures of a gallery's selection, in their order. */
+    async selectionOf({ tenantId, galleryId }) {
+      const gallery = await galleries.get(tenantId, galleryId);
+      if (!gallery) throw galleryNotFound();
+      return await galleries.captureIds(tenantId, gallery.id);
+    },
+
+    /**
+     * The modes the owner may give one gallery, each `available` or
+     * `locked`: the core's offered ones (`OFFERED_CORE_MODES`: `none` and
+     * `link`, « Ouverte sur ma page » waits for the public page) everywhere,
+     * and the mode a composition adds on « Toutes mes captures » only — the
+     * screens invite to the default gallery alone. A gallery whose mode is
+     * no longer offered keeps it (it is served as `servedMode` says).
+     */
+    async galleryModes({ tenantId, userId = null, isDefault }) {
+      const modes = Object.fromEntries(
+        OFFERED_CORE_MODES.map((mode) => [mode, MODE_AVAILABLE]),
+      );
+      const more = seam();
+      if (more && isDefault) {
+        const offered = await more.offered({ tenantId, userId });
+        if (offered) modes[more.mode] = offered;
+      }
+      return modes;
+    },
+
+    /**
+     * The galleries a capture of the space is chosen in, set at once
+     * (« Ajouter à une galerie » from the capture's page): `galleryIds` the
+     * selections that hold it afterwards, every other selection of the space
+     * leaves it out. « Toutes mes captures » and every gallery of `all`
+     * hold every capture and are not named. Answers `galleriesOfCapture`.
+     */
+    async setCaptureGalleries({ tenantId, captureId, galleryIds }) {
+      if (!Array.isArray(galleryIds) || galleryIds.length > 500)
+        throw new PrivateGalleryError(
+          "invalid_request",
+          "galleryIds is a list of 500 gallery ids at most.",
+          400,
+          { field: "galleryIds" },
+        );
+      const owned = (
+        await db.query(
+          "SELECT id FROM captures WHERE id = ? AND tenant_id = ?",
+          [String(captureId ?? ""), tenantId],
+        )
+      ).rows[0];
+      if (!owned)
+        throw new PrivateGalleryError(
+          "capture_not_found",
+          "Capture not found.",
+          404,
+        );
+      const list = await galleries.list(tenantId);
+      const selections = list.filter(
+        (gallery) => gallery.content === "selection",
+      );
+      const wanted = new Set(galleryIds.map(String));
+      for (const id of wanted)
+        if (!selections.some((gallery) => gallery.id === id))
+          throw galleryNotFound();
+      const before = new Set(
+        await galleries.galleryIdsOfCapture(tenantId, owned.id),
+      );
+      try {
+        for (const gallery of selections) {
+          if (wanted.has(gallery.id) && !before.has(gallery.id))
+            await galleries.addCaptures(tenantId, gallery.id, [owned.id]);
+          if (!wanted.has(gallery.id) && before.has(gallery.id))
+            await galleries.removeCaptures(tenantId, gallery.id, [owned.id]);
+        }
+      } catch (error) {
+        throw asGalleryError(error);
+      }
+      return await this.galleriesOfCapture({ tenantId, captureId: owned.id });
+    },
 
     /**
      * `GET /api/v1/manage/portal`: the gallery of the web session's space —
@@ -588,7 +1143,9 @@ export async function createPrivateGalleryService({
     async reportableCapture({ token, captureId, viewer = null }) {
       const access = await resolveGalleryAccess({ token, viewer });
       if (access.outcome !== "open" || !access.canReport) return null;
-      const capture = await shownCapture(access.space.tenantId, captureId);
+      const capture = await shownCapture(access.space.tenantId, captureId, {
+        gallery: access.gallery,
+      });
       return capture
         ? {
             tenantId: access.space.tenantId,
@@ -600,8 +1157,9 @@ export async function createPrivateGalleryService({
 
     /**
      * The gallery a viewer opens: `{ access }` — the gate's answer — and,
-     * when it is `open`, `view`: its name, the owner's public name, and every
-     * capture shown, newest first; `arrival: "created"` at the first visit
+     * when it is `open`, `view`: its name, the owner's public name, the
+     * viewer's `audience` (`role`, and the exact `mode` for the owner only),
+     * and every capture shown, newest first; `arrival: "created"` at the first visit
      * of a person the composition's gate admitted whose space was created
      * for it.
      */
@@ -612,7 +1170,9 @@ export async function createPrivateGalleryService({
       const first = await visit(access, viewer);
       const captures = [];
       const tags = await store.tagsByCapture(tenantId);
-      for (const capture of await shownCaptures(tenantId))
+      for (const capture of mainCaptureFirst(
+        await shownCaptures(tenantId, access.gallery),
+      ))
         captures.push(
           await item(tenantId, capture, locale, tags.get(capture.id) ?? []),
         );
@@ -621,6 +1181,14 @@ export async function createPrivateGalleryService({
         view: {
           portalName: access.space.portalName,
           publicName: access.space.publicName,
+          // Who looks, for the line under the title: the owner learns the
+          // exact mode of their gallery; a visitor by the address or an
+          // invited person learns the role, which says why they see it, and
+          // nothing of the mode, the list of the invited or the owner.
+          audience: {
+            role: access.role,
+            mode: access.role === "owner" ? access.mode : null,
+          },
           captures,
           arrival: first.opened && first.spaceCreated ? "created" : null,
           // The filter bar: the generic tags present, in the public
@@ -646,9 +1214,15 @@ export async function createPrivateGalleryService({
       if (access.outcome !== "open") return { access };
       const { tenantId } = access.space;
       const owner = access.role === "owner";
-      const capture = await shownCapture(tenantId, captureId, { owner });
+      const capture = await shownCapture(tenantId, captureId, {
+        owner,
+        gallery: access.gallery,
+      });
       if (!capture) return { access: { outcome: "not_found" } };
       await visit(access, viewer);
+      const turn = [90, 180, 270].includes(Number(capture.orientation))
+        ? Number(capture.orientation)
+        : 0;
       await logAdministratorLook(access, viewer, capture);
       const context = await readCaptureContext(db, tenantId, capture, {
         withEquipmentItems: true,
@@ -708,13 +1282,20 @@ export async function createPrivateGalleryService({
               nightMonth:
                 nightMonth(detail.night) ?? nightMonth(capture.created_at),
             }),
-            image: await sharedCopySize({
-              sharedCopy,
-              captureStore: files(),
-              tenantId,
-              sha256: capture.sha256,
-              originalName: capture.original_name,
-            }),
+            image: turnedSize(
+              await sharedCopySize({
+                sharedCopy,
+                captureStore: files(),
+                tenantId,
+                sha256: capture.sha256,
+                originalName: capture.original_name,
+              }),
+              turn,
+            ),
+            // The quarter turns the images are shown with, the viewer
+            // turns the sky annotations the same way; absent while the
+            // capture is not turned.
+            ...(turn ? { orientation: turn } : {}),
             // The generic tags (the French keys, translated by the page) and
             // the owner's own, as the gallery's grid carries them.
             ...tags,
@@ -776,10 +1357,13 @@ export async function createPrivateGalleryService({
                       alternative.width > 0 &&
                       Number.isInteger(alternative.height) &&
                       alternative.height > 0
-                        ? {
-                            width: alternative.width,
-                            height: alternative.height,
-                          }
+                        ? turnedSize(
+                            {
+                              width: alternative.width,
+                              height: alternative.height,
+                            },
+                            turn,
+                          )
                         : null,
                     title: alternative.title,
                     description: alternative.description,
@@ -811,7 +1395,10 @@ export async function createPrivateGalleryService({
       if (access.outcome !== "open") return null;
       const { tenantId } = access.space;
       const owner = access.role === "owner";
-      const shown = await shownCapture(tenantId, captureId, { owner });
+      const shown = await shownCapture(tenantId, captureId, {
+        owner,
+        gallery: access.gallery,
+      });
       if (!shown) return null;
       const images = await namedImages(tenantId, shown.id);
       const image = imageId
@@ -851,7 +1438,10 @@ export async function createPrivateGalleryService({
       if (access.outcome !== "open") return null;
       const { tenantId } = access.space;
       const owner = access.role === "owner";
-      const shown = await shownCapture(tenantId, captureId, { owner });
+      const shown = await shownCapture(tenantId, captureId, {
+        owner,
+        gallery: access.gallery,
+      });
       if (!shown) return null;
       // A variant the gallery shows (`imageId`), all of them for the owner.
       let capture = shown;
@@ -897,7 +1487,14 @@ export async function createPrivateGalleryService({
       }
       if (!file) return null;
       await logAdministratorLook(access, viewer, capture);
-      return { ...file, tenantId, sha256: capture.sha256 };
+      return {
+        ...file,
+        tenantId,
+        sha256: capture.sha256,
+        orientation: [90, 180, 270].includes(Number(shown.orientation))
+          ? Number(shown.orientation)
+          : 0,
+      };
     },
   };
 }

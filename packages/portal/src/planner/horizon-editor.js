@@ -11,6 +11,7 @@ import {
   horizonMaskPointCount,
   horizonMaskStep,
   normaliseHorizonMask,
+  surveyProvenance,
 } from "./horizon-mask.js";
 import { plannerFlowMessage } from "./flow-messages.js";
 
@@ -111,9 +112,22 @@ export function horizonEditorAltitudeAt(local, projection) {
     : 90 - local.y;
 }
 
+// A point moved by hand: its altitude, surveyed at `at` (`surveyedAt`), by
+// hand (`surveyMethod`: `manual`) and sure (a quality it carried from an
+// earlier survey is dropped, and so is `atLeast`: the hand says the line).
+function handSurveyedPoint(point, altitude, at) {
+  const { surveyQuality: _quality, atLeast: _atLeast, ...rest } = point;
+  return {
+    ...rest,
+    altitude,
+    surveyedAt: at.toISOString(),
+    surveyMethod: "manual",
+  };
+}
+
 // The mask with one point at a new altitude, a whole degree between 0° and
 // 90°; the other points are left exactly as they were. The point moved by
-// hand is surveyed at `at` (`surveyedAt`).
+// hand is surveyed at `at` (`surveyedAt`), by hand.
 export function withHorizonPointAltitude(
   mask,
   index,
@@ -125,9 +139,7 @@ export function withHorizonPointAltitude(
   return {
     ...draft,
     points: draft.points.map((point, position) =>
-      position === index
-        ? { ...point, altitude: value, surveyedAt: at.toISOString() }
-        : point,
+      position === index ? handSurveyedPoint(point, value, at) : point,
     ),
   };
 }
@@ -334,11 +346,7 @@ export function withHorizonPointAltitudes(mask, updates, at = new Date()) {
     ...draft,
     points: draft.points.map((point, position) =>
       byIndex.has(position)
-        ? {
-            ...point,
-            altitude: byIndex.get(position),
-            surveyedAt: at.toISOString(),
-          }
+        ? handSurveyedPoint(point, byIndex.get(position), at)
         : point,
     ),
   };
@@ -363,20 +371,30 @@ const crownArc = (startDegrees, sweepDegrees) => {
 };
 
 // One entry per point of the profile: whether its 10° sector (centred on its
-// azimuth) was surveyed, and the SVG paths that draw it on the crown -- one
-// arc a hair short of the sector when surveyed, three dashes when it is to
-// survey. It turns with the map (`rotation`).
+// azimuth) was surveyed, its `state` (`sure`, `uncertain` — the arc hatched
+// in short strokes — or `to-survey`) and the SVG paths that draw it on the
+// crown -- one arc a hair short of the sector when sure, five short strokes
+// when uncertain, three dashes when it is to survey (never surveyed, or
+// flagged so). It turns with the map (`rotation`).
 export function horizonEditorCrownSegments(points, rotation = 0) {
   return points.map((point, index) => {
-    const surveyed = typeof point?.surveyedAt === "string";
+    const dated = typeof point?.surveyedAt === "string";
+    const quality = surveyProvenance(point).quality;
+    const state = !dated || quality === "to-survey" ? "to-survey" : quality;
     const start =
       (Number(point?.azimuth) || 0) - 5 + Number(rotation || 0) - 90;
     return {
       index,
-      surveyed,
-      paths: surveyed
-        ? [crownArc(start + 0.6, 8.8)]
-        : [0, 1, 2].map((dash) => crownArc(start + 0.8 + dash * 3.2, 1.8)),
+      surveyed: state !== "to-survey",
+      state,
+      paths:
+        state === "sure"
+          ? [crownArc(start + 0.6, 8.8)]
+          : state === "uncertain"
+            ? [0, 1, 2, 3, 4].map((stroke) =>
+                crownArc(start + 0.7 + stroke * 1.9, 1.1),
+              )
+            : [0, 1, 2].map((dash) => crownArc(start + 0.8 + dash * 3.2, 1.8)),
     };
   });
 }
@@ -385,7 +403,11 @@ export function horizonEditorCrownSegments(points, rotation = 0) {
 // the place's time zone when it is known), « À relever » otherwise.
 export function horizonEditorSurveyedLabel(point, locale, timeZone) {
   const at = point?.surveyedAt ? new Date(point.surveyedAt) : null;
-  if (!at || Number.isNaN(at.getTime()))
+  if (
+    !at ||
+    Number.isNaN(at.getTime()) ||
+    surveyProvenance(point).quality === "to-survey"
+  )
     return plannerFlowMessage(locale, "horizonToSurvey");
   const options = { day: "numeric", month: "long", year: "numeric" };
   let date;
@@ -397,8 +419,11 @@ export function horizonEditorSurveyedLabel(point, locale, timeZone) {
   } catch {
     date = new Intl.DateTimeFormat(locale, options).format(at);
   }
-  return plannerFlowMessage(locale, "horizonSurveyedOn").replace(
+  const line = plannerFlowMessage(locale, "horizonSurveyedOn").replace(
     "{date}",
     locale === "fr" ? date.replace(/ (?=\S+ \d{4}$)/, "\u00a0") : date,
   );
+  return surveyProvenance(point).quality === "uncertain"
+    ? `${line} · ${plannerFlowMessage(locale, "horizonUncertain")}`
+    : line;
 }

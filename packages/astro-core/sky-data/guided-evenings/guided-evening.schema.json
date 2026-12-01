@@ -50,6 +50,10 @@
       "minimum": 10,
       "maximum": 240
     },
+    "keepOrder": {
+      "description": "Every step starts from the one before (a hop from star to star): the app never moves a step, even one too low tonight (CIBLES-PROPOSEES-CODE-01). Absent: false.",
+      "type": "boolean"
+    },
     "hemispheres": {
       "type": "array",
       "minItems": 1,
@@ -136,6 +140,10 @@
         "anchor": {
           "description": "lookAround only: the constellation (IAU abbreviation) the map opens on.",
           "type": "string"
+        },
+        "withPrevious": {
+          "description": "The step's text starts from the step just before it (« Juste à côté », « le second amas »): the app never separates the two when it moves the steps too low tonight to the end (CIBLES-PROPOSEES-CODE-01). Absent: false.",
+          "type": "boolean"
         }
       },
       "allOf": [
@@ -204,13 +212,13 @@
       }
     },
     "genericText": {
-      "description": "A text of a computed step; its key is <evening>.<id>. A lead text is one sentence, a body text two or three.",
+      "description": "A text of a computed step; its key is <evening>.<id>. A lead text is one sentence, a body text two or three. A smartTelescope text (GUIDED-SMART-UI-01) repeats the conditions of a body text and is read in its place when the evening is walked with a smart telescope, in a language that has it.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "slot", "when"],
       "properties": {
-        "id": { "type": "string", "pattern": "^(lead|body)-[a-z0-9-]+$" },
-        "slot": { "enum": ["lead", "body"] },
+        "id": { "type": "string", "pattern": "^(lead|body|smart)-[a-z0-9-]+$" },
+        "slot": { "enum": ["lead", "body", "smartTelescope"] },
         "when": {
           "description": "Every condition must hold; an empty object always holds.",
           "type": "object",

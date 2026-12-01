@@ -1,0 +1,55 @@
+{
+  "source": "RC3, de Vaucouleurs, de Vaucouleurs, Corwin, Buta, Paturel & Fouque 1991 (VizieR VII/155): median of the total (B-V)_T of the galaxies of each Hubble stage range, with their MAD sigma",
+  "sourceSha256": "e4a21250d3d10258bbf7446bca79b296be6077f39a939080bf74ab61469b5c25",
+  "records": 23011,
+  "classes": [
+    {
+      "key": "E",
+      "stageFrom": -9,
+      "stageTo": -3,
+      "n": 451,
+      "median": 0.99,
+      "sigma": 0.07
+    },
+    {
+      "key": "S0",
+      "stageFrom": -3,
+      "stageTo": 0.5,
+      "n": 774,
+      "median": 0.96,
+      "sigma": 0.09
+    },
+    {
+      "key": "Sa",
+      "stageFrom": 0.5,
+      "stageTo": 2.5,
+      "n": 321,
+      "median": 0.86,
+      "sigma": 0.12
+    },
+    {
+      "key": "Sb",
+      "stageFrom": 2.5,
+      "stageTo": 4.5,
+      "n": 580,
+      "median": 0.73,
+      "sigma": 0.13
+    },
+    {
+      "key": "Sc",
+      "stageFrom": 4.5,
+      "stageTo": 6.5,
+      "n": 490,
+      "median": 0.62,
+      "sigma": 0.13
+    },
+    {
+      "key": "Sd-Irr",
+      "stageFrom": 6.5,
+      "stageTo": 12,
+      "n": 379,
+      "median": 0.49,
+      "sigma": 0.12
+    }
+  ]
+}
