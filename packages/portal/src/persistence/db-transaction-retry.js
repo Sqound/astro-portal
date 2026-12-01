@@ -24,13 +24,10 @@ const SQLITE_NESTED_TRANSACTION_MESSAGE =
  * a no-op; concurrency there is instead resolved by ordinary row-lock
  * blocking on the claim UPDATE inside the transaction itself.
  *
- * This is a narrow, local mitigation scoped to the debriefing routes this
- * task adds a hard concurrency guarantee for (the debriefing decision, a
- * supplement decision). It does not change sqlite-driver.ts itself — every
- * OTHER repository in this codebase still calls `driver.transaction()` the
- * same unprotected way and remains equally exposed to this race under real
- * concurrent load on SQLite; that is a pre-existing, wider gap and is
- * flagged separately rather than fixed here.
+ * SqliteDriver now lines up transactions opened at the same time (it only
+ * refuses one opened from inside the running transaction), so this wrapper
+ * no longer sees the message from concurrent requests; it is kept for the
+ * callers that already use it.
  */
 export async function retryOnSqliteNestedTransaction(
   thunk,

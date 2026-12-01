@@ -1,11 +1,18 @@
 import { createEquipmentReader } from "../persistence/equipment-reader.js";
 import { createFramingResourceRepository } from "../persistence/framing-repository.js";
+import { createGalleryRepository } from "../persistence/gallery-repository.js";
 import { debriefRecordForPlanRow } from "../persistence/debrief-repository.js";
 import { parseLayer, replacedByMap } from "../journal/session-rework-layer.js";
 import {
   eventResourceForRow,
   sessionResourceForRow,
 } from "../persistence/observation-session-repository.js";
+import { nightOf } from "../api/night-resources.js";
+import {
+  stepResourceForRow,
+  stepRowsFor,
+} from "../persistence/night-repository.js";
+import { planRowFor } from "../persistence/planner-state-repository.js";
 import { derivedFieldsForRows } from "../persistence/session-derived.js";
 import { listLivePlaces } from "../persistence/place-repository.js";
 import { createPlaceSkyMeasureRepository } from "../persistence/place-sky-measure-repository.js";
@@ -23,6 +30,7 @@ import {
   dataExportFilename,
 } from "./rules.js";
 import { ZIP_END_SIZE, zipArchive, zipEntrySize } from "./zip.js";
+import { nightImageResource } from "../sessions/night-images.js";
 
 /**
  * « Exporter mes données » on the service: what one space holds, gathered
@@ -30,7 +38,9 @@ import { ZIP_END_SIZE, zipArchive, zipEntrySize } from "./zip.js";
  * counted for `GET /v1/data-export/summary` and written as the ZIP of
  * `GET /v1/data-export`. Only the space of the credential is ever read:
  * every query is bounded by its `tenantId`. The gallery's images and the
- * capture records stay in the space.
+ * capture records stay in the space; the private galleries are there by
+ * their names, contents, modes, dates and chosen captures, never by their
+ * address.
  */
 
 /** The service's UTC date, when the browser sent none. */
@@ -57,6 +67,7 @@ export async function createDataExportService({
     driver,
     dialect,
   });
+  const galleries = await createGalleryRepository({ driver, dialect });
 
   async function journal(tenantId) {
     const sessionRows = (
@@ -67,6 +78,31 @@ export async function createDataExportService({
     ).rows;
     const sessions = [];
     const derived = await derivedFieldsForRows(driver, tenantId, sessionRows);
+    // The photos and sketches of the nights: their list (kind, caption, time,
+    // order, size), never their bytes, which stay in the space like the
+    // images of the captures.
+    const nightImages = new Map();
+    for (const image of (
+      await driver.query(
+        `SELECT * FROM session_images WHERE tenant_id = ?
+         ORDER BY session_id, position, created_at, id`,
+        [tenantId],
+      )
+    ).rows.map(nightImageResource)) {
+      const held = nightImages.get(image.sessionId) ?? [];
+      held.push({
+        id: image.id,
+        kind: image.kind,
+        caption: image.caption,
+        takenAt: image.takenAt,
+        position: image.position,
+        contentType: image.contentType,
+        byteSize: image.byteSize,
+        width: image.width,
+        height: image.height,
+      });
+      nightImages.set(image.sessionId, held);
+    }
     for (const row of sessionRows) {
       const layer = parseLayer(row.rework_json);
       // A signal a rework replaced stays in the export (the log is never
@@ -98,9 +134,19 @@ export async function createDataExportService({
       // The log stays as it was recorded; the rework is given beside it, as
       // the correction layer it is, with the outcome and the origin the
       // session resource already carries.
+      // The night's own fields (title, hours, place, equipment, targets, note,
+      // each with its source) and its steps travel with the session
+      // (JOURNAL-COMPLET-CODE-03): the `condition` events carry the wind and
+      // the dew, the debriefings carry « À refaire ».
+      const plan = row.plan_id
+        ? await planRowFor(driver, tenantId, row.plan_id)
+        : null;
       sessions.push({
         ...sessionResourceForRow(row, derived.get(row.id)),
+        night: nightOf(row, plan),
+        steps: (await stepRowsFor(driver, row.id)).map(stepResourceForRow),
         events,
+        ...(nightImages.has(row.id) ? { images: nightImages.get(row.id) } : {}),
         ...(Number(row.rework_revision || 0) > 0
           ? {
               rework: {
@@ -174,6 +220,7 @@ export async function createDataExportService({
       sessions,
       debriefs,
       skyMeasurements: (await skyMeasures.list({ tenantId })).places,
+      galleries: await galleries.exportOf(tenantId),
     };
   }
 
@@ -190,7 +237,22 @@ export async function createDataExportService({
 
   return {
     /**
-     * The counts of the six boxes and what each adds to the ZIP (its entry,
+     * The galleries' box alone, as its file in the ZIP holds it
+     * (`GET /v1/data-export/galleries`): what an application adds to the
+     * file it makes from what the phone holds, the phone keeping no copy
+     * of the galleries.
+     */
+    async galleries({ tenantId }) {
+      return {
+        formatVersion: DATA_EXPORT_FORMAT_VERSION,
+        part: "galleries",
+        exportedAt: now().toISOString(),
+        galleries: await galleries.exportOf(tenantId),
+      };
+    },
+
+    /**
+     * The counts of the seven boxes and what each adds to the ZIP (its entry,
      * deflated), plus what every archive carries anyway (the README and
      * the end record): the « environ » of the file line.
      */

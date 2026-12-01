@@ -5,9 +5,11 @@ import test from "node:test";
 import {
   duplicatesOfPlace,
   foldPlaceName,
+  nearbyPlacesOf,
   placeDuplicateMetres,
   placeDuplicates,
   placeKindOf,
+  placeNearbyMetres,
 } from "planner/places-rules.js";
 
 const fixture = JSON.parse(
@@ -22,6 +24,7 @@ const fixture = JSON.parse(
 
 test("the threshold is the fixture's", () => {
   assert.equal(placeDuplicateMetres, fixture.rule.thresholdMetres);
+  assert.equal(placeNearbyMetres, fixture.rule.nearbyMetres);
 });
 
 for (const entry of fixture.cases) {
@@ -35,6 +38,7 @@ for (const entry of fixture.cases) {
     const result = placeDuplicates(places);
     assert.deepEqual(result.duplicates, entry.duplicates);
     assert.deepEqual(result.flagged, entry.flagged);
+    assert.deepEqual(result.nearby, entry.nearby);
   });
 }
 
@@ -59,6 +63,26 @@ test("the duplicates of one place name the other place and the distance", () => 
   );
   assert.deepEqual(duplicatesOfPlace(a, [a]), []);
   assert.deepEqual(duplicatesOfPlace(c, []), []);
+});
+
+test("the places to merge with one place: the nearest first, never a far homonym", () => {
+  const three = fixture.cases.find((entry) => entry.id === "three-within-20-m");
+  const [a, b, c, d] = three.places;
+  assert.deepEqual(
+    nearbyPlacesOf(c, three.places).map((pair) => [
+      pair.other.id,
+      pair.distanceMetres,
+    ]),
+    [
+      ["b", 7],
+      ["a", 15],
+    ],
+  );
+  assert.deepEqual(nearbyPlacesOf(d, three.places), []);
+  const far = fixture.cases.find(
+    (entry) => entry.id === "same-name-far-not-to-merge",
+  );
+  assert.deepEqual(nearbyPlacesOf(far.places[0], far.places), []);
 });
 
 test("a place being created is compared with the others like a saved one", () => {

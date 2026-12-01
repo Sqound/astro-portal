@@ -469,7 +469,7 @@ export const targetSelectionRows: readonly (readonly [
 ];
 
 /** The version of the corrections (`target-corrections.json`). */
-export const targetCorrectionsVersion = "2026-11-corrections-v1";
+export const targetCorrectionsVersion = "2026-11-corrections-v4";
 
 /** The fields each correction gives a source record (`target-corrections.json`). */
 export const targetCorrectionRows: readonly {
@@ -485,7 +485,7 @@ export const targetCorrectionRows: readonly {
   {
     id: "openngc-ngc2244",
     designation: "NGC 2244",
-    set: { typeKey: "Amas ouvert" },
+    set: { typeKey: "Amas ouvert", magnitude: 4.8 },
   },
   {
     id: "openngc-ic2118",
@@ -523,6 +523,7 @@ export const targetCorrectionRows: readonly {
     set: { commonNames: ["Flame Nebula"] },
   },
   { id: "openngc-ngc0253", designation: "NGC 253", set: { magnitude: 7.6 } },
+  { id: "openngc-ngc4755", designation: "NGC 4755", set: { magnitude: 4.2 } },
   { id: "openngc-ngc4945", designation: "NGC 4945", set: { magnitude: 9.3 } },
   {
     id: "openngc-m102",
@@ -535,5 +536,15 @@ export const targetCorrectionRows: readonly {
       apparentSizeArcmin: [6.31, 2.72],
       magnitude: 9.89,
     },
+  },
+  {
+    id: "openngc-ic0349",
+    designation: "IC 349",
+    set: { apparentSizeArcmin: null },
+  },
+  {
+    id: "openngc-ngc6818",
+    designation: "NGC 6818",
+    set: { apparentSizeArcmin: [0.3, 0.3] },
   },
 ];

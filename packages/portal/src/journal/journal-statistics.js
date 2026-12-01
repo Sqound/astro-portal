@@ -14,6 +14,9 @@
 // - A **night** of a target (or of an instrument) is a confirmed night that
 //   acquired something of it: a target removed at the debriefing, or one with
 //   no time acquired, is not a night of it.
+// - A **night** is counted once, by (local date, place): two plans of the
+//   same evening (NIGHT-SEQ-4) are one night. Its outcome is the last plan's;
+//   its total, the sum of its plans'.
 // - **Best** is the longest integration; on a tie the sharper measured night
 //   (the lowest FWHM), then the most recent.
 // - A filter the debriefing did not write is « Filtre non renseigné » (`null`
@@ -37,6 +40,40 @@ export const isConfirmed = (line) =>
   line.sessionId !== null &&
   line.sessionId !== undefined &&
   line.state !== "to_debrief";
+
+/** The night a line belongs to: its local date and its place. */
+export const nightKeyOf = (line) =>
+  `${line.eveningDate}|${text(line.placeName) ?? ""}`;
+
+const startOf = (line) => line.startedAt ?? "";
+
+/** Plans of a night in the order they were carried out (a line with no start first). */
+const chronological = (a, b) =>
+  compareText(startOf(a), startOf(b)) ||
+  compareText(a.sessionId ?? a.planId ?? "", b.sessionId ?? b.planId ?? "");
+
+/**
+ * The confirmed nights of `lines`: `{ key, eveningDate, lines, last }`, the
+ * plans of a night in order, `last` the one carried out last.
+ */
+function confirmedNights(lines) {
+  const byKey = new Map();
+  for (const line of lines) {
+    if (!isConfirmed(line)) continue;
+    const key = nightKeyOf(line);
+    const night = byKey.get(key) ?? {
+      key,
+      eveningDate: line.eveningDate,
+      lines: [],
+    };
+    night.lines.push(line);
+    byKey.set(key, night);
+  }
+  return [...byKey.values()].map((night) => {
+    night.lines.sort(chronological);
+    return { ...night, last: night.lines[night.lines.length - 1] };
+  });
+}
 
 /** The `{ line, target, seconds }` of every target a confirmed night acquired time of. */
 function targetNights(lines) {
@@ -123,31 +160,49 @@ function monthsOf(lines, year) {
   return months;
 }
 
-/** The label of the target that took the most of a night. */
-function mainTargetOf(line) {
+/** The label of the target that took the most of a night (all its plans). */
+function mainTargetOf(lines) {
+  const totals = new Map();
+  for (const line of lines)
+    for (const target of line.targets ?? []) {
+      if (target.state === "removed") continue;
+      const acquired = seconds(target.acquiredSeconds);
+      if (acquired <= 0) continue;
+      const row = totals.get(target.targetId) ?? { target, acquired: 0 };
+      row.acquired += acquired;
+      totals.set(target.targetId, row);
+    }
   let best = null;
-  for (const target of line.targets ?? []) {
-    if (target.state === "removed") continue;
-    const acquired = seconds(target.acquiredSeconds);
-    if (acquired <= 0) continue;
+  for (const row of totals.values())
     if (
       best === null ||
-      acquired > best.acquired ||
-      (acquired === best.acquired &&
-        compareText(target.targetId, best.target.targetId) < 0)
+      row.acquired > best.acquired ||
+      (row.acquired === best.acquired &&
+        compareText(row.target.targetId, best.target.targetId) < 0)
     )
-      best = { target, acquired };
-  }
+      best = row;
   return best ? (text(best.target.label) ?? best.target.targetId) : null;
 }
 
+/** The best night: a night is the sum of its plans; its line is the plan that gave the most. */
 function bestNightOf(lines) {
   let best = null;
-  for (const line of lines) {
-    if (!isConfirmed(line)) continue;
-    const night = { line, seconds: seconds(line.acquiredSeconds) };
-    if (night.seconds > 0 && (best === null || better(night, best)))
-      best = night;
+  for (const night of confirmedNights(lines)) {
+    const main = night.lines.reduce((top, line) =>
+      better(
+        { line, seconds: seconds(line.acquiredSeconds) },
+        { line: top, seconds: seconds(top.acquiredSeconds) },
+      )
+        ? line
+        : top,
+    );
+    const total = night.lines.reduce(
+      (sum, line) => sum + seconds(line.acquiredSeconds),
+      0,
+    );
+    const candidate = { line: main, seconds: total, night };
+    if (total > 0 && (best === null || better(candidate, best)))
+      best = candidate;
   }
   return best
     ? {
@@ -155,7 +210,7 @@ function bestNightOf(lines) {
         planId: best.line.planId ?? null,
         eveningDate: best.line.eveningDate,
         acquiredSeconds: best.seconds,
-        targetLabel: mainTargetOf(best.line),
+        targetLabel: mainTargetOf(best.night.lines),
       }
     : null;
 }
@@ -181,12 +236,12 @@ function instrumentRows(lines) {
       label,
       acquiredSeconds: 0,
       frameCount: 0,
-      nights: 0,
+      nights: new Set(),
       targets: new Set(),
     };
     row.acquiredSeconds += acquired;
     row.frameCount += seconds(line.frameCount);
-    row.nights += 1;
+    row.nights.add(nightKeyOf(line));
     for (const target of line.targets ?? [])
       if (target.state !== "removed" && seconds(target.acquiredSeconds) > 0)
         row.targets.add(target.targetId);
@@ -197,7 +252,7 @@ function instrumentRows(lines) {
       label: row.label,
       acquiredSeconds: row.acquiredSeconds,
       frameCount: row.frameCount,
-      nights: row.nights,
+      nights: row.nights.size,
       targetCount: row.targets.size,
     }))
     .sort(byHoursThenName("label"));
@@ -215,14 +270,16 @@ function targetRows(lines) {
       label: text(night.target.label) ?? id,
       acquiredSeconds: 0,
       frameCount: 0,
-      nights: 0,
+      nights: new Set(),
     };
     row.acquiredSeconds += night.seconds;
     row.frameCount += seconds(night.target.frameCount);
-    row.nights += 1;
+    row.nights.add(nightKeyOf(night.line));
     rows.set(id, row);
   }
-  return [...rows.values()].sort(byHoursThenName("targetId"));
+  return [...rows.values()]
+    .map((row) => ({ ...row, nights: row.nights.size }))
+    .sort(byHoursThenName("targetId"));
 }
 
 /**
@@ -233,10 +290,11 @@ function targetRows(lines) {
  */
 export function journalStatisticsOverview(lines, { year = null } = {}) {
   const shown = year ?? latestYear(lines);
-  const confirmed = lines.filter(isConfirmed);
   const lost = new Map();
   const nights = { executed: 0, partial: 0, noPlan: 0, abandoned: 0, lost: [] };
-  for (const line of confirmed) {
+  // A night counts once; its outcome is its last plan's.
+  for (const night of confirmedNights(lines)) {
+    const line = night.last;
     if (line.state === "executed") nights.executed += 1;
     else if (line.state === "partial") nights.partial += 1;
     else if (line.state === "no_plan") nights.noPlan += 1;
@@ -286,10 +344,10 @@ export function journalStatisticsTarget(lines, targetId) {
       const row = instruments.get(label) ?? {
         label,
         acquiredSeconds: 0,
-        nights: 0,
+        nights: new Set(),
       };
       row.acquiredSeconds += night.seconds;
-      row.nights += 1;
+      row.nights.add(nightKeyOf(night.line));
       instruments.set(label, row);
     }
   }
@@ -298,7 +356,7 @@ export function journalStatisticsTarget(lines, targetId) {
     label: text(newest[0].target.label) ?? targetId,
     acquiredSeconds,
     frameCount,
-    nights: nights.length,
+    nights: new Set(nights.map((night) => nightKeyOf(night.line))).size,
     ...span(nights.map((night) => night.line.eveningDate)),
     bestNight: {
       sessionId: best.line.sessionId,
@@ -322,7 +380,9 @@ export function journalStatisticsTarget(lines, targetId) {
       instrumentLabel: text(night.line.instrumentLabel),
       best: night === best,
     })),
-    instruments: [...instruments.values()].sort(byHoursThenName("label")),
+    instruments: [...instruments.values()]
+      .map((row) => ({ ...row, nights: row.nights.size }))
+      .sort(byHoursThenName("label")),
     bestCaptures: bestCapturesOf(nights),
   };
 }

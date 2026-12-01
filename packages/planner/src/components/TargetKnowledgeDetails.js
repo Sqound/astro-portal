@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LoadingState } from "portal/components/LoadingState.js";
 import { message } from "portal/i18n.js";
+import { withReducedNote } from "portal/target-image-variants.js";
 import { knowledgeSections } from "portal/knowledge-sections.js";
 import { floatingPopoverPosition } from "portal/floating-popover.js";
 import { hasChildrenVersion, knowledgeShown } from "portal/children-version.js";
@@ -12,6 +13,11 @@ import {
   ChildrenVersionControl,
   useChildrenVersion,
 } from "./ChildrenVersionControl.js";
+import {
+  magnitudeLabelKey,
+  magnitudeReading,
+  magnitudeValueText,
+} from "../magnitude-band.js";
 
 // The "i" of a target and the popover it opens ("À propos de la cible": the
 // facts, the observing marks, the story, the sources): the catalogue's card,
@@ -250,11 +256,17 @@ export function TargetKnowledgeDetails({
   const portalHost =
     (forced && anchorRef?.current?.closest?.("dialog")) ||
     (typeof document !== "undefined" ? document.body : null);
+  // A selected photograph is served reduced: said after its credit.
+  const photoCredit = withReducedNote(
+    knowledge.photoImageCredit,
+    knowledge.photoThumbnailUrl,
+    message(locale, "targetImageReducedNote"),
+  );
   const imageCredit = visualMode
     ? knowledge.visualImageCredit ||
       knowledge.visualPreviewImageCredit ||
-      knowledge.photoImageCredit
-    : knowledge.photoImageCredit;
+      photoCredit
+    : photoCredit;
   const imageSourceUrl = visualMode
     ? knowledge.visualImageSourceUrl ||
       knowledge.visualPreviewImageSourceUrl ||
@@ -267,17 +279,12 @@ export function TargetKnowledgeDetails({
   const researchSources = Array.isArray(knowledge.researchSources)
     ? knowledge.researchSources.filter((source) => source?.label && source?.url)
     : [];
-  const magnitude =
-    knowledge.magnitude === null ||
-    knowledge.magnitude === undefined ||
-    String(knowledge.magnitude).trim() === ""
-      ? null
-      : Number(knowledge.magnitude);
+  const magnitude = magnitudeReading(knowledge);
   const facts = [
     knowledge.type,
     knowledge.constellation,
     knowledge.apparentSizeLabel,
-    `${message(locale, "plannerCatalogueMagnitude")} ${Number.isFinite(magnitude) ? decimal(magnitude, locale, 1) : message(locale, "plannerCatalogueMagnitudeUnavailable")}`,
+    `${message(locale, magnitudeLabelKey(magnitude, "plannerCatalogueMagnitude"))} ${magnitude ? magnitudeValueText(magnitude, decimal(magnitude.value, locale, 1)) : message(locale, "plannerCatalogueMagnitudeUnavailable")}`,
   ].filter(Boolean);
   const observingGuide = knowledge.observingGuide;
   const visualDifficulty = observingGuide?.visualDifficulty

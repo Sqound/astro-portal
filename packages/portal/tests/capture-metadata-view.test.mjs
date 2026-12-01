@@ -342,8 +342,9 @@ test("the zones in their fixed order, each value with its pencil named by its ob
     "M31 — Galaxie d’Andromède",
     "Saisie par vous · visible",
     "Fichier",
-    "Variantes",
+    // « État » stands right under « Fichier », before « Variantes ».
     "Finalisée le",
+    "Variantes",
     "La session",
     "Intégrations",
     "Matériel",

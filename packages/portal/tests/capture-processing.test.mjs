@@ -239,7 +239,7 @@ onBothBackends(
       true,
     );
     const checked = lines.find((line) => line.event === "captures.checked");
-    assert.equal(checked.context.ruleVersion, "sky-check-3");
+    assert.equal(checked.context.ruleVersion, "sky-check-4");
     assert.ok(checked.context.signals, "the signals go to the log");
 
     // Nothing left: the pickup queues nothing, and a second result is never
@@ -450,4 +450,36 @@ test("a server with no team runs no check: the processor hands the processing a 
     await captureProcessingIdle();
   }
   assert.deepEqual(seen, [skyWithoutCheck, skyWithoutCheck, null, null]);
+});
+
+test("each image processed leaves one line: its time and the memory the process holds after it", async () => {
+  const tenantId = randomUUID();
+  const capture = {
+    id: randomUUID(),
+    sha256: "e".repeat(64),
+    originalName: "Sh2-103_plan_raw.tif",
+    byteSize: 10,
+    checks: { automatic: "sky" },
+  };
+  const lines = [];
+  await processCapture({
+    store: { getCaptureById: async () => capture },
+    tenantId,
+    capture,
+    thumbnail: async () => ({ written: false }),
+    dimensions: async () => null,
+    software: async () => null,
+    captureStore: {
+      withLocalFile: async (_reference, use) => use(null),
+    },
+    log: (level, event, message, context) =>
+      lines.push({ level, event, context }),
+  });
+  const processed = lines.filter((line) => line.event === "captures.processed");
+  assert.equal(processed.length, 1);
+  assert.equal(processed[0].level, "info");
+  assert.equal(processed[0].context.captureId, capture.id);
+  assert.ok(Number.isInteger(processed[0].context.milliseconds));
+  assert.ok(processed[0].context.rssBytes > 0);
+  assert.ok(processed[0].context.heapUsedBytes > 0);
 });

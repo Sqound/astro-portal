@@ -88,9 +88,51 @@ export function filteredCaptures(
   const order = (left, right) =>
     dayOf(right).localeCompare(dayOf(left)) ||
     String(right.createdAt).localeCompare(String(left.createdAt));
-  return kept.sort((left, right) =>
-    oldestFirst ? order(right, left) : order(left, right),
+  return mainOfTargetFirst(
+    kept.sort((left, right) =>
+      oldestFirst ? order(right, left) : order(left, right),
+    ),
   );
+}
+
+/**
+ * Inside one session and one target, the main capture of the target first,
+ * then the others in the list's order; each group keeps the place of its
+ * first capture, and the order between targets and sessions stays. Only
+ * the captures of a series of poses group (the service says `targetMain`).
+ */
+export function mainOfTargetFirst(captures) {
+  const groupOf = (capture) =>
+    capture.series &&
+    capture.sessionId &&
+    capture.targetIds?.[0] &&
+    !capture.projectId
+      ? `${capture.sessionId}:${capture.targetIds[0]}`
+      : null;
+  const groups = new Map();
+  for (const capture of captures) {
+    const key = groupOf(capture);
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(capture);
+  }
+  const placed = new Set();
+  const out = [];
+  for (const capture of captures) {
+    const key = groupOf(capture);
+    if (!key) {
+      out.push(capture);
+      continue;
+    }
+    if (placed.has(key)) continue;
+    placed.add(key);
+    const members = groups.get(key);
+    out.push(
+      ...members.filter((member) => member.targetMain === true),
+      ...members.filter((member) => member.targetMain !== true),
+    );
+  }
+  return out;
 }
 
 /**
@@ -194,4 +236,24 @@ export function cardTarget(capture, { personal, noTarget }) {
   return name
     ? { title: name, aliases: [designation, alias].filter(Boolean).join(" · ") }
     : { title: designation, aliases: alias || "" };
+}
+
+/**
+ * The two lines under a capture's tile, in the words of its card
+ * (`cardTarget`): its name (a target's, a personal target's, else the
+ * capture's own title) and its designation (« M45 », « M31 · NGC 224 »).
+ */
+export function compositeCaption(capture, copy) {
+  const { title, aliases } = cardTarget(capture, {
+    personal: copy.personal,
+    noTarget: copy.noTarget,
+  });
+  const untitled = title === copy.noTarget;
+  // The owner's title, as the list carries it (`metadata.title.value`).
+  const written = capture.metadata?.title?.value;
+  const own = typeof written === "string" ? written.trim() : "";
+  return {
+    name: untitled && own ? own : title,
+    designation: aliases === copy.personal ? "" : aliases,
+  };
 }

@@ -1,3 +1,4 @@
+import { sortSuggestedCards, visualTargetDiffuse } from "./planner.js";
 import { recommendationTypeFor } from "./recommendations.js";
 import { createSuggestionRandom } from "./suggestion-seed.js";
 
@@ -108,11 +109,14 @@ export const visualSuggestionRule = Object.freeze({
 });
 
 /**
- * The malus of a visual card (`card.visual`): `{ malus, difficult, size }`,
- * in points, to a tenth (`malus` holds the generic pair's); 0 for a card out
- * of visual mode or without facts.
+ * The malus of a visual card (`card.visual`, its target `card.target`):
+ * `{ malus, difficult, size }`, in points, to a tenth (`malus` holds the
+ * generic pair's); 0 for a card out of visual mode or without facts. A
+ * diffuse target without a magnitude, which its preview says « difficult »
+ * (`visualSuggestionDifficult`), pays `difficult` and nothing per magnitude
+ * (VISUAL-SUGGEST-VERDICT-01).
  */
-export function visualSuggestionMalus(visual) {
+export function visualSuggestionMalus(visual, target = null) {
   const rule = visualSuggestionRule;
   const margin = Number(visual?.magnitudeMargin);
   const difficult =
@@ -123,7 +127,9 @@ export function visualSuggestionMalus(visual) {
             rule.difficultDeficitMaximum,
             Math.max(0, Number.isFinite(margin) ? -margin : 0),
           )
-      : 0;
+      : visualSuggestionDifficult(visual, target)
+        ? rule.difficult
+        : 0;
   const share = Number(visual?.sizeShare);
   const size =
     visual?.status && visual.status !== "not-applicable" && share > 0
@@ -136,6 +142,40 @@ export function visualSuggestionMalus(visual) {
     difficult: tenth(difficult),
     size: tenth(size),
   };
+}
+
+// VISUAL-SUGGEST-VERDICT-01 (David, 10/11/2026): « Pourquoi proposer cette
+// cible même si elle est difficile avec le matériel sous ce ciel ? ». In
+// visual mode a target whose verdict is « difficult » (the very verdict of
+// its preview, « Difficile sous ce ciel ») comes after every suitable one,
+// whatever its note of the night; among the difficult ones the order stays
+// the note minus the malus. The ticked targets and the continuing group are
+// exempt, as from the malus. As the preview reads it
+// (`targetPreviewVerdictTier`, `target-preview.js`): a « difficult » status,
+// or a diffuse target (galaxy, nebula, planetary) without a magnitude
+// (`unknown`), never said visible.
+export function visualSuggestionDifficult(visual, target = null) {
+  if (visual?.status === "difficult") return true;
+  return (
+    visual?.status === "unknown" &&
+    Boolean(target) &&
+    visualTargetDiffuse(target)
+  );
+}
+
+/**
+ * The note a suggestion shows (`score`, `{ total, max, … }`) once its visual
+ * malus (`visualSuggestionMalus(…).malus`, in points of the percentage) is
+ * taken off: the total lowered by `malus × max ÷ 100`, never under 0, the
+ * other fields kept; `score` itself without a malus or without a rated
+ * score. The line rounds it as before (`scoreOn100`).
+ */
+export function visualShownScore(score, visualMalus) {
+  const malus = Number(visualMalus);
+  const total = Number(score?.total);
+  const max = Number(score?.max);
+  if (!(malus > 0) || !Number.isFinite(total) || !(max > 0)) return score;
+  return { ...score, total: Math.max(0, total - (malus * max) / 100) };
 }
 
 const dayMs = 24 * 60 * 60 * 1000;
@@ -243,12 +283,32 @@ export function rankSuggestionCandidates(
     penalise = true,
     tier = 1,
     seed,
+    // 1.4: the settings of the suggestions that used to be silent.
+    // `doneTargets`: a target already done is shown, put `after` every other
+    // or `hide`n (as `excludeCaptured`); `diversify: false` lifts the cap of
+    // three per type in ten; `otherPlans`: the targets another plan of the
+    // night holds (`takenByPlan`, `{ targetId: planId }`) are left out
+    // (`hide`) or let through with `takenBy` (`show`); `visualDifficult`: a
+    // « difficult » target goes `after` the others, stays `same` or is `hide`n.
+    doneTargets = "show",
+    diversify = true,
+    otherPlans = "hide",
+    visualDifficult: difficultRule = "after",
+    takenByPlan = {},
+    // 1.4 (question 19): the key a list is sorted by, whole, before its page
+    // of ten is cut; a plan (`layout` other than "list") never reads it.
+    layout = "night",
+    sortBy = "score",
   } = {},
 ) {
+  const showOtherPlans = otherPlans === "show";
+  const doneAfter = doneTargets === "after";
+  const hideDone = excludeCaptured || doneTargets === "hide";
   const blocked = new Set([
     ...items.map((item) => String(item.id)),
     ...kept.map((item) => String(item.id ?? item.target?.id)),
     ...excluded.map(String),
+    ...(showOtherPlans ? [] : Object.keys(takenByPlan ?? {})),
   ]);
   const captures = new Map();
   for (const row of history) {
@@ -277,6 +337,17 @@ export function rankSuggestionCandidates(
     if (!previous || String(row.date) > String(previous.date))
       priors.set(id, row);
   }
+  // « À refaire »: the latest night of a target decides (a target redone on a
+  // later night, without the mark, retires it). Every row counts here, the
+  // ones that only carry the mark included.
+  const latestRows = new Map();
+  for (const row of history) {
+    const id = String(row.id);
+    const previous = latestRows.get(id);
+    if (!previous || String(row.date) >= String(previous.date))
+      latestRows.set(id, row);
+  }
+  const redos = new Map([...latestRows].filter(([, row]) => row.redo === true));
   const progresses = new Map(
     continuing
       .filter(
@@ -291,7 +362,9 @@ export function rankSuggestionCandidates(
   const ranked = [];
   for (const candidate of pool) {
     if (blocked.has(candidate.id)) continue;
-    const capture = captures.get(candidate.id);
+    const redo = redos.get(candidate.id) ?? null;
+    // A target to redo is neither « already done » nor weighed down by it.
+    const capture = redo ? null : captures.get(candidate.id);
     if (capture) {
       captured.push({
         target: {
@@ -302,36 +375,61 @@ export function rankSuggestionCandidates(
         date: capture.date,
         outcome: capture.outcome,
       });
-      if (excludeCaptured) continue;
+      if (hideDone) continue;
     }
     const progress = progresses.get(candidate.id);
-    const prior = excludeCaptured ? null : priors.get(candidate.id);
+    const prior = hideDone || redo ? null : priors.get(candidate.id);
     const integration = candidate.card.integration;
+    // The line's facts only (« faite le… »): a target already done is no
+    // longer weighed down in the ranking: its `malus` is 0.
     const previous = prior
-      ? suggestionMalus({
-          row: prior,
-          mode,
-          date,
-          recommendedMinutes: integration?.available
-            ? Number(integration.recommendedMinutes)
-            : null,
-          noteNow,
-        }).previous
+      ? {
+          ...suggestionMalus({
+            row: prior,
+            mode,
+            date,
+            recommendedMinutes: integration?.available
+              ? Number(integration.recommendedMinutes)
+              : null,
+            noteNow,
+          }).previous,
+          malus: 0,
+        }
       : null;
     // What the eyepiece makes of the target, in visual mode only.
     const visualMalus =
-      mode === "visual" && !progress && penalise
-        ? visualSuggestionMalus(candidate.card.visual).malus
+      mode === "visual" && !progress && penalise && difficultRule !== "same"
+        ? visualSuggestionMalus(candidate.card.visual, candidate.card.target)
+            .malus
         : 0;
+    // VISUAL-SUGGEST-VERDICT-01: a « difficult » verdict goes after the
+    // suitable ones (same exemptions as the malus).
+    const visualDifficult =
+      mode === "visual" &&
+      !progress &&
+      penalise &&
+      visualSuggestionDifficult(candidate.card.visual, candidate.card.target);
+    if (visualDifficult && difficultRule === "hide") continue;
     ranked.push({
       ...candidate,
       previous,
-      // The continuing group and the ticked targets are exempt.
-      malus:
-        (previous && !progress && penalise ? previous.malus : 0) + visualMalus,
+      visualDifficult,
+      difficultAfter: Boolean(visualDifficult) && difficultRule === "after",
+      done: Boolean(capture) && doneAfter,
+      takenBy:
+        showOtherPlans && takenByPlan?.[candidate.id] !== undefined
+          ? String(takenByPlan[candidate.id])
+          : null,
+      // Only the visual malus orders; a target already done ranks
+      // by its note like the others (« Exclure les cibles déjà faites » is
+      // the one way to leave it out). The continuing group and the ticked
+      // targets are exempt.
+      malus: visualMalus,
       visualMalus,
       type: recommendationTypeFor(candidate.card.target) || null,
       group: progress ? "continue" : "night",
+      // « À refaire »: the mark and its reason, for the line of the target.
+      redo: redo ? { reason: redo.redoReason ?? null, date: redo.date } : null,
       progress: progress
         ? {
             acquiredMinutes: progress.acquiredMinutes,
@@ -346,44 +444,80 @@ export function rankSuggestionCandidates(
   // after the continuing group; the others keep their order behind them.
   const ease = (left, right) =>
     (left.comfortable ? 0 : 1) - (right.comfortable ? 0 : 1);
+  // VISUAL-SUGGEST-VERDICT-01: the difficult ones after every suitable one,
+  // before « Observation confortable » (a comfortable difficult target
+  // still comes after a suitable one).
+  const verdict = (left, right) =>
+    (left.difficultAfter ? 1 : 0) - (right.difficultAfter ? 1 : 0);
+  // 1.4 (`doneTargets: after`): a target done goes behind every other, their
+  // order kept.
+  const doneLast = (left, right) => (left.done ? 1 : 0) - (right.done ? 1 : 0);
+  // The continuing group and the targets to redo come first, each in its own
+  // order; the others keep theirs behind them.
+  const first = (entry) => (entry.group === "continue" || entry.redo ? 0 : 1);
+  // A list sorted by another key than the note is sorted whole, the note's
+  // order staying the tie-break.
+  const sortedAt = new Map();
+  if (
+    layout === "list" &&
+    ["altitude", "margin", "window", "early"].includes(sortBy)
+  ) {
+    const byNote = [...ranked].sort(compareRanked);
+    sortSuggestedCards(
+      byNote.map((candidate, index) => ({ ...candidate.card, _shown: index })),
+      sortBy,
+    ).forEach((card, index) => sortedAt.set(byNote[card._shown], index));
+  }
+  const byOrder = (left, right) =>
+    sortedAt.size
+      ? sortedAt.get(left) - sortedAt.get(right)
+      : compareRanked(left, right);
   const compare = (left, right) =>
-    (left.group === "continue" ? 0 : 1) -
-      (right.group === "continue" ? 0 : 1) ||
+    doneLast(left, right) ||
+    first(left) - first(right) ||
+    verdict(left, right) ||
     ease(left, right) ||
-    compareRanked(left, right);
+    byOrder(left, right);
   ranked.sort(compare);
   // Deferred targets keep their strict order in the following decade. A
   // sparse decade stays sparse rather than breaking its type cap.
+  // The targets done, with `doneTargets: after`, make their own tens once the
+  // others are placed in theirs (the cap of a ten never lets one of them in
+  // before a deferred one).
   const tiers = [];
-  let pending = ranked;
-  while (pending.length) {
-    const batch = [],
-      deferred = [],
-      types = new Map();
-    for (const candidate of pending) {
-      const used = candidate.type ? types.get(candidate.type) || 0 : 0;
-      if (
-        batch.length >= suggestionRule.tierSize ||
-        (candidate.type && used >= suggestionRule.maximumPerType)
-      ) {
-        deferred.push(candidate);
-      } else {
-        batch.push({
-          ...candidate,
-          tier: tiers.length + 1,
-          lowered: tiers.length > 0,
-        });
-        if (candidate.type) types.set(candidate.type, used + 1);
+  for (const done of [false, true]) {
+    let pending = ranked.filter((candidate) => candidate.done === done);
+    while (pending.length) {
+      const batch = [],
+        deferred = [],
+        types = new Map();
+      for (const candidate of pending) {
+        const used = candidate.type ? types.get(candidate.type) || 0 : 0;
+        if (
+          batch.length >= suggestionRule.tierSize ||
+          (diversify !== false &&
+            candidate.type &&
+            used >= suggestionRule.maximumPerType)
+        ) {
+          deferred.push(candidate);
+        } else {
+          batch.push({
+            ...candidate,
+            tier: tiers.length + 1,
+            lowered: tiers.length > 0,
+          });
+          if (candidate.type) types.set(candidate.type, used + 1);
+        }
       }
+      tiers.push(batch);
+      pending = deferred;
     }
-    tiers.push(batch);
-    pending = deferred;
   }
   const tierById = new Map(
     tiers.flat().map((candidate) => [candidate.id, candidate]),
   );
   const strict = ranked.map((candidate) => tierById.get(candidate.id));
-  if (seed !== undefined && seed !== null) {
+  if (seed !== undefined && seed !== null && !sortedAt.size) {
     const random = createSuggestionRandom(seed);
     for (const batch of tiers) {
       const offsets = new Map(
@@ -393,10 +527,9 @@ export function rankSuggestionCandidates(
         ]),
       );
       batch.sort((left, right) => {
-        const group =
-          (left.group === "continue" ? 0 : 1) -
-          (right.group === "continue" ? 0 : 1);
+        const group = first(left) - first(right);
         if (group) return group;
+        if (verdict(left, right)) return verdict(left, right);
         if (ease(left, right)) return ease(left, right);
         const a = left.score?.max > 0,
           b = right.score?.max > 0;

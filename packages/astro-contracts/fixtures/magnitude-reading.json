@@ -1,0 +1,176 @@
+{
+  "cases": [
+    {
+      "args": [
+        {
+          "magnitude": 7.6,
+          "magnitudeBand": "V",
+          "magnitudeV": 7.6,
+          "magnitudeVKind": "measured"
+        }
+      ],
+      "id": "measured-visual-beside-magnitude",
+      "result": { "kind": "measured", "value": 7.6 }
+    },
+    {
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeBand": "B",
+          "magnitudeV": 11.6,
+          "magnitudeVKind": "estimated"
+        }
+      ],
+      "id": "estimated-visual-over-blue",
+      "result": { "kind": "estimated", "value": 11.6 }
+    },
+    {
+      "args": [
+        { "magnitude": 12.3, "magnitudeV": 11.6, "magnitudeVKind": "estimated" }
+      ],
+      "id": "estimated-visual-index-row-no-band",
+      "result": { "kind": "estimated", "value": 11.6 }
+    },
+    {
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeBand": "B",
+          "magnitudeV": 12.1,
+          "magnitudeVKind": "measured"
+        }
+      ],
+      "id": "measured-visual-over-blue",
+      "result": { "kind": "measured", "value": 12.1 }
+    },
+    {
+      "args": [{ "magnitude": 11.1, "magnitudeBand": "B" }],
+      "id": "blue-only",
+      "result": { "kind": "blue", "value": 11.1 }
+    },
+    {
+      "args": [{ "magnitude": 7.6, "magnitudeBand": "V" }],
+      "id": "visual-band-only",
+      "result": { "kind": "measured", "value": 7.6 }
+    },
+    {
+      "args": [{ "magnitude": 5.8 }],
+      "id": "band-unknown",
+      "result": { "kind": "measured", "value": 5.8 }
+    },
+    { "args": [{ "magnitude": null }], "id": "no-magnitude", "result": null },
+    { "args": [{}], "id": "empty-source", "result": null },
+    { "args": [null], "id": "no-source", "result": null },
+    {
+      "args": [{ "magnitude": 9.7, "magnitudeBand": "B", "type": "Galaxie" }],
+      "id": "catalogue-without-the-fields",
+      "result": { "kind": "blue", "value": 9.7 }
+    },
+    {
+      "args": [{ "magnitude": 12.3, "magnitudeBand": "B", "magnitudeV": 11.6 }],
+      "id": "visual-without-kind-is-ignored",
+      "result": { "kind": "blue", "value": 12.3 }
+    },
+    {
+      "args": [
+        { "magnitude": 12.3, "magnitudeV": 11.6, "magnitudeVKind": "guessed" }
+      ],
+      "id": "visual-with-unknown-kind-is-ignored",
+      "result": { "kind": "measured", "value": 12.3 }
+    },
+    {
+      "args": [
+        {
+          "magnitude": 12.3,
+          "magnitudeV": "n/a",
+          "magnitudeVKind": "estimated"
+        }
+      ],
+      "id": "visual-not-a-number-is-ignored",
+      "result": { "kind": "measured", "value": 12.3 }
+    },
+    {
+      "args": [
+        { "magnitude": 12.3, "magnitudeV": null, "magnitudeVKind": null }
+      ],
+      "id": "visual-null-is-ignored",
+      "result": { "kind": "measured", "value": 12.3 }
+    },
+    {
+      "args": [
+        { "magnitude": 1, "magnitudeV": 0, "magnitudeVKind": "measured" }
+      ],
+      "id": "visual-zero-is-a-value",
+      "result": { "kind": "measured", "value": 0 }
+    },
+    {
+      "args": [
+        { "magnitude": -1.4, "magnitudeV": -1.46, "magnitudeVKind": "measured" }
+      ],
+      "id": "visual-negative",
+      "result": { "kind": "measured", "value": -1.46 }
+    },
+    {
+      "args": [
+        {
+          "integratedMagnitude": 12.3,
+          "integratedMagnitudeBand": "B",
+          "integratedMagnitudeV": 11.6,
+          "integratedMagnitudeVKind": "estimated"
+        }
+      ],
+      "id": "candidate-estimated",
+      "result": { "kind": "estimated", "value": 11.6 }
+    },
+    {
+      "args": [{ "integratedMagnitude": 11.1, "integratedMagnitudeBand": "B" }],
+      "id": "candidate-blue",
+      "result": { "kind": "blue", "value": 11.1 }
+    },
+    {
+      "args": [
+        { "integratedMagnitude": 12.3, "integratedMagnitudeBand": "B" },
+        {
+          "magnitude": 12.3,
+          "magnitudeBand": "B",
+          "magnitudeV": 11.6,
+          "magnitudeVKind": "estimated"
+        }
+      ],
+      "id": "candidate-and-knowledge-estimated-in-knowledge",
+      "result": { "kind": "estimated", "value": 11.6 }
+    },
+    {
+      "args": [
+        { "integratedMagnitude": null },
+        { "magnitude": 6.4, "magnitudeBand": "V" }
+      ],
+      "id": "candidate-without-magnitude-knowledge-has-one",
+      "result": { "kind": "measured", "value": 6.4 }
+    },
+    {
+      "args": [
+        {
+          "magnitude": "12.3",
+          "magnitudeBand": "B",
+          "magnitudeV": "11.6",
+          "magnitudeVKind": "estimated"
+        }
+      ],
+      "id": "string-numbers",
+      "result": { "kind": "estimated", "value": 11.6 }
+    },
+    {
+      "args": [{ "magnitude": "" }],
+      "id": "empty-string-magnitude",
+      "result": null
+    },
+    {
+      "args": [{ "magnitude": "NaN" }],
+      "id": "not-finite-magnitude",
+      "result": null
+    }
+  ],
+  "generatedFrom": "astro-core@1.0.0",
+  "module": "magnitude-reading"
+}

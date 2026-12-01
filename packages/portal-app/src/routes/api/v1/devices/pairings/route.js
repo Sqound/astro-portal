@@ -9,6 +9,10 @@ import {
   v1NotFound,
   v1Unavailable,
 } from "../../../../../lib/v1/response.js";
+import {
+  sessionCheckFailure,
+  csrfCheckFailure,
+} from "../../../../../lib/v1/access.js";
 
 export async function POST(request) {
   if (!authEnabled()) return v1Unavailable();
@@ -21,20 +25,12 @@ export async function POST(request) {
   try {
     session = await auth.requireSession(request.headers);
   } catch (error) {
-    return v1Error(error, {
-      code: "authentication_required",
-      message: "Authentication required.",
-      status: 401,
-    });
+    return sessionCheckFailure(error, request);
   }
   try {
     await auth.verifyCsrf(request.headers, session);
   } catch (error) {
-    return v1Error(error, {
-      code: "csrf_invalid",
-      message: "A valid CSRF token is required.",
-      status: 403,
-    });
+    return csrfCheckFailure(error, request);
   }
   try {
     return v1Json(await auth.createDevicePairing({ session }), { status: 201 });

@@ -4,7 +4,16 @@ import {
   mergeJournalPages,
   qualityCurves,
 } from "portal/components/sessions/journal-list-view.js";
-import { currentPortalSession, planItemSlotsOf } from "./debrief.server.js";
+import {
+  currentPortalSession,
+  nightDigestsOf,
+  planItemSlotsOf,
+} from "./debrief.server.js";
+import {
+  journalLineMatches,
+  journalPlaceChoices,
+  journalTargetChoices,
+} from "portal/components/sessions/night-digest.js";
 import { targetPicturesOf } from "./target-pictures.server.js";
 import { plannerCapabilitiesForSession } from "./planner-capabilities.server.js";
 import {
@@ -56,10 +65,30 @@ export async function journalForCurrentUser(filters, locale = "en") {
       pages.push(page);
       cursor = page.nextCursor ?? null;
     } while (cursor && pages.length < PAGE_LIMIT);
-    const journal = mergeJournalPages(pages);
+    const merged = mergeJournalPages(pages);
+    // JOURNAL-COMPLET-CODE-01 (A5): what each night lived, for its card and
+    // for the search of the words of its notes; then the search, the target
+    // and the place narrow the list the service gave.
+    const wantsDigests =
+      filters.view === "list" || filters.q || filters.target || filters.place;
+    const digests = wantsDigests
+      ? await nightDigestsOf(session.tenant_id, merged.sessions)
+      : {};
+    const journal = {
+      ...narrowJournal(merged, filters, digests),
+      // What « Cible » and « Lieu » choose among: the whole selection's.
+      targetChoices: journalTargetChoices(merged.sessions),
+      placeChoices: journalPlaceChoices(merged.sessions),
+    };
     return {
       status: "ready",
       journal,
+      digests: Object.fromEntries(
+        Object.entries(digests).map(([id, digest]) => [
+          id,
+          { ...digest, words: undefined },
+        ]),
+      ),
       curves: await curvesOf(session.tenant_id, journal.sessions),
       deleted: await deletedSessionsOf(session.tenant_id),
       // The catalogue's picture of every target a card or a group names, read
@@ -76,6 +105,35 @@ export async function journalForCurrentUser(filters, locale = "en") {
   } catch {
     return { status: "failed" };
   }
+}
+
+/**
+ * The journal narrowed by the search, the target and the place of the address
+ * (the service knows none of them): the lines that pass, the figures of the
+ * header worked out again over them by the service's own rule (a night to
+ * debrief adds nothing to the hours or the frames). The years and the
+ * instruments stay those of the whole selection.
+ */
+export function narrowJournal(journal, filters, digests = {}) {
+  if (!filters.q && !filters.target && !filters.place) return journal;
+  const sessions = journal.sessions.filter((item) =>
+    journalLineMatches(item, filters, digests[item.sessionId] ?? null),
+  );
+  let count = 0;
+  let acquiredSeconds = 0;
+  let frameCount = 0;
+  for (const item of sessions) {
+    if (!item.sessionId && item.state === "to_debrief") continue;
+    count += 1;
+    if (item.state === "to_debrief") continue;
+    acquiredSeconds += item.acquiredSeconds ?? 0;
+    frameCount += item.frameCount ?? 0;
+  }
+  return {
+    ...journal,
+    sessions,
+    stats: { sessions: count, acquiredSeconds, frameCount },
+  };
 }
 
 /** The catalogue ids of the targets the lines and the groups of a Journal name. */

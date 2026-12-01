@@ -215,6 +215,27 @@ function validatedAdjustment(entry, index) {
       );
     result.removed = entry.removed;
   }
+  // Additive: « À refaire » and its short reason (a reminder, never an event).
+  if (entry.redo !== undefined) {
+    if (typeof entry.redo !== "boolean")
+      throw new DebriefError(
+        "invalid_request",
+        `sessionAdjustments.targets[${index}].redo must be a boolean.`,
+      );
+    if (entry.redo) result.redo = true;
+  }
+  if (entry.redoReason !== undefined) {
+    if (
+      typeof entry.redoReason !== "string" ||
+      entry.redoReason.trim().length < 1 ||
+      entry.redoReason.trim().length > 120
+    )
+      throw new DebriefError(
+        "invalid_request",
+        `sessionAdjustments.targets[${index}].redoReason must be 1 to 120 characters.`,
+      );
+    if (result.redo) result.redoReason = entry.redoReason.trim();
+  }
   return result;
 }
 
@@ -231,6 +252,8 @@ function validatedAddedTarget(entry, index) {
     "exposureSeconds",
     "filter",
     "passages",
+    "redo",
+    "redoReason",
   ];
   const unknown = Object.keys(entry).find((key) => !allowed.includes(key));
   if (unknown)
@@ -295,6 +318,27 @@ function validatedAddedTarget(entry, index) {
         `${where}.filter must be 1 to 40 characters.`,
       );
     result.filter = entry.filter;
+  }
+  // Additive: « À refaire » on a target added at the debriefing too.
+  if (entry.redo !== undefined) {
+    if (typeof entry.redo !== "boolean")
+      throw new DebriefError(
+        "invalid_request",
+        `${where}.redo must be a boolean.`,
+      );
+    if (entry.redo) result.redo = true;
+  }
+  if (entry.redoReason !== undefined) {
+    if (
+      typeof entry.redoReason !== "string" ||
+      entry.redoReason.trim().length < 1 ||
+      entry.redoReason.trim().length > 120
+    )
+      throw new DebriefError(
+        "invalid_request",
+        `${where}.redoReason must be 1 to 120 characters.`,
+      );
+    if (result.redo) result.redoReason = entry.redoReason.trim();
   }
   return result;
 }
@@ -417,10 +461,19 @@ export function validatedDecision(body) {
   if (
     Object.values(events).some((value) => !Array.isArray(value) || value.length)
   ) {
-    if (outcome === "abandoned")
+    // A night not carried out holds no event of the field, but the person
+    // may still say what the sky was: `condition` events alone are read there
+    // (JOURNAL-COMPLET-CODE-03, A1), never a replacement or a move.
+    if (
+      outcome === "abandoned" &&
+      (events.eventReplacements?.length ||
+        events.eventMoves?.length ||
+        !Array.isArray(events.addedEvents) ||
+        events.addedEvents.some((event) => event?.type !== "condition"))
+    )
       throw new DebriefError(
         "invalid_request",
-        "addedEvents, eventReplacements and eventMoves are read for executed and partial only: a night not carried out holds no event.",
+        "A night not carried out reads only condition events in addedEvents: it holds no other event.",
       );
     try {
       const { addedEvents, eventReplacements, eventMoves } =
@@ -609,6 +662,63 @@ export async function createDebriefService({
           timestamp: timestamp(),
         });
         return debriefResponseFromResult(result);
+      } catch (error) {
+        throw apiError(error);
+      }
+    },
+
+    /**
+     * `PUT /v1/sessions/{id}/redo`: the mark « À refaire » of a target of the
+     * night's debriefing, retired or put back by hand. `{ targetId, redo,
+     * redoReason? }`.
+     */
+    async setRedo({ tenantId, sessionId, body }) {
+      try {
+        if (!body || typeof body !== "object" || Array.isArray(body))
+          throw new DebriefError(
+            "invalid_request",
+            "A JSON object is required.",
+          );
+        const targetId = String(body.targetId ?? "").trim();
+        if (!targetId || targetId.length > 200)
+          throw new DebriefError("invalid_request", "targetId is required.");
+        if (typeof body.redo !== "boolean")
+          throw new DebriefError("invalid_request", "redo must be a boolean.");
+        let redoReason = null;
+        if (body.redoReason !== undefined && body.redoReason !== null) {
+          const text =
+            typeof body.redoReason === "string" ? body.redoReason.trim() : "";
+          if (text.length < 1 || text.length > 120)
+            throw new DebriefError(
+              "invalid_request",
+              "redoReason must be 1 to 120 characters.",
+            );
+          redoReason = text;
+        }
+        const result = await store.setRedoMark({
+          tenantId: requiredIdentifier(tenantId, "Tenant id"),
+          sessionId: resourceIdentifier(sessionId, "Session id"),
+          targetId,
+          redo: body.redo,
+          redoReason,
+          timestamp: timestamp(),
+        });
+        if (result.kind === "session_missing")
+          throw new DebriefError(
+            "session_not_found",
+            "The session was not found.",
+            {
+              status: 404,
+            },
+          );
+        if (result.kind === "no_debriefing" || result.kind === "target_missing")
+          throw new DebriefError(
+            "target_not_found",
+            "The debriefing of this night holds no such target.",
+            { status: 404, targetId },
+          );
+        const { kind: _kind, ...answer } = result;
+        return answer;
       } catch (error) {
         throw apiError(error);
       }

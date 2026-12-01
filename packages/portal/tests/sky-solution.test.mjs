@@ -21,6 +21,7 @@ import {
   validateSkySolution,
 } from "../dist/captures/sky-solution.js";
 import { createSkySolutionRepository } from "../dist/persistence/sky-solution-repository.js";
+import { createCaptureRepository } from "../dist/persistence/capture-repository.js";
 import { createDatabaseDriver } from "../dist/persistence/database.js";
 import { applyMigrations } from "../dist/persistence/migration-runner.js";
 import { OPEN_SOURCE_PROFILE } from "../dist/capabilities/profiles.js";
@@ -46,8 +47,17 @@ const solution = (changes = {}) => ({
   ...changes,
 });
 
-/** A space, a capture with its main image and one variant, the M31 target. */
-async function seed(driver, { width = 6248, height = 4176 } = {}) {
+/**
+ * A space, a capture with its main image and one variant, the M31 target.
+ * The variant is a reduced copy by default (half the size): another pixel
+ * size, so that it never inherits the main image's solution nor gives its
+ * own; `variant` gives it another size (the main image's: a rendering of the
+ * same stack).
+ */
+async function seed(
+  driver,
+  { width = 6248, height = 4176, variant = { width: 3124, height: 2088 } } = {},
+) {
   const tenantId = randomUUID();
   const userId = randomUUID();
   const captureId = randomUUID();
@@ -82,8 +92,8 @@ async function seed(driver, { width = 6248, height = 4176 } = {}) {
         digest,
         100,
         isMain ? "M31_final.jpg" : "IMG_2041.tif",
-        width,
-        height,
+        isMain ? width : variant.width,
+        isMain ? height : variant.height,
         source,
         isMain,
         at,
@@ -557,3 +567,195 @@ test("the gallery carries the solution of the image shown, only while it exists 
     assert.equal("skySolution" in off.variants[0], false);
   });
 });
+
+test("a solution reaches every rendering of the same stack: same width and height, never another size nor a milestone; « missing » skips it; deleting it deletes it for all", async () => {
+  await withServices(async ({ driver, owner, gallery, uploads, skies }) => {
+    // Sh2-103 as Astro Sync sends it: the raw stack solved, then a bicolour
+    // rendering of the same pixels made the main image; a reduced copy and a
+    // milestone of the night beside them.
+    const space = await seed(driver, {
+      variant: { width: 6248, height: 4176 },
+    });
+    const ids = { tenantId: space.tenantId, captureId: space.captureId };
+    const extra = [
+      [`${space.captureId}-c`, sha("c"), 3124, 2088, null],
+      [`${space.captureId}-p`, sha("d"), 6248, 4176, "progression"],
+    ];
+    for (const [id, digest, width, height, role] of extra)
+      await driver.run(
+        "INSERT INTO capture_variants (id, capture_id, tenant_id, sha256, byte_size, original_name, width, height, source, is_main, created_at, role) VALUES (?, ?, ?, ?, 100, ?, ?, ?, 'astro-sync', 0, ?, ?)",
+        [
+          id,
+          space.captureId,
+          space.tenantId,
+          digest,
+          `${id}.tif`,
+          width,
+          height,
+          at,
+          role,
+        ],
+      );
+    await driver.run("UPDATE captures SET visibility = 'public' WHERE id = ?", [
+      space.captureId,
+    ]);
+    await driver.run("UPDATE capture_variants SET is_public = 1 WHERE id = ?", [
+      space.variantId,
+    ]);
+    const missing = async () =>
+      (
+        await uploads.listCaptures({
+          ...ids,
+          skySolution: "missing",
+          caller: { kind: "device", application: "sync" },
+        })
+      ).captures.map((capture) => capture.id);
+    assert.deepEqual(await missing(), [space.captureId]);
+
+    // The raw stack (a variant now) is solved, at its own size.
+    await skies.put({
+      ...ids,
+      body: { sha256: space.other, solution: solution() },
+    });
+    // The main image reads it as its own: its id, its digest.
+    const view = await owner.get(ids);
+    assert.equal(view.skySolution.imageId, space.mainId);
+    assert.equal(view.skySolution.sha256, space.main);
+    assert.equal(view.skySolution.raDeg, 10.6847);
+    assert.deepEqual(
+      Object.fromEntries(
+        view.variants.map((image) => [image.id, image.skySolved]),
+      ),
+      {
+        [space.mainId]: true,
+        [space.variantId]: true,
+        [`${space.captureId}-c`]: false,
+      },
+    );
+    assert.equal((await skies.get(ids)).skySolution.imageId, space.mainId);
+    // Another size, a milestone: nothing inherited.
+    for (const imageId of [`${space.captureId}-c`, `${space.captureId}-p`])
+      await assert.rejects(
+        skies.get({ ...ids, imageId }),
+        (error) => error.code === "sky_solution_not_found",
+      );
+    // Astro Sync has nothing left to solve.
+    assert.deepEqual(await missing(), []);
+    // The visitor's page: the main image and the public variant.
+    const page = await gallery.get({ captureId: space.captureId });
+    assert.equal(
+      page.skySolution.annotations,
+      `/api/v1/gallery/${space.captureId}/annotations`,
+    );
+    assert.equal(page.variants[0].skySolution.width, 6248);
+    // The annotations, drawn on the main image's shared copy.
+    const drawing = await createCaptureSkySolutionService({
+      driver,
+      now: () => at,
+      sharedCopy: async () => ({ path: "/nowhere/shared.jpg" }),
+      imageSize: async () => ({ width: 2048, height: 1369 }),
+    });
+    const drawn = await drawing.galleryAnnotations({
+      captureId: space.captureId,
+    });
+    assert.deepEqual(drawn.image, { width: 2048, height: 1369 });
+    assert.equal((await drawing.ownerAnnotations(ids)).image.width, 2048);
+    await assert.rejects(
+      drawing.ownerAnnotations({ ...ids, imageId: `${space.captureId}-c` }),
+      (error) => error.code === "sky_solution_not_found",
+    );
+
+    // The owner deletes « the » solution from the main image: the one row
+    // goes, and every rendering loses it.
+    assert.deepEqual(await skies.remove(ids), {
+      deleted: true,
+      imageId: space.mainId,
+    });
+    assert.equal(
+      Number(
+        (
+          await driver.query(
+            "SELECT COUNT(*) AS count FROM capture_sky_solutions WHERE capture_id = ?",
+            [space.captureId],
+          )
+        ).rows[0].count,
+      ),
+      0,
+    );
+    assert.equal("skySolution" in (await owner.get(ids)), false);
+    assert.equal(
+      "skySolution" in (await gallery.get({ captureId: space.captureId })),
+      false,
+    );
+    assert.deepEqual(await missing(), [space.captureId]);
+
+    // A solution of a reduced copy of the raw stack is that image's alone.
+    await skies.put({
+      ...ids,
+      body: {
+        sha256: space.other,
+        solution: solution({ width: 1562, height: 1044 }),
+      },
+    });
+    assert.equal("skySolution" in (await owner.get(ids)), false);
+    assert.deepEqual(await missing(), [space.captureId]);
+  });
+});
+
+onBothBackends(
+  "the repository reads the solution an image reaches — its own, else the one of an image of its size — and « missing » with it",
+  async (driver) => {
+    const space = await seed(driver, {
+      variant: { width: 6248, height: 4176 },
+    });
+    await driver.run(
+      "INSERT INTO capture_variants (id, capture_id, tenant_id, sha256, byte_size, original_name, width, height, source, is_main, created_at) VALUES (?, ?, ?, ?, 100, 'crop.tif', 3124, 2088, 'astro-sync', 0, ?)",
+      [`${space.captureId}-c`, space.captureId, space.tenantId, sha("c"), at],
+    );
+    const store = await createSkySolutionRepository({ driver });
+    const captures = await createCaptureRepository({ driver });
+    const missing = async () =>
+      (
+        await captures.listCaptures({
+          tenantId: space.tenantId,
+          skySolutionMissing: true,
+        })
+      ).captures.map((capture) => capture.id);
+    assert.deepEqual(await missing(), [space.captureId]);
+    await store.put({
+      tenantId: space.tenantId,
+      captureId: space.captureId,
+      imageId: space.variantId,
+      sha256: space.other,
+      solution: validateSkySolution(solution()),
+      at,
+    });
+    const inherited = await store.forImage(
+      space.tenantId,
+      space.captureId,
+      space.mainId,
+    );
+    assert.deepEqual(
+      [inherited.imageId, inherited.sha256, inherited.solvedImageId],
+      [space.mainId, space.main, space.variantId],
+    );
+    assert.deepEqual(
+      [
+        ...(await store.forCapture(space.tenantId, space.captureId)).keys(),
+      ].sort(),
+      [space.mainId, space.variantId].sort(),
+    );
+    assert.equal((await store.galleryOf(space.captureId)).solutions.size, 2);
+    assert.deepEqual(await missing(), []);
+    assert.equal(
+      await store.remove(space.tenantId, space.captureId, space.variantId),
+      true,
+    );
+    assert.equal(
+      await store.forImage(space.tenantId, space.captureId, space.mainId),
+      null,
+    );
+    assert.deepEqual(await missing(), [space.captureId]);
+    await captures.close?.();
+  },
+);

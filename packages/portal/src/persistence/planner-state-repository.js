@@ -4,7 +4,10 @@ import {
   planStatusCountsTowardNight,
 } from "../capabilities/provider.js";
 import { astronomicalNightWindow } from "astro-core/night-window.js";
-import { normaliseHorizonMask } from "portal/planner/horizon-mask.js";
+import {
+  normaliseHorizonMask,
+  planPlaceCopy,
+} from "portal/planner/horizon-mask.js";
 import {
   migratePlannerState,
   normalizeKnownPlaceLink,
@@ -451,7 +454,7 @@ async function backfillAllPlannerPayloadsFor(driver) {
 }
 
 /** Refreshes payload/revision after the legacy whole-document writer. */
-async function refreshPlannerPayloadsFor(
+export async function refreshPlannerPayloadsFor(
   driver,
   { tenantId, planIds, timestamp },
 ) {
@@ -733,6 +736,14 @@ export async function lockTenantPlans(transaction, tenantId) {
 /**
  * Both write surfaces use the same pending-plan night and numeric guard.
  *
+ * The night (« one plan at a time for a night », `pendingPlanPermission`) is
+ * held only by a pending plan whose night was not closed on a device: a plan
+ * finished on a phone but not debriefed yet is still `pending` here and
+ * carries its closure in its settings (`closedAs`), and it frees the night
+ * like a plan the service froze. The numeric guard still counts every
+ * pending plan, closed or not. `closedAs` is the closure of the plan being
+ * written: a plan written closed does not hold the night either.
+ *
  * The internal plan of a guided evening (`guidedEvening`, the written plan's
  * flag) is outside both rules: it is never refused, and the plans that carry
  * the flag are never counted for the night nor for the guard, so that it can
@@ -743,22 +754,32 @@ export async function refuseBeyondPlanLimit(
   transaction,
   tenantId,
   planLimit,
-  { plannerMultiple = true, date, planId, guidedEvening = false } = {},
+  {
+    plannerMultiple = true,
+    date,
+    planId,
+    closedAs,
+    guidedEvening = false,
+    // The rows `pendingPlansForNightRules` already read in this transaction
+    // (an import's night asks both rules from one reading).
+    pendingRows = null,
+  } = {},
 ) {
   if (guidedEvening) return;
-  // The night rule also counts the plans that were run (executed,
-  // partial); the numeric guard still counts the pending ones only
-  // (`pendingPlanPermission`).
   const plans = (
-    await transaction.query(
-      "SELECT id, name, plan_date, status FROM plans WHERE tenant_id = ? AND status IN (?, ?, ?) AND deleted_at IS NULL AND guided_evening = 0",
-      [tenantId, "pending", "executed", "partial"],
-    )
-  ).rows.map((row) => ({
+    pendingRows ??
+    (
+      await transaction.query(
+        "SELECT id, name, plan_date, status, settings_json FROM plans WHERE tenant_id = ? AND status = ? AND deleted_at IS NULL AND guided_evening = 0",
+        [tenantId, "pending"],
+      )
+    ).rows
+  ).map((row) => ({
     id: row.id,
     name: row.name,
     date: row.plan_date,
     status: row.status,
+    closedAs: storedClosedAs(row.settings_json) ?? undefined,
   }));
   const permission = pendingPlanPermission({
     capabilities: {
@@ -768,6 +789,7 @@ export async function refuseBeyondPlanLimit(
     plans,
     date,
     planId,
+    closedAs,
   });
   if (permission === "allowed") return;
   // When the night is what is full, the answer names the plan(s) that hold
@@ -781,12 +803,12 @@ export async function refuseBeyondPlanLimit(
             (plan) =>
               plan.date === date &&
               (!planId || plan.id !== planId) &&
-              planStatusCountsTowardNight(plan.status),
+              planStatusCountsTowardNight(plan.status, plan.closedAs),
           )
           .map((plan) => ({
             id: plan.id,
             name: plan.name,
-            status: plan.status === "pending" ? "active" : plan.status,
+            status: "active",
           }))
       : [];
   throw new PlanResourceStoreError(
@@ -887,10 +909,32 @@ export function nightPlaceConflictsOf(candidates, focus) {
  * synchronisation (a night moved plan by plan): their stored place does not
  * count, or the first write of the move would always be refused.
  */
+/**
+ * The plans both rules of a night read (`refuseBeyondPlanLimit`, and
+ * `refuseNightPlaceConflict` for one date): the space's pending plans
+ * outside a guided evening, every column either asks for, in one reading.
+ */
+export async function pendingPlansForNightRules(transaction, tenantId) {
+  return (
+    await transaction.query(
+      "SELECT id, client_id, name, plan_date, status, location_json, settings_json FROM plans WHERE tenant_id = ? AND status = ? AND deleted_at IS NULL AND guided_evening = 0",
+      [tenantId, "pending"],
+    )
+  ).rows;
+}
+
 export async function refuseNightPlaceConflict(
   transaction,
   tenantId,
-  { planId = null, fields, closedAs, current = null, moving = [] },
+  {
+    planId = null,
+    fields,
+    closedAs,
+    current = null,
+    moving = [],
+    // `pendingPlansForNightRules`' rows, already read in this transaction.
+    pendingRows = null,
+  },
 ) {
   if (
     !plansOfANightCount({
@@ -910,11 +954,14 @@ export async function refuseNightPlaceConflict(
     return;
   const skipped = new Set([planId, ...moving].filter(Boolean));
   const rows = (
-    await transaction.query(
-      "SELECT id, client_id, name, location_json, settings_json FROM plans WHERE tenant_id = ? AND plan_date = ? AND status = ? AND deleted_at IS NULL AND guided_evening = 0",
-      [tenantId, fields.planDate, "pending"],
-    )
-  ).rows.filter((row) => !skipped.has(row.id));
+    pendingRows?.filter((row) => row.plan_date === fields.planDate) ??
+    (
+      await transaction.query(
+        "SELECT id, client_id, name, location_json, settings_json FROM plans WHERE tenant_id = ? AND plan_date = ? AND status = ? AND deleted_at IS NULL AND guided_evening = 0",
+        [tenantId, fields.planDate, "pending"],
+      )
+    ).rows
+  ).filter((row) => !skipped.has(row.id));
   const candidates = [
     {
       clientId: fields.clientId,
@@ -1096,6 +1143,17 @@ export const planClosedAsStatuses = Object.freeze([
   "archived",
 ]);
 
+/**
+ * Whether a write takes the closure away from a plan whose night was closed
+ * on a device (`closedAs` stored, none written): the plan is running again.
+ */
+function planReopened(current, closedAs) {
+  return (
+    storedClosedAs(current?.settings_json) !== null &&
+    !planClosedAsStatuses.includes(closedAs)
+  );
+}
+
 /** The closure a stored settings blob carries, or null. */
 export function storedClosedAs(settingsJson) {
   const closedAs = parseJson(settingsJson, {})?.closedAs;
@@ -1267,6 +1325,18 @@ export function normalizePlanResourcePayload(value) {
     throw new PlanResourceStoreError(
       "invalid_payload",
       "Only active plans may be written through this API version.",
+    );
+  // The plan's copy of its place names ONE horizon (HORIZONS-01-MODEL): a
+  // place sent with the horizons of the library (a surface that copied the
+  // place whole) is kept as the copy of its first horizon, or of the one its
+  // `horizon` names; a copy already made is kept as it is (a copy written
+  // before the field names none, and nothing rewrites it).
+  if (plainObject(payload.location))
+    payload.location = planPlaceCopy(
+      payload.location,
+      plainObject(payload.location.horizon)
+        ? payload.location.horizon.id
+        : null,
     );
   payload.id = clientId;
   payload.name = name;
@@ -1480,26 +1550,83 @@ async function clientPlanIdTaken(driver, tenantId, clientId, planId = null) {
   );
 }
 
+/** The columns of a `plan_items` row (`planItemRowValues` gives their values). */
+export const PLAN_ITEM_COLUMNS =
+  "id, tenant_id, plan_id, client_id, details_json, created_at, updated_at";
+
+/**
+ * The values of the `plan_items` rows of `items`, one list per row in the
+ * order of `PLAN_ITEM_COLUMNS`: what `replacePlanItems` writes, also written
+ * in one statement by an import's night (`imported-night.js`).
+ */
+export function planItemRowValues({ tenantId, planId, items, timestamp }) {
+  return items.map((item, index) => {
+    const itemTimestamp = timestampAtOffset(timestamp, index);
+    return [
+      randomUUID(),
+      tenantId,
+      planId,
+      item.id,
+      canonicalJson(item),
+      itemTimestamp,
+      itemTimestamp,
+    ];
+  });
+}
+
 export async function replacePlanItems(
   driver,
   { tenantId, planId, items, timestamp },
 ) {
   await driver.run("DELETE FROM plan_items WHERE plan_id = ?", [planId]);
-  for (const [index, item] of items.entries()) {
-    const itemTimestamp = timestampAtOffset(timestamp, index);
+  for (const values of planItemRowValues({
+    tenantId,
+    planId,
+    items,
+    timestamp,
+  }))
     await driver.run(
-      "INSERT INTO plan_items (id, tenant_id, plan_id, client_id, details_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [
-        randomUUID(),
-        tenantId,
-        planId,
-        item.id,
-        canonicalJson(item),
-        itemTimestamp,
-        itemTimestamp,
-      ],
+      `INSERT INTO plan_items (${PLAN_ITEM_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      values,
     );
-  }
+}
+
+/** The columns of a `plans` row as a plan's creation writes it. */
+export const PLAN_INSERT_COLUMNS =
+  "id, tenant_id, created_by_user_id, client_id, plan_date, name, location_json, equipment_json, min_altitude, settings_json, status, archived_at, created_at, updated_at, revision, payload_json, night_start_at, night_end_at, night_bounds_resolved_at, frozen_at, guided_evening";
+
+/** The values of `PLAN_INSERT_COLUMNS` for a plan created from `fields`. */
+export function planInsertValues({
+  tenantId,
+  userId,
+  planId,
+  fields,
+  revision,
+  timestamp,
+}) {
+  return [
+    planId,
+    tenantId,
+    userId,
+    fields.clientId,
+    fields.planDate,
+    fields.name,
+    fields.locationJson,
+    fields.equipmentJson,
+    fields.minAltitude,
+    fields.settingsJson,
+    fields.status,
+    fields.archivedAt,
+    timestamp,
+    timestamp,
+    revision,
+    fields.payloadJson,
+    fields.nightStartAt,
+    fields.nightEndAt,
+    timestamp,
+    fields.frozenAt ?? null,
+    fields.guidedEvening ?? 0,
+  ];
 }
 
 async function insertPlanProjection(
@@ -1507,30 +1634,15 @@ async function insertPlanProjection(
   { tenantId, userId, planId, fields, revision, timestamp },
 ) {
   await driver.run(
-    "INSERT INTO plans (id, tenant_id, created_by_user_id, client_id, plan_date, name, location_json, equipment_json, min_altitude, settings_json, status, archived_at, created_at, updated_at, revision, payload_json, night_start_at, night_end_at, night_bounds_resolved_at, frozen_at, guided_evening) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [
-      planId,
+    `INSERT INTO plans (${PLAN_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    planInsertValues({
       tenantId,
       userId,
-      fields.clientId,
-      fields.planDate,
-      fields.name,
-      fields.locationJson,
-      fields.equipmentJson,
-      fields.minAltitude,
-      fields.settingsJson,
-      fields.status,
-      fields.archivedAt,
-      timestamp,
-      timestamp,
+      planId,
+      fields,
       revision,
-      fields.payloadJson,
-      fields.nightStartAt,
-      fields.nightEndAt,
       timestamp,
-      fields.frozenAt ?? null,
-      fields.guidedEvening ?? 0,
-    ],
+    }),
   );
   await replacePlanItems(driver, {
     tenantId,
@@ -1822,6 +1934,7 @@ export async function createPlanResourceRepository({
           await refuseBeyondPlanLimit(transaction, tenantId, planLimit, {
             plannerMultiple,
             date: fields.planDate,
+            closedAs: normalizedPayload.closedAs,
             guidedEvening: fields.guidedEvening === 1,
           });
           await refuseNightPlaceConflict(transaction, tenantId, {
@@ -1972,13 +2085,19 @@ export async function createPlanResourceRepository({
             { status: 409 },
           );
 
+        // Asked when the plan moves to another night, and when a plan whose
+        // night was closed on a device comes back without its closure (« Reprendre
+        // la nuit »): it holds its night again, which a later plan of the
+        // same night, still planned or running, refuses.
         if (
           fields.status === "pending" &&
-          current.plan_date !== fields.planDate
+          (current.plan_date !== fields.planDate ||
+            planReopened(current, normalizedPayload.closedAs))
         )
           await refuseBeyondPlanLimit(transaction, tenantId, planLimit, {
             plannerMultiple,
             date: fields.planDate,
+            closedAs: normalizedPayload.closedAs,
             guidedEvening: fields.guidedEvening === 1,
             planId,
           });
@@ -2312,6 +2431,7 @@ export async function createPlanResourceRepository({
           await refuseBeyondPlanLimit(transaction, tenantId, planLimit, {
             plannerMultiple,
             date: fields.planDate,
+            closedAs: payload.closedAs,
             guidedEvening: fields.guidedEvening === 1,
           });
           await refuseNightPlaceConflict(transaction, tenantId, {
@@ -2382,10 +2502,15 @@ export async function createPlanResourceRepository({
             { status: 409 },
           );
         const recreated = Boolean(current.deleted_at);
-        if (recreated || current.plan_date !== fields.planDate)
+        if (
+          recreated ||
+          current.plan_date !== fields.planDate ||
+          planReopened(current, payload.closedAs)
+        )
           await refuseBeyondPlanLimit(transaction, tenantId, planLimit, {
             plannerMultiple,
             date: fields.planDate,
+            closedAs: payload.closedAs,
             guidedEvening: fields.guidedEvening === 1,
             planId,
           });
@@ -3121,6 +3246,12 @@ export async function createPlannerStateRepository({
               plannerMultiple,
               date: String(plan?.date || ""),
               planId: row?.id,
+              // The browser never takes a device's closure away (it is kept
+              // below): the plan holds its night only without one.
+              closedAs:
+                plan?.closedAs ??
+                storedClosedAs(row?.settings_json) ??
+                undefined,
               guidedEvening:
                 plan?.guidedEvening === true ||
                 storedGuidedEvening(row?.settings_json),

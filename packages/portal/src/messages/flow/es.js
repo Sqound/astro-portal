@@ -48,6 +48,9 @@ export const flowMessagesEs = {
   review_zenith: "límite de seguridad cerca del cenit",
   review_meridian: "límite de seguridad en el meridiano",
   review_cables: "límite de acimut de la montura",
+  review_limitZone: "zona límite medida de la montura",
+  review_limitsPending:
+    "límites medidos aún no recibidos: se aplican el cénit y el sector de cables",
   "review_wind-over-tolerance":
     "ráfagas por encima de la tolerancia de tu montura",
   "review_wind-near-tolerance": "ráfagas cercanas al límite de tu montura",
@@ -135,6 +138,7 @@ export const flowMessagesEs = {
   horizonSurveyed: "Registrado",
   horizonToSurvey: "Por registrar",
   horizonSurveyedOn: "Registrado el {date}",
+  horizonUncertain: "Incierto",
   horizonSectorsLegend: "Sectores del horizonte",
   oldMasks: "Asociar una máscara anterior",
   oldMasksHelp:

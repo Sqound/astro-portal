@@ -9,6 +9,7 @@ import {
   v1NotFound,
   v1Unavailable,
 } from "../../../../../../lib/v1/response.js";
+import { sessionCheckFailure } from "../../../../../../lib/v1/access.js";
 
 // The account page's own pairing panel polls this route, so that the pairing page updates itself, to learn
 // whether a code it is showing has been claimed yet, without exposing the
@@ -25,11 +26,7 @@ export async function GET(request, { params }) {
   try {
     session = await auth.requireSession(request.headers);
   } catch (error) {
-    return v1Error(error, {
-      code: "authentication_required",
-      message: "Authentication required.",
-      status: 401,
-    });
+    return sessionCheckFailure(error, request);
   }
   try {
     const { code } = await params;

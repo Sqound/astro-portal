@@ -29,6 +29,7 @@ const fixture = fileURLToPath(
 const pause = (milliseconds) =>
   new Promise((resolvePromise) => setTimeout(resolvePromise, milliseconds));
 const SLOW_READ_MS = 1_500;
+const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
 async function startService(root, extraEnvironment = {}) {
   const environment = { ...process.env };
@@ -36,6 +37,9 @@ async function startService(root, extraEnvironment = {}) {
     if (key.startsWith("ASTRO_PORTAL_")) delete environment[key];
   await mkdir(join(root, "static-data"), { recursive: true });
   const child = spawn(process.execPath, [fixture], {
+    // The service reads `examples/` (the shipped star catalogue) from the
+    // directory it runs from.
+    cwd: repositoryRoot,
     env: {
       ...environment,
       ASTRO_PORTAL_DATABASE_PATH: join(root, "db", "portal.sqlite"),
@@ -47,8 +51,6 @@ async function startService(root, extraEnvironment = {}) {
       ASTRO_PORTAL_SIGN_IN_KEY: randomBytes(32).toString("base64"),
       NODE_ENV: "production",
       WARM_UP_SLOW_FIRST_READ_MS: String(SLOW_READ_MS),
-      // Never the 34 MB of the star catalogue from a test.
-      ASTRO_PORTAL_HYG_DOWNLOAD: "off",
       ...extraEnvironment,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -192,16 +194,22 @@ test("ready is true only after the warm-up: probes at once, 503 for the rest mea
     assert.ok(match, `${pattern} is in the output:\n${output}`);
     return match.index;
   };
+  // The offline pack's first index page is asked for before ready
+  // (SVC-DEMARRAGE-INSTANCES-01): a replica added under load gets the phones'
+  // pages as soon as it is ready, and the pool they are cut from is read.
   const order = [
-    /startup\.warm-up\.start: Warm-up before ready: catalogue, planner-reads\./,
+    /startup\.warm-up\.start: Warm-up before ready: catalogue, planner-reads, target-index\./,
     /startup\.warm-up\.step\.start: Warm-up step catalogue started/,
     /startup\.warm-up\.step\.done: Warm-up step catalogue done in \d+ ms/,
     /startup\.warm-up\.step\.start: Warm-up step planner-reads started/,
     /warm-up\.planner-read: \/api\/planner-targets answered 200 in \d+ ms/,
     /startup\.warm-up\.step\.done: Warm-up step planner-reads done in \d+ ms/,
-    /startup\.warm-up\.done: Warm-up done in \d+ ms \(catalogue \d+ ms, planner-reads \d+ ms\)/,
+    /startup\.warm-up\.step\.start: Warm-up step target-index started/,
+    /REQUEST \/api\/v1\/target-index warm-up-header=absent/,
+    /startup\.warm-up\.step\.done: Warm-up step target-index done in \d+ ms \(answered 200\)/,
+    /startup\.warm-up\.done: Warm-up done in \d+ ms \(catalogue \d+ ms, planner-reads \d+ ms, target-index \d+ ms\)/,
     /server\.ready: Ready: \/readyz answers 200/,
-    /startup\.warm-up\.background\.start: Ready; warming up in the background: media, offline-pack, hyg-catalogue\./,
+    /startup\.warm-up\.background\.start: Ready; warming up in the background: media, offline-pack, sky-backdrop-resume, hyg-catalogue\./,
     /startup\.warm-up\.background\.step\.start: Background warm-up step offline-pack started/,
     /warm-up\.done: The offline-pack manifest answered 200 after 1 attempt\(s\), \d+ ms/,
     /startup\.warm-up\.background\.step\.done: Background warm-up step offline-pack done in \d+ ms/,
@@ -209,10 +217,10 @@ test("ready is true only after the warm-up: probes at once, 503 for the rest mea
   ].map(at);
   // The star catalogue of the sky annotations runs beside the others, in the
   // background: missing, and the download is off here, so the step says so
-  // instead of fetching 34 MB.
+  // instead of fetching it (it ships with the service).
   assert.match(
     output,
-    /Background warm-up step hyg-catalogue done in \d+ ms \(missing, download switched off/,
+    /Background warm-up step hyg-catalogue done in \d+ ms \(present, \d+ bytes\)/,
   );
   assert.deepEqual(
     order,
@@ -277,7 +285,7 @@ test("an offline pack still being computed does not hold ready: it is asked for 
   );
   assert.match(
     output,
-    /startup\.warm-up\.done: Warm-up done in \d+ ms \(catalogue \d+ ms, planner-reads \d+ ms\)/,
+    /startup\.warm-up\.done: Warm-up done in \d+ ms \(catalogue \d+ ms, planner-reads \d+ ms, target-index \d+ ms\)/,
   );
   // The application serves its routes meanwhile (the pack's own route answers
   // its documented 503 + Retry-After, which a phone waits out).
@@ -332,6 +340,118 @@ test("a warm-up that outlasts its budget lets the service be ready anyway, and s
   assert.match(
     started.output(),
     /startup\.warm-up\.budget: Warm-up still running after \d+ ms \(budget 2000 ms\): ready anyway/,
+  );
+  started.child.kill("SIGTERM");
+  await started.exited;
+});
+
+// SVC-DEMARRAGE-INSTANCES-01: the target index is warmed before ready, and its
+// preparation never decides whether the service starts.
+test("a target index that never answers keeps the start bounded by the budget", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "astro-warm-up-index-slow-"));
+  const started = await startService(root, {
+    WARM_UP_SLOW_FIRST_READ_MS: "0",
+    WARM_UP_TARGET_INDEX_MS: "60000",
+    ASTRO_PORTAL_WARMUP_BUDGET_SECONDS: "2",
+    ASTRO_PORTAL_OFFLINE_PACK_WARMUP: "off",
+  });
+  t.after(async () => {
+    started.child.kill("SIGKILL");
+    await rm(root, { recursive: true, force: true });
+  });
+  const origin = `http://127.0.0.1:${await started.port}`;
+  const waited = await waitFor(
+    async () => (await ask(origin, "/readyz"))?.status === 200,
+    "/readyz 200 while the target index hangs",
+    30_000,
+  );
+  assert.ok(waited < 15_000, `ready after ${Math.round(waited)} ms`);
+  const output = started.output();
+  assert.match(output, /Warm-up step target-index started/);
+  assert.doesNotMatch(output, /Warm-up step target-index done/);
+  assert.match(
+    output,
+    /startup\.warm-up\.budget: Warm-up still running after \d+ ms \(budget 2000 ms\): ready anyway/,
+  );
+  // The other routes are served while the index is still being read.
+  assert.equal((await ask(origin, "/api/planner-targets")).status, 200);
+  started.child.kill("SIGTERM");
+  await started.exited;
+});
+
+test("a target index that fails is told as such and the service is ready all the same", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "astro-warm-up-index-fail-"));
+  const started = await startService(root, {
+    WARM_UP_SLOW_FIRST_READ_MS: "0",
+    WARM_UP_TARGET_INDEX_FAIL: "1",
+    ASTRO_PORTAL_OFFLINE_PACK_WARMUP: "off",
+  });
+  t.after(async () => {
+    started.child.kill("SIGKILL");
+    await rm(root, { recursive: true, force: true });
+  });
+  const origin = `http://127.0.0.1:${await started.port}`;
+  await waitFor(
+    async () => (await ask(origin, "/readyz"))?.status === 200,
+    "/readyz 200 after a failed target index",
+    30_000,
+  );
+  await waitFor(
+    () => /startup\.warm-up\.done: Warm-up done/.test(started.output()),
+    "the end of the warm-up in the log",
+    5_000,
+  );
+  const output = started.output();
+  assert.match(output, /warm-up\.target-index-unreachable/);
+  assert.match(
+    output,
+    /Warm-up step target-index done in \d+ ms \(could not be reached\)/,
+  );
+  assert.ok(
+    output.indexOf("Warm-up step target-index done") <
+      output.indexOf("server.ready: Ready"),
+    "the failed step is over before ready",
+  );
+  started.child.kill("SIGTERM");
+  await started.exited;
+});
+
+test("a target index the budget left unbegun is asked for after ready, in the background", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "astro-warm-up-index-late-"));
+  const started = await startService(root, {
+    WARM_UP_SLOW_FIRST_READ_MS: "20000",
+    ASTRO_PORTAL_WARMUP_BUDGET_SECONDS: "2",
+    ASTRO_PORTAL_OFFLINE_PACK_WARMUP: "off",
+  });
+  t.after(async () => {
+    started.child.kill("SIGKILL");
+    await rm(root, { recursive: true, force: true });
+  });
+  const origin = `http://127.0.0.1:${await started.port}`;
+  const waited = await waitFor(
+    async () => (await ask(origin, "/readyz"))?.status === 200,
+    "/readyz 200 after the budget",
+    30_000,
+  );
+  assert.ok(waited < 15_000, `ready after ${Math.round(waited)} ms`);
+  await waitFor(
+    () => /Background warm-up step target-index done/.test(started.output()),
+    "the target index in the background",
+    15_000,
+  );
+  const output = started.output();
+  assert.match(
+    output,
+    /startup\.warm-up\.budget: .*ready anyway, the rest finishes in the background\. Not started: target-index\./,
+  );
+  assert.match(
+    output,
+    /startup\.warm-up\.background\.start: Ready; warming up in the background: target-index, media, sky-backdrop-resume, hyg-catalogue\./,
+  );
+  assert.ok(
+    output.indexOf("server.ready: Ready") <
+      output.indexOf("REQUEST /api/v1/target-index"),
+    "the index is asked for after ready",
   );
   started.child.kill("SIGTERM");
   await started.exited;

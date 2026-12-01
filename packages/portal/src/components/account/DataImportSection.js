@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { WebDialog } from "portal/components/dialog/WebDialog.js";
 import { BrandLoader } from "portal/components/BrandLoader.js";
 import { csrfCookieValue } from "portal/csrf-cookie.js";
-import { DATA_EXPORT_PARTS } from "portal/data-export/rules.js";
+import { DATA_EXPORT_FIRST_PARTS } from "portal/data-export/rules.js";
 import { formatBytes } from "portal/components/account/DataExportSection.js";
 import { message } from "portal/i18n.js";
 import { clientInstanceHeaders } from "portal/planner/change-subscription.js";
@@ -138,11 +138,13 @@ export function reportRows(report) {
           },
         ]
       : []),
-    ...DATA_EXPORT_PARTS.filter((part) => part !== "plans").map((part) => ({
-      key: part,
-      name: PART_NAMES[part],
-      row: parts[part],
-    })),
+    ...DATA_EXPORT_FIRST_PARTS.filter((part) => part !== "plans").map(
+      (part) => ({
+        key: part,
+        name: PART_NAMES[part],
+        row: parts[part],
+      }),
+    ),
   ];
 }
 

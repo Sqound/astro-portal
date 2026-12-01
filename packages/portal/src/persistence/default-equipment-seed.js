@@ -703,6 +703,13 @@ const literal = (value) =>
  * default row; both idempotent (`ON CONFLICT DO NOTHING`, SQLite and
  * PostgreSQL alike), so that an identifier already taken is never
  * overwritten.
+ *
+ * The organisation's name is the one migration 55 was applied with:
+ * « Astro Portal — matériel par défaut ». It stays as it is, because this text
+ * is the migration's own history (the chain of the private migrations is
+ * pinned by its statements, and an applied migration is never edited);
+ * migration 160 renames the organisation, on a new database as on an
+ * existing one.
  */
 export function defaultEquipmentSeedSql() {
   const lines = [

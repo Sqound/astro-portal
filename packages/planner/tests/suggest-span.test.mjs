@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { QuickPlanAction } from "../src/quick-plan.js";
 import {
-  suggestionSpanAt,
+  plannerProposalSpan,
   suggestionSpanFrom,
   suggestionSpanFromNow,
 } from "../src/suggest-span.js";
@@ -39,13 +39,29 @@ test("a span narrowed to begin at a moment keeps its own start when that is late
 });
 
 test("the planner narrows the plan's span only while the night runs", () => {
-  const span = { start: at(60), end: at(660) };
-  assert.deepEqual(suggestionSpanAt(span, night, Date.parse(at(240))), {
-    start: at(240),
-    end: at(660),
+  // The span « Définir » gives (the dark night on its ten-minute marks), its
+  // end moved by hand: narrowed to now. A start moved by hand to before now
+  // is the person's choice and stays (PLANIFIER-NUIT-EN-COURS-01).
+  const sky = (span) => ({
+    span: "custom",
+    ...span,
+    darkStart: night.start,
+    darkEnd: night.end,
+    bounds: { start: at(-60), end: at(780) },
   });
-  assert.deepEqual(suggestionSpanAt(span, night, Date.parse(at(-60))), span);
-  assert.equal(suggestionSpanAt(null, night, Date.parse(at(800))), null);
+  const span = { start: at(0), end: at(660) };
+  const proposal = (value, moment) =>
+    plannerProposalSpan({
+      span: value,
+      night,
+      sky: value ? sky(value) : null,
+      now: Date.parse(at(moment)),
+    });
+  assert.deepEqual(proposal(span, 240), { start: at(240), end: at(660) });
+  assert.deepEqual(proposal(span, -60), span);
+  assert.equal(proposal(null, 800), null);
+  const byHand = { start: at(60), end: at(660) };
+  assert.deepEqual(proposal(byHand, 240), byHand);
 });
 
 test("no target is proposed in the hours already past", async () => {

@@ -16,13 +16,19 @@
  *   names by its `nightId`); a client that keeps none of its own sends an
  *   empty list;
  * - `projects`: the multi-night plans, as their resources;
- * - `places`: the personal places, each with its own horizon (`horizonMask`);
+ * - `places`: the personal places, each with its horizons (`horizons`, the
+ *   combined `horizonMask` beside them; a place written before the field has
+ *   its one `horizonMask`);
  * - `horizonProfiles`: the horizons recorded apart from a place;
  * - `equipment`: the owner's equipment inventory;
  * - `framings`: the saved framings;
  * - `sessions`: the nights executed, each with its `events`;
  * - `debriefs`: the debriefings, `{ planId, outcome, decidedAt, targets }`;
- * - `skyMeasurements`: the measured sky backgrounds, `{ placeId, measures }`.
+ * - `skyMeasurements`: the measured sky backgrounds, `{ placeId, measures }`;
+ * - `galleries`: the private galleries of the space, each `{ id, default,
+ *   name, content, mode, createdAt, updatedAt, captures }` — never its
+ *   address, so that a file passed on opens no gallery (a phone sends them
+ *   only when its service gave them).
  *
  * Identifiers are kept as they are: the import of a private portal finds a
  * record by its identifier and never overwrites one already there.
@@ -38,10 +44,35 @@ export const DATA_EXPORT_FILES = Object.freeze({
   framings: "framings.json",
   journal: "journal.json",
   "sky-measurements": "sky-measurements.json",
+  galleries: "galleries.json",
 });
 
-/** The six boxes, in the order of the screen and of the file. */
+/** The seven boxes, in the order of the screen and of the file. */
 export const DATA_EXPORT_PARTS = Object.freeze(Object.keys(DATA_EXPORT_FILES));
+
+/**
+ * The boxes every reader of format version 1 knows: the README's `parts:`
+ * line names only these. A reader written before a later box (a private
+ * portal, an application of the stores) refuses a README whose `parts:`
+ * names a box it does not know, but ignores a front line it does not read
+ * and a JSON file the format does not name.
+ */
+export const DATA_EXPORT_FIRST_PARTS = Object.freeze([
+  "plans",
+  "places",
+  "equipment",
+  "framings",
+  "journal",
+  "sky-measurements",
+]);
+
+/**
+ * The boxes added to format version 1 after it was first read: the README
+ * names them on its own front line, `addedParts:`, after `parts:`.
+ */
+export const DATA_EXPORT_ADDED_PARTS = Object.freeze(
+  DATA_EXPORT_PARTS.filter((part) => !DATA_EXPORT_FIRST_PARTS.includes(part)),
+);
 
 export const DATA_EXPORT_README = "README.md";
 
@@ -100,9 +131,21 @@ function recordedHorizon(mask) {
 }
 
 /**
- * The counts of the six boxes: « Plans · dont 1 plan multi-nuits · 12 »
+ * How many horizons of a place were recorded: each of its `horizons` whose
+ * mask is recorded; a place written before the field, its one mask.
+ */
+function recordedHorizonCount(place) {
+  if (Array.isArray(place.horizons))
+    return list(place.horizons).filter((horizon) =>
+      recordedHorizon(horizon.mask),
+    ).length;
+  return recordedHorizon(place.horizonMask) ? 1 : 0;
+}
+
+/**
+ * The counts of the seven boxes: « Plans · dont 1 plan multi-nuits · 12 »
  * (the multi-night plans are among the plans), « 4 lieux, 3 horizons
- * relevés », « 5 », « 7 », « 18 nuits », « 6 mesures ».
+ * relevés », « 5 », « 7 », « 18 nuits », « 6 mesures », « 3 » galleries.
  */
 export function dataExportCounts(source = {}) {
   const projects = list(source?.projects).length;
@@ -115,8 +158,10 @@ export function dataExportCounts(source = {}) {
     places: {
       count: places.length,
       horizons:
-        places.filter((place) => recordedHorizon(place.horizonMask)).length +
-        list(source?.horizonProfiles).length,
+        places.reduce(
+          (total, place) => total + recordedHorizonCount(place),
+          0,
+        ) + list(source?.horizonProfiles).length,
     },
     equipment: { count: list(source?.equipment).length },
     framings: { count: list(source?.framings).length },
@@ -127,6 +172,7 @@ export function dataExportCounts(source = {}) {
         0,
       ),
     },
+    galleries: { count: list(source?.galleries).length },
   };
 }
 
@@ -155,6 +201,8 @@ function partContent(part, source) {
         })),
         debriefs: list(source.debriefs),
       };
+    case "galleries":
+      return { galleries: list(source.galleries) };
     default:
       return {
         places: list(source.skyMeasurements).map((place) => ({
@@ -184,16 +232,27 @@ const README_LINES = {
     "Journal and debriefings (sessions executed, their events, their debriefings)",
   ],
   "sky-measurements": ["Fond de ciel mesuré", "Measured sky background"],
+  galleries: [
+    "Galeries privées (noms, contenus, accès et captures choisies, sans leur adresse)",
+    "Private galleries (names, contents, access and chosen captures, without their address)",
+  ],
 };
 
 /**
  * The README of the file. Its first lines are read by a machine (the
  * import of a private portal): `formatVersion: 1`, the instant of the export
  * and the boxes present, one `key: value` each, then a blank line; the rest
- * is for the person who opens it.
+ * is for the person who opens it. `parts:` names the first boxes only
+ * (`DATA_EXPORT_FIRST_PARTS`); a box added later is named on the line
+ * `addedParts:`, written only when the file holds one, so that a file of
+ * the first boxes is the same as before and a reader of before still reads
+ * the rest of a file that holds a later box.
  */
 export function dataExportReadme({ parts, exportedAt } = {}) {
   const present = dataExportParts(parts) || [];
+  const added = present.filter((part) =>
+    DATA_EXPORT_ADDED_PARTS.includes(part),
+  );
   const files = present.map(
     (part) => `- ${DATA_EXPORT_FILES[part]} — ${README_LINES[part][0]}`,
   );
@@ -203,9 +262,10 @@ export function dataExportReadme({ parts, exportedAt } = {}) {
   return [
     `formatVersion: ${DATA_EXPORT_FORMAT_VERSION}`,
     `exportedAt: ${exportInstant(exportedAt) ?? ""}`,
-    `parts: ${present.join(", ")}`,
+    `parts: ${present.filter((part) => !added.includes(part)).join(", ")}`,
+    ...(added.length ? [`addedParts: ${added.join(", ")}`] : []),
     "",
-    "# PlanAstro — mes données",
+    "# OmnAstro — mes données",
     "",
     "Ce fichier .zip contient un fichier JSON par élément coché, décrit par son schéma (format version 1) :",
     "",
@@ -213,7 +273,7 @@ export function dataExportReadme({ parts, exportedAt } = {}) {
     "",
     DATA_EXPORT_GALLERY_LINE,
     "",
-    "Il se charge tel quel dans un portail privé PlanAstro.",
+    "Il se charge tel quel dans un portail privé OmnAstro.",
     "",
     "---",
     "",
@@ -223,14 +283,15 @@ export function dataExportReadme({ parts, exportedAt } = {}) {
     "",
     "The private gallery’s images stay in the space: they are not in the file.",
     "",
-    "It loads as it is into a private PlanAstro portal.",
+    "It loads as it is into a private OmnAstro portal.",
     "",
   ].join("\n");
 }
 
 /**
  * The README's first lines as an object (`export/data-export-readme.schema.json`),
- * or `null` when the text does not start with them.
+ * or `null` when the text does not start with them. The boxes of `addedParts:`
+ * follow those of `parts:`.
  */
 export function parseDataExportReadme(text) {
   const lines = String(text ?? "").split("\n");
@@ -243,13 +304,15 @@ export function parseDataExportReadme(text) {
   }
   const version = Number(fields.formatVersion);
   if (!Number.isInteger(version) || !fields.exportedAt) return null;
+  const names = (value) =>
+    String(value ?? "")
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
   return {
     formatVersion: version,
     exportedAt: fields.exportedAt,
-    parts: String(fields.parts ?? "")
-      .split(",")
-      .map((part) => part.trim())
-      .filter(Boolean),
+    parts: [...names(fields.parts), ...names(fields.addedParts)],
   };
 }
 

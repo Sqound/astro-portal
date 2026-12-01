@@ -1,12 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { createDatabaseDriver } from "./database.js";
 import { applyMigrations } from "./migration-runner.js";
+import { linearRenderSql } from "./migrations.js";
 import { planCaptureFieldsOf } from "./plan-capture-fields.js";
 import { sessionCarryingTarget } from "./capture-session-link.js";
 import { acquisitionSummaryOf } from "../captures/capture-metadata.js";
+import { listConcurrency, mapInOrder } from "../captures/map-in-order.js";
+import {
+  mainCaptureFirst,
+  separationPlan,
+  seriesKey,
+  seriesFromImageName,
+  targetMainCaptureId,
+} from "../captures/capture-series.js";
 import { publishChange } from "../api/change-bus.js";
 import { withSerializedSqliteRetry } from "./db-transaction-retry.js";
 import { OTHER_READS_AS_UNDETERMINED } from "../captures/sky-check-verdict.js";
+import { attachmentResource } from "../captures/capture-attachments.js";
 import {
   arrivalRanks,
   variantResource as variantResourceOf,
@@ -22,6 +32,7 @@ import {
   defaultGenericTag,
 } from "../captures/generic-tags.js";
 import { captureSessionLiveSql } from "./capture-session-visibility.js";
+import { solutionReachesSql } from "./sky-solution-repository.js";
 import {
   createFileDeletionRunner,
   recordFileDeletions,
@@ -29,6 +40,18 @@ import {
 
 const now = () => new Date().toISOString();
 const maxTargetsPerCapture = 16;
+
+/**
+ * The group a capture counts in for `capture.count_limit` (decision 1 of
+ * CAPTURES-SERIES-1, `capture-series.js#countGroupOf`): one per session and
+ * target, whatever the series; a capture without a session or a target, and
+ * the image of a multi-night plan, alone.
+ */
+export const COUNTED_GROUP_SQL = `(CASE
+  WHEN c.session_id IS NOT NULL AND c.target_id IS NOT NULL
+    AND c.project_id IS NULL
+  THEN 'night:' || c.session_id || ':' || c.target_id
+  ELSE 'capture:' || c.id END)`;
 
 /** A package-level error that route adapters map to the v1 error envelope. */
 export class CaptureRepositoryError extends Error {
@@ -130,6 +153,11 @@ function toResource(row, targetIds, tags) {
     // The capture's revision, 1 at the creation, +1 at each write that
     // changed something (`bumpRevision`).
     revision: Number(row.revision ?? 1) || 1,
+    // The owner's quarter turns of the whole capture, clockwise: 0, 90, 180
+    // or 270. A display instruction; the original is never rewritten.
+    orientation: [90, 180, 270].includes(Number(row.orientation))
+      ? Number(row.orientation)
+      : 0,
     // The latest replacement of the capture's image by another one for the
     // same session and target, and the source of the image that was replaced
     // (`null` while it never was).
@@ -147,7 +175,53 @@ function toResource(row, targetIds, tags) {
     ...(row.project_id
       ? { projectId: row.project_id, plan: planCaptureFieldsOf(row.plan_json) }
       : {}),
+    // A capture of a series of poses (CAPTURES-SERIES-1): its series, the
+    // title the service generated from it (ten languages, apart from the
+    // owner's title) and the capture it was separated from. Absent on every
+    // capture without a series (sent before, by a phone or the web).
+    ...seriesFieldsOf(row),
   };
+}
+
+const parseJson = (text) => {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+/** The fields of a capture of a series (`toResource`), `{}` without one. */
+export function seriesFieldsOf(row) {
+  const series = parseJson(row.series_json);
+  if (!series) return {};
+  return {
+    series,
+    generatedTitle: parseJson(row.generated_title_json),
+    ...(row.split_from_id ? { splitFromId: row.split_from_id } : {}),
+  };
+}
+
+/**
+ * Whether the capture `row` is the main capture of its target in its session
+ * (decision 3: the owner's choice, else the longest series), among `group`,
+ * the rows of the same session and first target that have an image.
+ */
+function isTargetMainRow(row, group) {
+  const members = group.some((member) => member.id === row.id)
+    ? group
+    : [...group, row];
+  return (
+    targetMainCaptureId(
+      members.map((member) => ({
+        id: member.id,
+        createdAt: member.created_at,
+        series: parseJson(member.series_json),
+        targetMain: Number(member.target_main) === 1,
+      })),
+    ) === row.id
+  );
 }
 
 /**
@@ -383,6 +457,45 @@ export async function bumpRevision(
  * design) is the source of truth for the complete, ordered list. Every
  * method here keeps both in step.
  */
+/**
+ * Before an image that holds a sky solution is deleted: the solution moves
+ * to the image of the same capture that reaches it by size (the main image
+ * first, then the oldest), unless that image has a solution of its own. No
+ * such image: the solution goes with the image, as before.
+ */
+async function handOverSkySolution(tx, deleted) {
+  const held = (
+    await tx.query(
+      "SELECT solution_json FROM capture_sky_solutions WHERE image_id = ?",
+      [deleted.id],
+    )
+  ).rows[0];
+  if (!held) return;
+  let width;
+  let height;
+  try {
+    ({ width, height } = JSON.parse(held.solution_json));
+  } catch {
+    return;
+  }
+  const heir = (
+    await tx.query(
+      `SELECT v.id, v.sha256 FROM capture_variants v
+       WHERE v.capture_id = ? AND v.id <> ? AND v.role IS NULL
+         AND v.width = ? AND v.height = ?
+         AND NOT EXISTS (SELECT 1 FROM capture_sky_solutions s WHERE s.image_id = v.id)
+       ORDER BY v.is_main DESC, v.created_at, v.id
+       LIMIT 1`,
+      [deleted.capture_id, deleted.id, width, height],
+    )
+  ).rows[0];
+  if (!heir) return;
+  await tx.run(
+    "UPDATE capture_sky_solutions SET image_id = ?, sha256 = ? WHERE image_id = ?",
+    [heir.id, heir.sha256, deleted.id],
+  );
+}
+
 export async function createCaptureRepository({
   databasePath,
   databaseUrl,
@@ -397,6 +510,20 @@ export async function createCaptureRepository({
   const db = driver || createDatabaseDriver({ databasePath, databaseUrl });
   if (migrate) await applyMigrations(db, dialect);
 
+  // Whether a capture row is the main capture of its target in its session
+  // (decision 3 of CAPTURES-SERIES-1).
+  const targetMainOfRow = async (row) => {
+    if (!row.session_id || !row.target_id || row.project_id) return true;
+    const group = (
+      await db.query(
+        `SELECT id, created_at, series_json, target_main FROM captures
+         WHERE tenant_id = ? AND session_id = ? AND target_id = ?
+           AND sha256 IS NOT NULL AND project_id IS NULL`,
+        [row.tenant_id, row.session_id, row.target_id],
+      )
+    ).rows;
+    return isTargetMainRow(row, group);
+  };
   const targetsFor = async (executor, captureId) =>
     (
       await executor.query(
@@ -550,14 +677,21 @@ export async function createCaptureRepository({
 
     /**
      * Sum of the sizes of every original the space stores — each image of
-     * each capture, the main one and the alternative ones — for the quota
-     * check.
+     * each capture, the main one and the alternative ones, and each file
+     * attached to a capture, and each photo or sketch of a night
+     * (`session_images`) — for the quota check.
      */
     async usedBytes(tenantId) {
       const row = (
         await db.query(
-          "SELECT COALESCE(SUM(byte_size), 0) AS total FROM capture_variants WHERE tenant_id = ?",
-          [tenantId],
+          `SELECT
+             (SELECT COALESCE(SUM(byte_size), 0) FROM capture_variants
+                WHERE tenant_id = ?)
+             + (SELECT COALESCE(SUM(byte_size), 0) FROM capture_attachments
+                WHERE tenant_id = ?)
+             + (SELECT COALESCE(SUM(byte_size), 0) FROM session_images
+                WHERE tenant_id = ?) AS total`,
+          [tenantId, tenantId, tenantId],
         )
       ).rows[0];
       return Number(row?.total || 0);
@@ -570,11 +704,31 @@ export async function createCaptureRepository({
     async captureCount(tenantId) {
       const row = (
         await db.query(
-          "SELECT COUNT(*) AS total FROM captures WHERE tenant_id = ? AND archived_at IS NULL",
+          `SELECT COUNT(DISTINCT ${COUNTED_GROUP_SQL}) AS total FROM captures c
+           WHERE c.tenant_id = ? AND c.archived_at IS NULL`,
           [tenantId],
         )
       ).rows[0];
       return Number(row?.total || 0);
+    },
+
+    /**
+     * Whether the space already counts a capture for this session and target
+     * (`captureCount`): a new capture of another series of the same night
+     * and target costs nothing (decision 1).
+     */
+    async countedGroupHeld(tenantId, { sessionId, targetId }) {
+      if (!sessionId || !targetId) return false;
+      const row = (
+        await db.query(
+          `SELECT 1 AS found FROM captures c
+           WHERE c.tenant_id = ? AND c.archived_at IS NULL
+             AND c.session_id = ? AND c.target_id = ? AND c.project_id IS NULL
+           LIMIT 1`,
+          [tenantId, sessionId, targetId],
+        )
+      ).rows[0];
+      return Boolean(row);
     },
 
     /**
@@ -670,6 +824,225 @@ export async function createCaptureRepository({
       return row
         ? { captureId: row.capture_id, variant: variantResource(row) }
         : null;
+    },
+
+    /**
+     * The file attached to a capture of the space that holds these bytes —
+     * `{ captureId, attachment }` — or `null`. A digest is held once per
+     * space, as an image or as a file.
+     */
+    async findAttachmentBySha256(tenantId, sha256) {
+      const row = (
+        await db.query(
+          "SELECT * FROM capture_attachments WHERE tenant_id = ? AND sha256 = ?",
+          [tenantId, sha256],
+        )
+      ).rows[0];
+      return row
+        ? { captureId: row.capture_id, attachment: attachmentResource(row) }
+        : null;
+    },
+
+    /**
+     * The captures, of every space, whose main image is a linear render of
+     * Astro Sync (migration 135 left them: a capture keeps a main image):
+     * `[{ tenantId, captureId, imageId, originalName }]`.
+     */
+    async linearMainImages() {
+      return (
+        await db.query(
+          `SELECT v.tenant_id, v.capture_id, v.id, v.original_name
+           FROM capture_variants v
+           WHERE ${linearRenderSql({ main: true })}
+           ORDER BY v.tenant_id, v.capture_id`,
+        )
+      ).rows.map((row) => ({
+        tenantId: String(row.tenant_id),
+        captureId: String(row.capture_id),
+        imageId: String(row.id),
+        originalName: String(row.original_name),
+      }));
+    },
+
+    /** The files attached to one capture of the space, newest first. */
+    async listAttachments(tenantId, captureId) {
+      return (
+        await db.query(
+          `SELECT * FROM capture_attachments
+           WHERE tenant_id = ? AND capture_id = ?
+           ORDER BY created_at DESC, id DESC`,
+          [tenantId, String(captureId ?? "")],
+        )
+      ).rows.map(attachmentResource);
+    },
+
+    /** One file attached to one capture of the space, or `null`. */
+    async getAttachment(tenantId, captureId, attachmentId) {
+      const row = (
+        await db.query(
+          "SELECT * FROM capture_attachments WHERE tenant_id = ? AND capture_id = ? AND id = ?",
+          [tenantId, String(captureId ?? ""), String(attachmentId ?? "")],
+        )
+      ).rows[0];
+      return row ? attachmentResource(row) : null;
+    },
+
+    /**
+     * A file attached to an existing capture of the space (`role`,
+     * `capture-attachments.js`): never an image, it replaces nothing. The
+     * bytes the space already holds — as an image or as a file of any
+     * capture — write nothing: the answer names what holds them
+     * (`variant` or `attachment`, with its capture). Answers
+     * `{ capture, attachment, variant, created, deduplicated, targetsAdded }`,
+     * or `null` when the capture is not the space's.
+     */
+    async addAttachment({
+      id = randomUUID(),
+      tenantId,
+      captureId,
+      role,
+      sha256,
+      byteSize,
+      originalName,
+      contentType,
+      width = null,
+      height = null,
+      bitDepth = null,
+      createdAt = now(),
+      originClientInstanceId = null,
+    }) {
+      const result = await db.transaction(async (tx) => {
+        const owner = (
+          await tx.query(
+            "SELECT * FROM captures WHERE id = ? AND tenant_id = ?",
+            [String(captureId ?? ""), tenantId],
+          )
+        ).rows[0];
+        if (!owner) return null;
+        const heldImage = (
+          await tx.query(
+            "SELECT * FROM capture_variants WHERE tenant_id = ? AND sha256 = ?",
+            [tenantId, sha256],
+          )
+        ).rows[0];
+        let heldFile = heldImage
+          ? null
+          : (
+              await tx.query(
+                "SELECT * FROM capture_attachments WHERE tenant_id = ? AND sha256 = ?",
+                [tenantId, sha256],
+              )
+            ).rows[0];
+        let created = false;
+        if (!heldImage && !heldFile) {
+          const insert = await tx.run(
+            `INSERT INTO capture_attachments
+               (id, tenant_id, capture_id, role, original_name, content_type,
+                byte_size, sha256, width, height, bit_depth, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (tenant_id, sha256) DO NOTHING`,
+            [
+              id,
+              tenantId,
+              owner.id,
+              role,
+              originalName,
+              contentType,
+              byteSize,
+              sha256,
+              width,
+              height,
+              bitDepth,
+              createdAt,
+            ],
+          );
+          created = insert.rowCount === 1;
+          heldFile = (
+            await tx.query(
+              "SELECT * FROM capture_attachments WHERE tenant_id = ? AND sha256 = ?",
+              [tenantId, sha256],
+            )
+          ).rows[0];
+          // A file added moves the revision of its capture, as an image does.
+          if (created)
+            await bumpRevision(tx, {
+              tenantId,
+              captureId: owner.id,
+              fields: [],
+              by: "image",
+              at: createdAt,
+            });
+        }
+        const holder = heldImage ? heldImage.capture_id : heldFile.capture_id;
+        const captureRow = (
+          await tx.query("SELECT * FROM captures WHERE id = ?", [holder])
+        ).rows[0];
+        return {
+          capture: toResource(captureRow, await targetsFor(tx, holder)),
+          attachment: heldFile ? attachmentResource(heldFile) : null,
+          variant: heldImage ? variantResource(heldImage) : null,
+          created,
+          deduplicated: !created,
+          targetsAdded: 0,
+          replaced: null,
+        };
+      });
+      if (result?.created)
+        publishChange({
+          tenantId,
+          domains: ["captures"],
+          originClientInstanceId,
+        });
+      return result;
+    },
+
+    /**
+     * What the service read of a stored file attached to a capture: its
+     * type, and its dimensions and bits per sample (`null` when unknown).
+     */
+    async writeAttachmentDetails(
+      tenantId,
+      attachmentId,
+      { contentType, width, height, bitDepth },
+    ) {
+      await db.run(
+        `UPDATE capture_attachments
+         SET content_type = ?, width = ?, height = ?, bit_depth = ?
+         WHERE tenant_id = ? AND id = ?`,
+        [contentType, width, height, bitDepth, tenantId, attachmentId],
+      );
+    },
+
+    /**
+     * Deletes one file attached to a capture of the space (« Supprimer ce
+     * fichier »): its row and the completed upload that recorded its bytes,
+     * and the task that deletes its bytes, in one transaction. Answers the
+     * deleted file, or `null` when it is not one of the capture's.
+     */
+    async deleteAttachment(tenantId, captureId, attachmentId) {
+      const deleted = await db.transaction(async (tx) => {
+        const row = (
+          await tx.query(
+            "SELECT * FROM capture_attachments WHERE tenant_id = ? AND capture_id = ? AND id = ?",
+            [tenantId, String(captureId ?? ""), String(attachmentId ?? "")],
+          )
+        ).rows[0];
+        if (!row) return null;
+        await tx.run(
+          "DELETE FROM upload_sessions WHERE tenant_id = ? AND sha256 = ? AND state = 'completed'",
+          [tenantId, row.sha256],
+        );
+        await tx.run("DELETE FROM capture_attachments WHERE id = ?", [row.id]);
+        await recordFileDeletions(tx, { tenantId, digests: [row.sha256] });
+        await bumpRevision(tx, {
+          tenantId,
+          captureId: row.capture_id,
+          by: "web",
+        });
+        return attachmentResource(row);
+      });
+      if (deleted) publishChange({ tenantId, domains: ["captures"] });
+      return deleted;
     },
 
     /**
@@ -799,6 +1172,15 @@ export async function createCaptureRepository({
       // main image is shown), `replace` (the new image takes the main
       // image's place, the old bytes freed).
       placement = "variant",
+      // The variant of the capture the image takes the place of, by its
+      // digest (`replacesSha256`): the old variant and its bytes leave, the
+      // new image is a variant (never the main one). A digest the capture
+      // holds as no variant adds the image as usual; its main image is
+      // refused (`main_image`).
+      replacesSha256 = null,
+      // The series of poses the image was sent with (CAPTURES-SERIES-1),
+      // kept on the image; `null` for none.
+      series = null,
     }) {
       const result = await db.transaction(async (tx) => {
         const owner = (
@@ -826,7 +1208,43 @@ export async function createCaptureRepository({
           placement === "main" &&
           (owner.visibility ?? "private") !== "public";
         let replaced = null;
-        if (replace) {
+        // The variant this image takes the place of, found in the
+        // transaction: deleted since, the image is added as usual.
+        const replacedVariant =
+          withImage && !replace && replacesSha256
+            ? (
+                await tx.query(
+                  "SELECT * FROM capture_variants WHERE tenant_id = ? AND capture_id = ? AND sha256 = ? AND role IS NULL",
+                  [tenantId, owner.id, replacesSha256],
+                )
+              ).rows[0]
+            : null;
+        if (replacedVariant && Number(replacedVariant.is_main) === 1)
+          throw new CaptureRepositoryError(
+            "main_image",
+            "replacesSha256 names the main image of the capture: it is replaced with placement replace.",
+            { status: 409 },
+          );
+        if (replacedVariant) {
+          // As the deletion of a variant (`deleteVariant`): its completed
+          // upload, its sky solution (handed over to an image of the same
+          // pixels), its row, then its files once the transaction holds.
+          await tx.run(
+            "DELETE FROM upload_sessions WHERE tenant_id = ? AND sha256 = ? AND state = 'completed'",
+            [tenantId, replacedVariant.sha256],
+          );
+          await handOverSkySolution(tx, replacedVariant);
+          await tx.run("DELETE FROM capture_sky_solutions WHERE image_id = ?", [
+            replacedVariant.id,
+          ]);
+          await tx.run("DELETE FROM capture_variants WHERE id = ?", [
+            replacedVariant.id,
+          ]);
+          await recordFileDeletions(tx, {
+            tenantId,
+            digests: [replacedVariant.sha256],
+          });
+        } else if (replace) {
           // The image takes the main image's place: its sky solution and the
           // completed upload that recorded its bytes go with it.
           replaced = (
@@ -860,12 +1278,22 @@ export async function createCaptureRepository({
             [tenantId, owner.id],
           );
         const isMain = first || replace || promote;
+        // A variant replaced by Astro Sync keeps its visibility, as a main
+        // image replaced by Astro Sync keeps its capture's; any other new
+        // image arrives private.
+        const isPublic =
+          replacedVariant &&
+          ASTRO_SYNC_SOURCES.has(source) &&
+          Number(replacedVariant.is_public) === 1
+            ? 1
+            : 0;
         if (!held) {
           const insert = await tx.run(
             `INSERT INTO capture_variants
                (id, capture_id, tenant_id, sha256, byte_size, original_name,
-                source, is_main, is_public, created_at, role, frame_count)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+                source, is_main, is_public, created_at, role, frame_count,
+                series_json)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (tenant_id, sha256) DO NOTHING`,
             [
               id,
@@ -876,9 +1304,11 @@ export async function createCaptureRepository({
               originalName,
               source,
               isMain ? 1 : 0,
+              isPublic,
               createdAt,
               role ?? null,
               role ? (frameCount ?? null) : null,
+              series && !role ? JSON.stringify(series) : null,
             ],
           );
           created = insert.rowCount === 1;
@@ -975,6 +1405,12 @@ export async function createCaptureRepository({
           // The image this one replaced, and whether the former main image
           // was kept as a variant.
           replaced: created && replace ? (replaced ?? null) : null,
+          // The variant this image took the place of (`replacesSha256`):
+          // never the main image, so never `replaced`.
+          replacedVariant:
+            created && replacedVariant
+              ? variantResource(replacedVariant)
+              : null,
           madeMain: created && promote,
         };
       });
@@ -1102,7 +1538,11 @@ export async function createCaptureRepository({
           "DELETE FROM upload_sessions WHERE tenant_id = ? AND sha256 = ? AND state = 'completed'",
           [tenantId, row.sha256],
         );
-        // The sky solution belongs to the image; it goes with it.
+        // The sky solution belongs to the pixels it was solved on: it goes
+        // with the image unless another image of the capture has exactly
+        // those pixels' size, which takes it over (the same rule as the
+        // inheritance, `solutionReachesSql`).
+        await handOverSkySolution(tx, row);
         await tx.run("DELETE FROM capture_sky_solutions WHERE image_id = ?", [
           row.id,
         ]);
@@ -1415,6 +1855,490 @@ export async function createCaptureRepository({
     },
 
     /**
+     * The captures of this session and target that already have an image
+     * (never the image of a multi-night plan), oldest first, as the rule of
+     * one capture per session, target and series reads them
+     * (`capture-series.js#captureForUpload`): `[{ id, createdAt, series,
+     * targetMain, mainImageName }]`.
+     */
+    async capturesWithImageFor(tenantId, { sessionId, targetId }) {
+      if (!sessionId || !targetId) return [];
+      return (
+        await db.query(
+          `SELECT DISTINCT c.id, c.created_at, c.series_json, c.target_main,
+                  c.original_name
+           FROM captures c
+           JOIN capture_targets ct ON ct.capture_id = c.id
+           WHERE c.tenant_id = ? AND c.session_id = ? AND ct.target_id = ?
+             AND c.sha256 IS NOT NULL AND c.project_id IS NULL
+           ORDER BY c.created_at ASC, c.id ASC`,
+          [tenantId, sessionId, targetId],
+        )
+      ).rows.map((row) => ({
+        id: row.id,
+        createdAt: row.created_at,
+        series: parseJson(row.series_json),
+        targetMain: Number(row.target_main) === 1,
+        mainImageName: row.original_name ?? null,
+      }));
+    },
+
+    /**
+     * Gives the capture its series and generated title when it has none, or
+     * the same series grown (its frames and total): a capture of another
+     * series is never rewritten. Whether it was written.
+     */
+    async setCaptureSeries(tenantId, captureId, series, generatedTitles) {
+      const key = seriesKey(series);
+      if (!key) return false;
+      const written = await db.run(
+        `UPDATE captures SET series_json = ?, series_key = ?,
+           generated_title_json = ?
+         WHERE id = ? AND tenant_id = ?
+           AND (series_key IS NULL OR series_key = ?)`,
+        [
+          JSON.stringify(series),
+          key,
+          generatedTitles ? JSON.stringify(generatedTitles) : null,
+          String(captureId ?? ""),
+          tenantId,
+          key,
+        ],
+      );
+      if (written.rowCount === 1)
+        publishChange({ tenantId, domains: ["captures"] });
+      return written.rowCount === 1;
+    },
+
+    /**
+     * Whether the capture is the main capture of its target in its session
+     * (decision 3): the owner's choice, else the longest series, the oldest
+     * at equal time. A capture alone, without a session or a target, is.
+     */
+    async isTargetMain(tenantId, captureId) {
+      const row = (
+        await db.query(
+          "SELECT * FROM captures WHERE id = ? AND tenant_id = ?",
+          [String(captureId ?? ""), tenantId],
+        )
+      ).rows[0];
+      if (!row) return false;
+      if (!row.session_id || !row.target_id || row.project_id) return true;
+      const group = (
+        await db.query(
+          `SELECT id, created_at, series_json, target_main FROM captures
+           WHERE tenant_id = ? AND session_id = ? AND target_id = ?
+             AND sha256 IS NOT NULL AND project_id IS NULL`,
+          [tenantId, row.session_id, row.target_id],
+        )
+      ).rows;
+      return isTargetMainRow(row, group);
+    },
+
+    /**
+     * « Faire de cette capture la principale de la cible »: the owner's
+     * choice of the main capture of its target in its session; the others of
+     * the same session and target lose theirs. Whether a capture was written
+     * (`false`: no capture, or one without a session or a target).
+     */
+    async setTargetMain(tenantId, captureId) {
+      const written = await db.transaction(async (tx) => {
+        const row = (
+          await tx.query(
+            "SELECT * FROM captures WHERE id = ? AND tenant_id = ?",
+            [String(captureId ?? ""), tenantId],
+          )
+        ).rows[0];
+        if (!row || !row.session_id || !row.target_id || row.project_id)
+          return false;
+        await tx.run(
+          `UPDATE captures SET target_main = NULL
+           WHERE tenant_id = ? AND session_id = ? AND target_id = ?`,
+          [tenantId, row.session_id, row.target_id],
+        );
+        await tx.run(
+          "UPDATE captures SET target_main = 1 WHERE id = ? AND tenant_id = ?",
+          [row.id, tenantId],
+        );
+        await bumpRevision(tx, { tenantId, captureId: row.id, by: "web" });
+        return true;
+      });
+      if (written) publishChange({ tenantId, domains: ["captures"] });
+      return written;
+    },
+
+    /**
+     * « Séparer par série » (decision 5, variant B): the images of the
+     * capture are shared out between captures of one series each
+     * (`capture-series.js#separationPlan`). The capture keeps its main image
+     * and its series, with its titles, notes, tags and publication; the
+     * images of each other series go to the capture of that series in the
+     * same session and target, or to a new one (same session, plan and
+     * targets; a private draft; `split_from_id` this capture). No file is
+     * deleted nor rewritten; each image keeps its visibility and its sky
+     * solution, and remembers where it came from (`split_from_capture_id`)
+     * for « Regrouper ». Idempotent: a capture of one series answers
+     * `{ changed: false }`. `newId()` names a new capture; `titlesFor(series)`
+     * its generated titles. Answers `{ changed, captureIds }` (the capture
+     * first, then the ones that received images), or `null` when there is no
+     * such capture.
+     */
+    async separateBySeries(
+      tenantId,
+      captureId,
+      {
+        newId = randomUUID,
+        titlesFor = () => null,
+        // The frames and total of a series read from an image's name (the
+        // capture's lines know them): `(series) => series`.
+        describe = (series) => series,
+        at = now(),
+      } = {},
+    ) {
+      const result = await db.transaction(async (tx) => {
+        const origin = (
+          await tx.query(
+            "SELECT * FROM captures WHERE id = ? AND tenant_id = ?",
+            [String(captureId ?? ""), tenantId],
+          )
+        ).rows[0];
+        if (!origin) return null;
+        const images = (
+          await tx.query(
+            `SELECT * FROM capture_variants
+             WHERE tenant_id = ? AND capture_id = ? AND role IS NULL
+             ORDER BY created_at, id`,
+            [tenantId, origin.id],
+          )
+        ).rows;
+        const plan = separationPlan({
+          images: images.map((image) => ({
+            id: image.id,
+            main: Number(image.is_main) === 1,
+            originalName: image.original_name,
+            series: parseJson(image.series_json),
+          })),
+          captureSeries: parseJson(origin.series_json),
+        });
+        if (!plan.groups.length)
+          return { changed: false, captureIds: [origin.id] };
+        for (const group of plan.groups) group.series = describe(group.series);
+        if (plan.keeps) plan.keeps = describe(plan.keeps);
+        const targets = (
+          await tx.query(
+            "SELECT target_id, position FROM capture_targets WHERE capture_id = ? ORDER BY position",
+            [origin.id],
+          )
+        ).rows;
+        const received = [];
+        for (const group of plan.groups) {
+          const moving = images.filter((image) =>
+            group.imageIds.includes(image.id),
+          );
+          // A capture of that series in the same night and target receives
+          // them; else a new one.
+          const existing =
+            origin.session_id && origin.target_id
+              ? (
+                  await tx.query(
+                    `SELECT * FROM captures
+                     WHERE tenant_id = ? AND session_id = ? AND target_id = ?
+                       AND series_key = ? AND id <> ? AND project_id IS NULL
+                     ORDER BY created_at, id LIMIT 1`,
+                    [
+                      tenantId,
+                      origin.session_id,
+                      origin.target_id,
+                      group.key,
+                      origin.id,
+                    ],
+                  )
+                ).rows[0]
+              : null;
+          let holderId = existing?.id ?? null;
+          const first = moving[0];
+          if (!holderId) {
+            holderId = newId();
+            const titles = titlesFor(group.series);
+            await tx.run(
+              `INSERT INTO captures
+                 (id, tenant_id, session_id, plan_id, target_id, original_name,
+                  sha256, byte_size, status, stage, created_at, quality_public,
+                  series_json, series_key, generated_title_json, split_from_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'uploaded', 'draft', ?, 1, ?, ?, ?, ?)`,
+              [
+                holderId,
+                tenantId,
+                origin.session_id,
+                origin.plan_id,
+                origin.target_id,
+                first.original_name,
+                first.sha256,
+                first.byte_size,
+                at,
+                JSON.stringify(group.series),
+                group.key,
+                titles ? JSON.stringify(titles) : null,
+                origin.id,
+              ],
+            );
+            for (const target of targets)
+              await tx.run(
+                "INSERT INTO capture_targets (capture_id, target_id, position) VALUES (?, ?, ?) ON CONFLICT(capture_id, target_id) DO NOTHING",
+                [holderId, target.target_id, target.position],
+              );
+            await applyDefaultTag(tx, tenantId, holderId, null);
+          }
+          for (const image of moving) {
+            await tx.run(
+              `UPDATE capture_variants SET capture_id = ?, is_main = ?,
+                 split_from_capture_id = ?
+               WHERE id = ? AND tenant_id = ?`,
+              [
+                holderId,
+                !existing && image.id === first.id ? 1 : 0,
+                origin.id,
+                image.id,
+                tenantId,
+              ],
+            );
+            await tx.run(
+              "UPDATE capture_sky_solutions SET capture_id = ? WHERE tenant_id = ? AND image_id = ?",
+              [holderId, tenantId, image.id],
+            );
+          }
+          if (!existing)
+            await tx.run(
+              `UPDATE captures SET auto_check = ?, auto_check_reason = ?,
+                 auto_check_at = ?
+               WHERE id = ? AND tenant_id = ?`,
+              [
+                first.auto_check ?? null,
+                first.auto_check_reason ?? null,
+                first.auto_check_at ?? null,
+                holderId,
+                tenantId,
+              ],
+            );
+          else
+            await bumpRevision(tx, {
+              tenantId,
+              captureId: holderId,
+              by: "web",
+              at,
+            });
+          received.push(holderId);
+        }
+        // The main image whose series was unknown is of the series the
+        // capture keeps: said on the image, so that « Regrouper » then
+        // « Séparer » again keeps the same series.
+        const mainImage = images.find((image) => Number(image.is_main) === 1);
+        if (
+          plan.keeps &&
+          mainImage &&
+          !seriesKey(parseJson(mainImage.series_json)) &&
+          !seriesKey(seriesFromImageName(mainImage.original_name))
+        )
+          await tx.run(
+            "UPDATE capture_variants SET series_json = ? WHERE id = ? AND tenant_id = ?",
+            [JSON.stringify(plan.keeps), mainImage.id, tenantId],
+          );
+        // The capture takes the series it keeps when it had none.
+        if (!origin.series_key && plan.keeps)
+          await tx.run(
+            `UPDATE captures SET series_json = ?, series_key = ?,
+               generated_title_json = ?
+             WHERE id = ? AND tenant_id = ?`,
+            [
+              JSON.stringify(plan.keeps),
+              seriesKey(plan.keeps),
+              JSON.stringify(titlesFor(plan.keeps)),
+              origin.id,
+              tenantId,
+            ],
+          );
+        await bumpRevision(tx, {
+          tenantId,
+          captureId: origin.id,
+          by: "web",
+          at,
+        });
+        return { changed: true, captureIds: [origin.id, ...received] };
+      });
+      if (result?.changed) publishChange({ tenantId, domains: ["captures"] });
+      return result;
+    },
+
+    /**
+     * « Regrouper »: undoes « Séparer par série ». Every image that left this
+     * capture at a separation comes back as one of its variants (its
+     * visibility and sky solution with it); a capture the separation created
+     * and that is left without an image is removed (its row only: every file
+     * came back); a capture that lost its main image takes its oldest one.
+     * The capture loses the series it took when its images mix series again.
+     * `captureMerged(transaction, { tenantId, captureId, intoCaptureId })`,
+     * when given, is called in the transaction before a capture is removed,
+     * for what a composition keeps about it to follow the capture its images
+     * came back to (the team's reports). Idempotent. Answers `{ changed,
+     * captureIds }` (the capture first, then the ones removed), or `null`
+     * when there is no such capture.
+     */
+    async separatedCount(tenantId, captureId) {
+      const row = (
+        await db.query(
+          "SELECT COUNT(*) AS total FROM capture_variants WHERE tenant_id = ? AND split_from_capture_id = ?",
+          [tenantId, String(captureId ?? "")],
+        )
+      ).rows[0];
+      return Number(row?.total || 0);
+    },
+
+    async regroupSeries(
+      tenantId,
+      captureId,
+      { at = now(), captureMerged = null } = {},
+    ) {
+      const result = await db.transaction(async (tx) => {
+        const origin = (
+          await tx.query(
+            "SELECT * FROM captures WHERE id = ? AND tenant_id = ?",
+            [String(captureId ?? ""), tenantId],
+          )
+        ).rows[0];
+        if (!origin) return null;
+        const away = (
+          await tx.query(
+            `SELECT * FROM capture_variants
+             WHERE tenant_id = ? AND split_from_capture_id = ?`,
+            [tenantId, origin.id],
+          )
+        ).rows;
+        if (!away.length) return { changed: false, captureIds: [origin.id] };
+        const holders = [...new Set(away.map((image) => image.capture_id))];
+        for (const image of away) {
+          await tx.run(
+            `UPDATE capture_variants SET capture_id = ?, is_main = 0,
+               split_from_capture_id = NULL
+             WHERE id = ? AND tenant_id = ?`,
+            [origin.id, image.id, tenantId],
+          );
+          await tx.run(
+            "UPDATE capture_sky_solutions SET capture_id = ? WHERE tenant_id = ? AND image_id = ?",
+            [origin.id, tenantId, image.id],
+          );
+        }
+        const removed = [];
+        for (const holderId of holders) {
+          const left = (
+            await tx.query(
+              `SELECT * FROM capture_variants
+               WHERE tenant_id = ? AND capture_id = ?
+               ORDER BY is_main DESC, created_at, id`,
+              [tenantId, holderId],
+            )
+          ).rows;
+          const holder = (
+            await tx.query(
+              "SELECT * FROM captures WHERE id = ? AND tenant_id = ?",
+              [holderId, tenantId],
+            )
+          ).rows[0];
+          if (!holder) continue;
+          if (!left.length && holder.split_from_id === origin.id) {
+            // The galleries that chose it keep its images: they hold the
+            // capture they came back to.
+            await tx.run(
+              `INSERT INTO gallery_items (gallery_id, capture_id, tenant_id, position, added_at)
+               SELECT gallery_id, ?, tenant_id, position, added_at
+               FROM gallery_items WHERE capture_id = ? AND tenant_id = ?
+               ON CONFLICT DO NOTHING`,
+              [origin.id, holderId, tenantId],
+            );
+            await captureMerged?.(tx, {
+              tenantId,
+              captureId: holderId,
+              intoCaptureId: origin.id,
+            });
+            for (const statement of [
+              "DELETE FROM gallery_items WHERE capture_id = ?",
+              "DELETE FROM capture_targets WHERE capture_id = ?",
+              "DELETE FROM capture_tags WHERE capture_id = ?",
+              "DELETE FROM capture_equipment WHERE capture_id = ?",
+              "DELETE FROM capture_field_revisions WHERE capture_id = ?",
+              "DELETE FROM captures WHERE id = ?",
+            ])
+              await tx.run(statement, [holderId]);
+            removed.push(holderId);
+            continue;
+          }
+          const main = left.find((image) => Number(image.is_main) === 1);
+          if (!main && left.length) {
+            const next = left[0];
+            await tx.run(
+              "UPDATE capture_variants SET is_main = 1 WHERE id = ? AND tenant_id = ?",
+              [next.id, tenantId],
+            );
+            await tx.run(
+              `UPDATE captures SET sha256 = ?, byte_size = ?, original_name = ?,
+                 auto_check = ?, auto_check_reason = ?, auto_check_at = ?
+               WHERE id = ? AND tenant_id = ?`,
+              [
+                next.sha256,
+                next.byte_size,
+                next.original_name,
+                next.auto_check ?? null,
+                next.auto_check_reason ?? null,
+                next.auto_check_at ?? null,
+                holderId,
+                tenantId,
+              ],
+            );
+          }
+          await bumpRevision(tx, {
+            tenantId,
+            captureId: holderId,
+            by: "web",
+            at,
+          });
+        }
+        // Back to several series: the capture says none.
+        const images = (
+          await tx.query(
+            `SELECT id, is_main, original_name, series_json FROM capture_variants
+             WHERE tenant_id = ? AND capture_id = ? AND role IS NULL`,
+            [tenantId, origin.id],
+          )
+        ).rows;
+        const keys = new Set(
+          images
+            .map((image) =>
+              seriesKey(
+                parseJson(image.series_json) ??
+                  seriesFromImageName(image.original_name),
+              ),
+            )
+            .filter(Boolean),
+        );
+        if (keys.size > 1)
+          await tx.run(
+            `UPDATE captures SET series_json = NULL, series_key = NULL,
+               generated_title_json = NULL
+             WHERE id = ? AND tenant_id = ?`,
+            [origin.id, tenantId],
+          );
+        await bumpRevision(tx, {
+          tenantId,
+          captureId: origin.id,
+          by: "web",
+          at,
+        });
+        return { changed: true, captureIds: [origin.id, ...removed] };
+      });
+      if (result?.changed) publishChange({ tenantId, domains: ["captures"] });
+      return result;
+    },
+
+    /**
      * An image's title and description with the origin of its title
      * (`astro-sync`, `import`, `owner`) and the date the owner wrote them
      * (`null`: never by the owner). Written together.
@@ -1720,6 +2644,22 @@ export async function createCaptureRepository({
     },
 
     /**
+     * The owner's quarter turns of a capture (`orientation`: 0, 90, 180 or
+     * 270 degrees clockwise), a display instruction: no file is rewritten.
+     * Whether it was written.
+     */
+    async setOrientation(tenantId, captureId, orientation) {
+      if (![0, 90, 180, 270].includes(orientation)) return false;
+      const result = await db.run(
+        `UPDATE captures SET orientation = ? WHERE id = ? AND tenant_id = ?`,
+        [orientation, String(captureId ?? ""), tenantId],
+      );
+      const written = result.rowCount === 1;
+      if (written) publishChange({ tenantId, domains: ["captures"] });
+      return written;
+    },
+
+    /**
      * The dimensions of an image, once the processing has read them;
      * written only while unknown.
      */
@@ -1764,6 +2704,28 @@ export async function createCaptureRepository({
         [result, reason ?? null, at ?? now(), row.id],
       );
       return written.rowCount === 1;
+    },
+
+    /**
+     * The images whose pixel size was never read (a processing a restart
+     * cut, a read that failed), main images and others, oldest first:
+     * `{ tenantId, captureId, variant }` (`variant` is the image's row).
+     * The sky solution of one rendering reaches another only by size.
+     */
+    async listPendingDimensions({ limit = 50, tenantId = null } = {}) {
+      return (
+        await db.query(
+          `SELECT * FROM capture_variants
+           WHERE width IS NULL${tenantId ? " AND tenant_id = ?" : ""}
+           ORDER BY created_at ASC, id ASC
+           LIMIT ?`,
+          tenantId ? [tenantId, pageSize(limit)] : [pageSize(limit)],
+        )
+      ).rows.map((row) => ({
+        tenantId: row.tenant_id,
+        captureId: row.capture_id,
+        variant: variantResource(row),
+      }));
     },
 
     /**
@@ -1824,6 +2786,10 @@ export async function createCaptureRepository({
       // totals and render it declares (`captures.plan_json`).
       projectId = null,
       plan = null,
+      // The series of poses of the capture and its generated title
+      // (CAPTURES-SERIES-1); `null` for a capture without one.
+      series = null,
+      generatedTitles = null,
     }) {
       oneOf(new Set(CAPTURE_STAGES), stage, "stage");
       const requestedTargets = [...new Set(targetIds)];
@@ -1849,8 +2815,8 @@ export async function createCaptureRepository({
             ? { rowCount: 0 }
             : await tx.run(
                 `INSERT INTO captures
-                   (id, tenant_id, session_id, plan_id, target_id, original_name, sha256, byte_size, status, stage, created_at, project_id, plan_json, quality_public)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                   (id, tenant_id, session_id, plan_id, target_id, original_name, sha256, byte_size, status, stage, created_at, project_id, plan_json, quality_public, series_json, series_key, generated_title_json)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
                  ON CONFLICT(tenant_id, sha256) DO NOTHING`,
                 [
                   id,
@@ -1866,6 +2832,11 @@ export async function createCaptureRepository({
                   createdAt,
                   projectId,
                   projectId && plan ? JSON.stringify(plan) : null,
+                  series ? JSON.stringify(series) : null,
+                  seriesKey(series),
+                  series && generatedTitles
+                    ? JSON.stringify(generatedTitles)
+                    : null,
                 ],
               );
           const created = insert.rowCount === 1;
@@ -1882,8 +2853,8 @@ export async function createCaptureRepository({
             await tx.run(
               `INSERT INTO capture_variants
                  (id, capture_id, tenant_id, sha256, byte_size, original_name,
-                  source, is_main, is_public, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?)`,
+                  source, is_main, is_public, created_at, series_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`,
               [
                 variantId,
                 id,
@@ -1893,6 +2864,7 @@ export async function createCaptureRepository({
                 originalName,
                 source,
                 createdAt,
+                series ? JSON.stringify(series) : null,
               ],
             );
           const row = created
@@ -1912,6 +2884,12 @@ export async function createCaptureRepository({
                 created_at: createdAt,
                 project_id: projectId,
                 plan_json: projectId && plan ? JSON.stringify(plan) : null,
+                series_json: series ? JSON.stringify(series) : null,
+                series_key: seriesKey(series),
+                generated_title_json:
+                  series && generatedTitles
+                    ? JSON.stringify(generatedTitles)
+                    : null,
               }
             : (held ??
               (
@@ -2009,11 +2987,14 @@ export async function createCaptureRepository({
         )
       ).rows[0];
       if (!row) return null;
-      return toResource(
-        row,
-        await targetsFor(db, row.id),
-        await tagsFor(tenantId, row.id),
-      );
+      return {
+        ...toResource(
+          row,
+          await targetsFor(db, row.id),
+          await tagsFor(tenantId, row.id),
+        ),
+        ...(row.series_json ? { targetMain: await targetMainOfRow(row) } : {}),
+      };
     },
 
     /**
@@ -2022,7 +3003,7 @@ export async function createCaptureRepository({
      * (api/v1.md, "Clocks, ordering and pagination"): a client may see a row
      * twice across pages and never misses one. `targetId`, when given,
      * restricts to captures whose `targetIds` contains it.
-     * `skySolutionMissing` (`?skySolution=missing`) restricts to the captures whose main image has no sky solution,
+     * `skySolutionMissing` (`?skySolution=missing`) restricts to the captures whose main image has no sky solution, of its own or inherited,
      * whatever sent it.
      *
      * `order: "recent"` (`?order=recent`, the screens' reading): the **most
@@ -2064,11 +3045,16 @@ export async function createCaptureRepository({
         conditions.push("c.session_id = ?");
         params.push(sessionId);
       }
+      // A main image that inherits the solution of a rendering of the same
+      // stack is solved (`solutionReachesSql`): Astro Sync has nothing to
+      // send for it.
       if (skySolutionMissing)
         conditions.push(
-          `NOT EXISTS (SELECT 1 FROM capture_sky_solutions s
-             JOIN capture_variants v ON v.id = s.image_id
-             WHERE v.capture_id = c.id AND v.is_main = 1)`,
+          `NOT EXISTS (SELECT 1 FROM capture_variants m
+             JOIN capture_sky_solutions s ON s.capture_id = m.capture_id
+             JOIN capture_variants d ON d.id = s.image_id
+             WHERE m.capture_id = c.id AND m.is_main = 1
+               AND ${solutionReachesSql(dialect, { receiver: "m" })})`,
         );
       if (recent && before) {
         conditions.push(
@@ -2105,8 +3091,10 @@ export async function createCaptureRepository({
       ).rows;
       const hasMore = rows.length > boundedLimit;
       const page = hasMore ? rows.slice(0, boundedLimit) : rows;
-      const captures = [];
-      for (const row of page) {
+      const firstTargets = new Map();
+      // A few rows at a time (two or three statements each); the list keeps
+      // the order of the page.
+      let captures = await mapInOrder(page, listConcurrency, async (row) => {
         let lines = null;
         try {
           lines = row.acquisition_json
@@ -2115,21 +3103,36 @@ export async function createCaptureRepository({
         } catch {
           lines = null;
         }
-        captures.push({
-          ...toResource(
-            row,
-            await targetsFor(db, row.id),
-            await tagsFor(tenantId, row.id),
-          ),
+        const targetIdsOfRow = await targetsFor(db, row.id);
+        firstTargets.set(row.id, targetIdsOfRow[0] ?? null);
+        return {
+          ...toResource(row, targetIdsOfRow, await tagsFor(tenantId, row.id)),
           // What a card says without a second call — the capture's own
           // title, the summary of its own lines (`null` without one: the
           // service then reads the night's steps).
           title: row.title ?? null,
           acquisitionSummary: acquisitionSummaryOf(lines),
-        });
-      }
+          ...(row.series_json
+            ? { targetMain: await targetMainOfRow(row) }
+            : {}),
+        };
+      });
       if (recent) {
         const last = page.at(-1);
+        // The main capture of a target first among the captures of the same
+        // night and target (CAPTURES-SERIES-3), then the others by date; the
+        // order between targets stays. The cursor is the page's own last row.
+        const place = new Map(
+          mainCaptureFirst(
+            page.map((row) => ({
+              ...row,
+              target_id: firstTargets.get(row.id),
+            })),
+          ).map((row, index) => [row.id, index]),
+        );
+        captures = [...captures].sort(
+          (a, b) => place.get(a.id) - place.get(b.id),
+        );
         return {
           captures,
           nextSince: null,

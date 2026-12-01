@@ -6,7 +6,8 @@
 // of what is stuck at the top of the page: the site header, and under it the
 // plan tabs once they are stuck too -- there is always exactly one bar, whole,
 // its top edge on that line, naming the last stage whose title has passed
-// it. The blocks without a number that follow a stage (the forecast, the plan
+// it (or whose title has come up into the bar's band under the line, once a
+// bar shows). The blocks without a number that follow a stage (the forecast, the plan
 // tabs, the eligibility summary) belong to that stage. Before the first title
 // has passed, there is no bar.
 //
@@ -75,18 +76,32 @@ export function crumbLine({
 }
 
 // The stage the bar names: the last one, in the page's order, whose title's
-// top edge is on or above the line; null while none is.
-export function currentCrumbStep({ titles, line }) {
+// top edge is on or above the line; null while none is. Once a bar shows, the
+// next stage's title takes it over as soon as the title comes up into the
+// bar's band (its top edge within [crumbHeight] under the line): the bar
+// never names the stage before while it lies over the title of the next one
+// (DEFAUTS-L7 B08, at 390 px a title went under the bar before it changed).
+// The first bar still waits for the first title to reach the line.
+export function currentCrumbStep({
+  titles,
+  line,
+  crumbHeight = DEFAULT_CRUMB_HEIGHT,
+}) {
+  const band = finite(crumbHeight) ? Math.max(0, crumbHeight) : 0;
   let step = null;
   for (const title of titles)
-    if (finite(title.top) && title.top <= line + SUB_PIXEL) step = title.step;
+    if (
+      finite(title.top) &&
+      title.top <= line + SUB_PIXEL + (step === null ? 0 : band)
+    )
+      step = title.step;
   return step;
 }
 
 // Everything the bar needs from one measure of the page.
 export function stageCrumbState({ headerBottom, tabs, titles, crumbHeight }) {
   const line = crumbLine({ headerBottom, tabs, crumbHeight });
-  return { line, step: currentCrumbStep({ titles, line }) };
+  return { line, step: currentCrumbStep({ titles, line, crumbHeight }) };
 }
 
 // The line under the stuck plan tabs, in px from the top of the viewport:

@@ -44,7 +44,14 @@
  * 8. Otherwise a photograph whose top looks like a sky (`looksLikeAnOpenScene`)
  *    or that is a bright disc or a field on a black background
  *    (`looksLikeAnAstronomicalObject`): `sky`, reason `landscape`.
- * 9. Anything else: `undetermined`.
+ * 9. A veiled star field (`looksLikeAVeiledSky`), once the person, the
+ *    object and the animal checks above have cleared the image: a raster
+ *    whose stars are a real field (round, spread over the whole frame) on
+ *    a background that is light (a stretched render with its grey veil, a
+ *    nebula across the frame, the glow of a town): `sky`, reason
+ *    `stars_detected`. It is placed last on purpose: a doubtful person, a
+ *    plate or an animal never reaches it.
+ * 10. Anything else: `undetermined`.
  *
  * Every threshold was set on the reference set of the measure (kept with
  * its confusion matrix in the private evidence of the project): the person
@@ -52,7 +59,7 @@
  * silhouette under the stars being allowed to go to the team.
  */
 
-export const SKY_CHECK_RULE_VERSION = "sky-check-3";
+export const SKY_CHECK_RULE_VERSION = "sky-check-4";
 
 /** The four outcomes, in the order of the module comment. */
 export const SKY_CHECK_OUTCOMES = Object.freeze([
@@ -64,7 +71,10 @@ export const SKY_CHECK_OUTCOMES = Object.freeze([
 
 /** The machine keys of `auto_check_reason`, by outcome. */
 export const SKY_CHECK_REASONS = Object.freeze({
-  sky: ["wcs_header", "stars_detected", "landscape"],
+  // `composite_of_sky`: a composite of captures that were all `sky`, kept
+  // as a capture (`captures/capture-composite.js`): the verdict is its
+  // sources', its pixels are not read.
+  sky: ["wcs_header", "stars_detected", "landscape", "composite_of_sky"],
   person: ["person_detected"],
   undetermined: [
     "check_off",
@@ -148,10 +158,23 @@ export const SKY_CHECK_THRESHOLDS = Object.freeze({
   // An astronomical body on a black background (the Moon, the Sun).
   minDarkFractionForObject: 0.3,
   minObjectLuma: 0.15,
+  // A veiled star field (`looksLikeAVeiledSky`): the same stars as a dark
+  // sky, in a smaller number, on a lighter smooth background. Measured on
+  // the reference set of 631 files: it adds one file, a sky (a wide
+  // field), and no person, no room, no plate, no animal, no painted image.
+  veiledMinStarsPerMegapixel: 250,
+  veiledMinCellDensityFloor: 0.3,
+  veiledMinStripDensityFloor: 0.2,
+  veiledMaxBackgroundLevel: 0.55,
+  veiledMaxMeanLuma: 0.55,
+  veiledMaxEqualNeighbourShare: 0.6,
 });
 
-/** Stars that look like a field of stars, whatever the format. */
-function starsLookShaped(stars, t) {
+/**
+ * Stars that look like a field of stars, whatever the format. A raster may
+ * be given a lighter background than the dark sky of a file (`backgroundCap`).
+ */
+function starsLookShaped(stars, t, backgroundCap = t.maxBackgroundLevel) {
   const hotPerStar = stars.hotPixelsRejected / Math.max(1, stars.starCount);
   return (
     stars.starCount >= t.minStars &&
@@ -162,7 +185,7 @@ function starsLookShaped(stars, t) {
     stars.medianWidthPixels >= t.minMedianWidthPixels &&
     stars.medianWidthPixels <= t.maxMedianWidthPixels &&
     hotPerStar <= t.maxHotPixelsPerStar &&
-    stars.backgroundLevel <= t.maxBackgroundLevel &&
+    stars.backgroundLevel <= backgroundCap &&
     stars.extendedAreaFraction <= t.maxExtendedAreaFraction
   );
 }
@@ -218,6 +241,37 @@ export function starsLookLikeTheSky(signals, t = SKY_CHECK_THRESHOLDS) {
     stars.noiseLevel >= t.minNoiseLevel &&
     thumbnail.meanLuma <= bounds.maxMeanLuma &&
     thumbnail.equalNeighbourShare <= bounds.maxEqualNeighbourShare
+  );
+}
+
+/**
+ * A veiled star field: stars as even, round and numerous as a sky's, on a
+ * background lighter than the dark sky `starsLookLikeTheSky` asks for (a
+ * stretched master with its grey background, a nebula across the frame, a
+ * town's glow). It never replaces the checks of people, objects and
+ * animals: `decideOutcome` asks it after them. A flat or burnt image, a
+ * photograph of texture (grass, gravel, a wall) and a painted image keep
+ * failing on the stars' own shape, on the textured tiles, on the bounds of
+ * brightness and on the exact colours.
+ */
+export function looksLikeAVeiledSky(signals, t = SKY_CHECK_THRESHOLDS) {
+  const stars = signals.stars;
+  const thumbnail = signals.thumbnail;
+  if (signals.format !== "raster" || !stars || !thumbnail) return false;
+  if (!starsLookShaped(stars, t, t.veiledMaxBackgroundLevel)) return false;
+  return (
+    looksPhotographed(thumbnail, t) &&
+    stars.starsPerMegapixel >= t.veiledMinStarsPerMegapixel &&
+    stars.cellDensityFloor >= t.veiledMinCellDensityFloor &&
+    stars.stripDensityFloor >= t.veiledMinStripDensityFloor &&
+    stars.widthSpread !== null &&
+    stars.widthSpread <= t.maxWidthSpread &&
+    stars.profileSpread !== null &&
+    stars.profileSpread <= t.maxProfileSpread &&
+    stars.texturedTileFraction <= t.maxTexturedTileFraction &&
+    stars.noiseLevel >= t.minNoiseLevel &&
+    thumbnail.meanLuma <= t.veiledMaxMeanLuma &&
+    thumbnail.equalNeighbourShare <= t.veiledMaxEqualNeighbourShare
   );
 }
 
@@ -428,6 +482,7 @@ export function decideOutcome(signals, t = SKY_CHECK_THRESHOLDS) {
     looksLikeAnAstronomicalObject(signals, t)
   )
     return verdict("sky", "landscape");
+  if (looksLikeAVeiledSky(signals, t)) return verdict("sky", "stars_detected");
   return verdict("undetermined", "not_recognised");
 }
 

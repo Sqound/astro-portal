@@ -218,7 +218,9 @@ test("overview passes captured history and continuing goals to the shared engine
       },
     ],
   });
-  assert.ok(!ids(p).includes("t00"));
+  // A target done is not weighed down; it keeps its last time.
+  const done = p.items.find((item) => item.target.id === "t00");
+  assert.equal(done?.previous.malus, 0);
   assert.equal(p.items[0].target.id, "t20");
   assert.equal(p.items[0].group, "continue");
   assert.equal(p.captured[0].target.id, "t00");

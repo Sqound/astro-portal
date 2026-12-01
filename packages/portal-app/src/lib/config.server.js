@@ -45,9 +45,13 @@ export const astrometryIndexDir = resolve(
   /* turbopackIgnore: true */ process.env.ASTRO_PORTAL_ASTROMETRY_INDEX_DIR ||
     join(runtimeDir, "astrometry", "indexes"),
 );
+// The HYG star catalogue of the sky annotations ships with the code
+// (`examples/star-catalogue/`, gzipped, with its credits): nothing is
+// fetched. `ASTRO_PORTAL_HYG_CATALOG` points at another copy (plain CSV or
+// `.gz`).
 export const hygCatalog = resolve(
   /* turbopackIgnore: true */ process.env.ASTRO_PORTAL_HYG_CATALOG ||
-    join(runtimeDir, "astrometry", "catalogs", "hyg_v41.csv"),
+    join(serviceDir, "examples", "star-catalogue", "hyg_v41.csv.gz"),
 );
 // The deep-sky reference catalogue is deliberately runtime data. It can grow
 // independently of the public application code and remains available locally

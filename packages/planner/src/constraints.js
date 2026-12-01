@@ -1,12 +1,21 @@
+import {
+  carriedMeasuredZones,
+  measuredLimitZoneAt,
+  measuredLimitsReplace,
+} from "./measured-limits.js";
+
 function clamp(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
 export function normaliseMountSafety(value = {}) {
+  // F5 (RESTRICTIONS-THEMES-02, David 25/11/2026): the zenith limit the
+  // person wrote is kept from 0° to 90° (it was brought back to 30° in
+  // silence, and a later save of the plan wrote 30° back).
   const zenithAvoidanceDegrees = clamp(
     Number(value?.zenithAvoidanceDegrees) || 0,
     0,
-    30,
+    90,
   );
   const azimuthStart =
     value?.azimuthStart === "" || value?.azimuthStart === null
@@ -28,6 +37,12 @@ export function normaliseMountSafety(value = {}) {
     meridianCut: value?.meridianCut !== false,
     meridianLimitMinutes:
       normaliseMeridianLimit(value?.meridianLimitMinutes) ?? "",
+    // POSITIONS-LIMITES-RESTE-02 (planche 03, C1): replace the zenith and the
+    // cable sector by the limits measured with the plan's set-up, on the
+    // phone that drives the mount; on unless the plan says otherwise (David,
+    // 22/11/2026: « Allumé par défaut »). A set-up without a measured zone
+    // keeps both values whatever it says.
+    measuredLimitsReplace: value?.measuredLimitsReplace !== false,
   };
 }
 
@@ -91,6 +106,13 @@ export function azimuthIsInRange(azimuth, start, end) {
 }
 
 export function zenithLimitAltitude(value) {
+  // POSITIONS-LIMITES-PLANIFICATEUR-01 (C1): the measured limits replace it.
+  if (
+    measuredLimitsReplace(value, {
+      zonesHeld: carriedMeasuredZones(value).length > 0,
+    })
+  )
+    return null;
   const safety = normaliseMountSafety(value);
   return safety.enabled && safety.zenithAvoidanceDegrees > 0
     ? 90 - safety.zenithAvoidanceDegrees
@@ -98,6 +120,14 @@ export function zenithLimitAltitude(value) {
 }
 
 export function mountSafetyReason(value, point) {
+  // POSITIONS-LIMITES-PLANIFICATEUR-01: with C1 on and the set-up's zones
+  // carried, the zones measured with it stand for the zenith and the cable
+  // sector, exactly as at the GoTo and the pad (`measured-limits.js`).
+  const zones = carriedMeasuredZones(value);
+  if (measuredLimitsReplace(value, { zonesHeld: zones.length > 0 }))
+    return measuredLimitZoneAt(zones, point, value.measuredLatitude)
+      ? "limitZone"
+      : null;
   const safety = normaliseMountSafety(value);
   if (!safety.enabled) return null;
   const zenithAltitude = zenithLimitAltitude(safety);

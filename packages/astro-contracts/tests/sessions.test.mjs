@@ -412,7 +412,13 @@ test("session.schema.json carries the execution and the piloting of a session", 
     executionId,
     piloting: "assisted",
   });
-  for (const piloting of ["mount", "smart_telescope", "assisted", "free"])
+  for (const piloting of [
+    "mount",
+    "smart_telescope",
+    "assisted",
+    "free",
+    "free_run",
+  ])
     assertValid(session, { ...sessionResource, executionId, piloting });
   assertValid(session, {
     ...sessionResource,
@@ -429,10 +435,16 @@ test("session.schema.json carries the execution and the piloting of a session", 
 });
 
 // The mode of a night changed in « Nuit en cours ».
-// `PATCH /v1/sessions/{id}` takes one of the four values and nothing else.
+// `PATCH /v1/sessions/{id}` takes one of the five values and nothing else.
 test("session.schema.json carries the piloting request of a session", async () => {
   const session = await schema("api/session.schema.json");
-  for (const piloting of ["mount", "smart_telescope", "assisted", "free"])
+  for (const piloting of [
+    "mount",
+    "smart_telescope",
+    "assisted",
+    "free",
+    "free_run",
+  ])
     assertValid(session, { piloting });
   assertInvalid(session, { piloting: "two_phones" });
   assertInvalid(session, { piloting: null });
@@ -1334,7 +1346,7 @@ test("capture.schema.json accepts finalize's response and rejects the errors the
 test("the event registry is delegated by kebab-case file, one branch per type", async () => {
   const ingest = await schema("api/session-event-ingest.schema.json");
   const dispatch = ingest.$defs.eventPayloadByType.oneOf;
-  assert.equal(dispatch.length, 31); // The four kinds detected by Astro Sync, the fifteen pointing-device kinds, plan_edited, device_instrument, guided_evening
+  assert.equal(dispatch.length, 32); // The four kinds detected by Astro Sync, the fifteen pointing-device kinds, plan_edited, device_instrument, guided_evening, weather_snapshot
   for (const branch of dispatch) {
     // Registry types are snake_case; registry FILES are kebab-case.
     assert.equal(

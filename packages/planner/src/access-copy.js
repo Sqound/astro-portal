@@ -8,6 +8,7 @@
 //    is sent to the sign-in by e-mail code (`/auth/sign-in`), which brings
 //    them back to the planner.
 import { copyFor } from "portal/locales.js";
+import { withProductName } from "portal/i18n.js";
 import { sitePath } from "portal/safe-redirect.js";
 import { signInHrefFor } from "portal/sign-in-href.js";
 
@@ -26,7 +27,7 @@ const COPY = {
     hosted: {
       guest: "Continuer sans espace",
       signInHelp:
-        "Retrouvez vos plans privés, sauvegardés dans votre espace Astro Portal.",
+        "Retrouvez vos plans privés, sauvegardés dans votre espace {productName}.",
     },
   },
   en: {
@@ -41,7 +42,7 @@ const COPY = {
     },
     hosted: {
       guest: "Continue without a space",
-      signInHelp: "Open your private plans, saved in your Astro Portal space.",
+      signInHelp: "Open your private plans, saved in your {productName} space.",
     },
   },
   ja: {
@@ -57,7 +58,7 @@ const COPY = {
     hosted: {
       guest: "スペースなしで続ける",
       signInHelp:
-        "Astro Portal スペースに保存されたプライベートプランを開きます。",
+        "{productName} スペースに保存されたプライベートプランを開きます。",
     },
   },
   de: {
@@ -75,7 +76,7 @@ const COPY = {
     hosted: {
       guest: "Ohne Bereich fortfahren",
       signInHelp:
-        "Öffne deine privaten Pläne, die in deinem Bereich in Astro Portal gespeichert sind.",
+        "Öffne deine privaten Pläne, die in deinem Bereich in {productName} gespeichert sind.",
     },
   },
   es: {
@@ -92,7 +93,7 @@ const COPY = {
     hosted: {
       guest: "Continuar sin un espacio",
       signInHelp:
-        "Abre tus planes privados, guardados en tu espacio de Astro Portal.",
+        "Abre tus planes privados, guardados en tu espacio de {productName}.",
     },
   },
   it: {
@@ -108,7 +109,7 @@ const COPY = {
     },
     hosted: {
       guest: "Continuare senza spazio",
-      signInHelp: "Apri i piani privati, salvati nello spazio Astro Portal.",
+      signInHelp: "Apri i piani privati, salvati nello spazio {productName}.",
     },
   },
   "pt-BR": {
@@ -125,7 +126,7 @@ const COPY = {
     hosted: {
       guest: "Continuar sem espaço",
       signInHelp:
-        "Abra seus planos privados, salvos no seu espaço do Astro Portal.",
+        "Abra seus planos privados, salvos no seu espaço do {productName}.",
     },
   },
   "zh-Hans": {
@@ -140,7 +141,7 @@ const COPY = {
     },
     hosted: {
       guest: "不使用空间，继续",
-      signInHelp: "打开保存在Astro Portal空间中的私人计划。",
+      signInHelp: "打开保存在{productName}空间中的私人计划。",
     },
   },
   "zh-Hant": {
@@ -155,7 +156,7 @@ const COPY = {
     },
     hosted: {
       guest: "不使用空間，繼續",
-      signInHelp: "開啟儲存在 Astro Portal 空間中的私人計畫。",
+      signInHelp: "開啟儲存在 {productName} 空間中的私人計畫。",
     },
   },
   ru: {
@@ -172,7 +173,7 @@ const COPY = {
     hosted: {
       guest: "Продолжить без пространства",
       signInHelp:
-        "Откройте личные планы, сохранённые в вашем пространстве Astro Portal.",
+        "Откройте личные планы, сохранённые в вашем пространстве {productName}.",
     },
   },
 };
@@ -201,7 +202,7 @@ export function plannerAccessCopy(locale, { hosted = false } = {}) {
     guestLabel: service.guest,
     guestHelp: language.guestHelp,
     signInLabel: language.signIn,
-    signInHelp: service.signInHelp,
+    signInHelp: withProductName(service.signInHelp, locale),
   };
 }
 

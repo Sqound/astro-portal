@@ -12,6 +12,8 @@ import {
   readAloudVoiceVersionPattern,
 } from "portal/offline-pack/read-aloud.js";
 
+import { createTtlMemo } from "portal/ttl-memo.js";
+
 import { staticDataDir } from "./config.server.js";
 
 /*
@@ -56,7 +58,38 @@ async function subdirectories(directory) {
  * manifest (parsed), manifestBytes, checksum }`, or `null` (absent, not a
  * manifest, or one that contradicts its folder).
  */
-async function languageManifest(voiceVersion, locale) {
+function languageManifest(voiceVersion, locale) {
+  if (
+    !readAloudVoiceVersionPattern.test(voiceVersion) ||
+    !readAloudLocalePattern.test(locale)
+  )
+    return Promise.resolve(null);
+  return manifestChecks.get(
+    join(readAloudDirectory(), voiceVersion, locale),
+    () => checkedLanguageManifest(voiceVersion, locale),
+  );
+}
+
+/**
+ * Each answer of the check above is kept for half a minute
+ * (`ASTRO_PORTAL_FILE_CHECK_CACHE_MS`) and shared by the requests that arrive
+ * meanwhile: a language manifest only changes when a language is deposited,
+ * and every audio unit asked for would otherwise `stat` it again, a billed
+ * open on the share. A manifest replaced on the disk is seen when it expires.
+ */
+const manifestChecks = createTtlMemo({ maxEntries: 64 });
+
+/** The `stat` of one unit file, kept in the same way: `true` when it is a
+ * file of the size the manifest lists. Units are named after their content. */
+const unitChecks = createTtlMemo({ maxEntries: 4096 });
+
+/** Forgets the checks kept in memory (tests). */
+export function forgetReadAloudChecks() {
+  manifestChecks.forget();
+  unitChecks.forget();
+}
+
+async function checkedLanguageManifest(voiceVersion, locale) {
   if (
     !readAloudVoiceVersionPattern.test(voiceVersion) ||
     !readAloudLocalePattern.test(locale)
@@ -159,11 +192,17 @@ export async function installedReadAloudUnit({ locale, voice, unit }) {
   const listed = found?.manifest.units.get(unit);
   if (!listed) return null;
   const path = join(found.directory, "u", `${unit}.m4a`);
-  try {
-    const info = await stat(path);
-    if (!info.isFile() || info.size !== listed.bytes) return null;
-  } catch {
-    return null;
-  }
+  const present = await unitChecks.get(
+    `${path}\u0000${listed.bytes}`,
+    async () => {
+      try {
+        const info = await stat(path);
+        return info.isFile() && info.size === listed.bytes;
+      } catch {
+        return false;
+      }
+    },
+  );
+  if (!present) return null;
   return { path, bytes: listed.bytes, sha256: listed.sha256 };
 }

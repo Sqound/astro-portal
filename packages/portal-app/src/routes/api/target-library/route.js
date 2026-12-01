@@ -2,7 +2,11 @@ import { isShippedLocale } from "astro-contracts/locales";
 import { targetLibrarySearch } from "../../../lib/target-library.server.js";
 import { authEnabled, authService } from "../../../lib/auth.server.js";
 import { targetFavoriteRepository } from "../../../lib/target-favorite-repository.server.js";
-import { requestedSort } from "../../../lib/v1/targets-query.js";
+import {
+  optionalNumber,
+  requestedSort,
+  targetDoneFrom,
+} from "../../../lib/v1/targets-query.js";
 
 /** The most identifiers one read may carry: a browser's own favorites. */
 const maximumBrowserTargetIds = 500;
@@ -15,8 +19,20 @@ export async function GET(request) {
   const favoritesOnly = url.searchParams.get("favorites") === "1";
   const favoriteMode = url.searchParams.get("favoriteMode") || "";
   let sort;
+  let done;
+  let magnitudeMax;
+  let sizeMin;
+  let sizeMax;
   try {
     sort = requestedSort(url.searchParams.get("sort"));
+    done = targetDoneFrom(url);
+    // The three criteria every list shares (SEARCH-CRITERIA-CODE-01).
+    magnitudeMax = optionalNumber(
+      url.searchParams.get("magnitudeMax"),
+      "magnitudeMax",
+    );
+    sizeMin = optionalNumber(url.searchParams.get("sizeMin"), "sizeMin");
+    sizeMax = optionalNumber(url.searchParams.get("sizeMax"), "sizeMax");
   } catch (error) {
     return Response.json({ error: error.message }, { status: 400 });
   }
@@ -54,6 +70,9 @@ export async function GET(request) {
       query: url.searchParams.get("q") || "",
       type: url.searchParams.get("type") || "",
       constellation: url.searchParams.get("constellation") || "",
+      magnitudeMax,
+      sizeMin,
+      sizeMax,
       catalogue: url.searchParams.get("catalogue") || "",
       selection: url.searchParams.get("selection") || "",
       mode: url.searchParams.get("mode") || "",
@@ -64,10 +83,13 @@ export async function GET(request) {
       featured: url.searchParams.get("featured") === "1",
       sort,
       targetIds: favorites ?? browserTargetIds,
+      done,
     });
     return Response.json(result, {
       headers: {
-        "cache-control": favoritesOnly ? "no-store" : "public, max-age=300",
+        // Favorites and « Déjà faite » are one person's: never shared.
+        "cache-control":
+          favoritesOnly || done ? "no-store" : "public, max-age=300",
       },
     });
   } catch (error) {

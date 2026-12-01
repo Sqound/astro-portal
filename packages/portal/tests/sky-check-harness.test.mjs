@@ -81,7 +81,7 @@ test("the harness measures a tiny manifest and names files by identifier only", 
     ]);
     const text = await readFile(out, "utf8");
     const written = JSON.parse(text);
-    assert.equal(written.ruleVersion, "sky-check-3");
+    assert.equal(written.ruleVersion, "sky-check-4");
     assert.deepEqual(
       written.results.map((entry) => [entry.id, entry.result, entry.ok]),
       [

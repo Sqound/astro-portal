@@ -13,7 +13,13 @@
             "https://planastro.space/N/KM7Q2X",
             "https://portal.planastro.space/n/KM7Q2X",
             "https://www.planastro.space/n/KM7Q2O",
-            "https://www.planastro.space/auth/link"
+            "https://www.planastro.space/auth/link",
+            "https://www.omnastro.space/n/km7q2x",
+            "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
+            "https://omnastro.space/N/KM7Q2X",
+            "https://portal.omnastro.space/n/KM7Q2X",
+            "https://www.omnastro.space/n/KM7Q2O",
+            "https://www.omnastro.space.example.com/n/KM7Q2X"
           ],
           "steps": [
             {
@@ -185,8 +191,21 @@
       ],
       "id": "two-viewers-join-then-every-change-goes-to-both-in-join-order",
       "result": {
-        "codes": ["KM7Q2X", "KM7Q2X", "KM7Q2X", null, null, null],
-        "link": "HTTPS://WWW.PLANASTRO.SPACE/N/KM7Q2X",
+        "codes": [
+          "KM7Q2X",
+          "KM7Q2X",
+          "KM7Q2X",
+          null,
+          null,
+          null,
+          "KM7Q2X",
+          "KM7Q2X",
+          "KM7Q2X",
+          null,
+          null,
+          null
+        ],
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
         "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
         "steps": [
           [],
@@ -704,7 +723,7 @@
       "id": "five-viewers-and-a-newcomer-during-the-night-gets-the-whole-night",
       "result": {
         "codes": [],
-        "link": "HTTPS://WWW.PLANASTRO.SPACE/N/KM7Q2X",
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
         "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
         "steps": [
           [],
@@ -1509,7 +1528,7 @@
       "id": "a-viewer-leaves-a-viewer-says-bye-then-the-host-stops",
       "result": {
         "codes": [],
-        "link": "HTTPS://WWW.PLANASTRO.SPACE/N/KM7Q2X",
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
         "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
         "steps": [
           [],
@@ -2161,7 +2180,7 @@
       "id": "every-write-from-a-viewer-is-refused-and-cut",
       "result": {
         "codes": [],
-        "link": "HTTPS://WWW.PLANASTRO.SPACE/N/KM7Q2X",
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
         "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
         "steps": [
           [],
@@ -3144,7 +3163,7 @@
       "id": "a-wrong-code-or-a-newer-protocol-is-told-bye-and-cut",
       "result": {
         "codes": [],
-        "link": "HTTPS://WWW.PLANASTRO.SPACE/N/KM7Q2X",
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
         "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
         "steps": [
           [],
@@ -3448,7 +3467,7 @@
       "id": "the-plan-and-the-night-leave-the-host-without-its-notes-or-its-spot",
       "result": {
         "codes": [],
-        "link": "HTTPS://WWW.PLANASTRO.SPACE/N/KM7Q2X",
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
         "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
         "steps": [
           [],
@@ -3754,7 +3773,7 @@
       "id": "a-viewer-back-with-the-same-revision-is-not-sent-the-plan-again",
       "result": {
         "codes": [],
-        "link": "HTTPS://WWW.PLANASTRO.SPACE/N/KM7Q2X",
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
         "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
         "steps": [
           [],
@@ -4327,7 +4346,7 @@
       "id": "a-guided-evening-goes-to-its-viewers-and-each-says-seen-once",
       "result": {
         "codes": [],
-        "link": "HTTPS://WWW.PLANASTRO.SPACE/N/KM7Q2X",
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
         "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
         "steps": [
           [],
@@ -4454,9 +4473,21 @@
               "send": "b"
             }
           ],
-          [{ "seen": "a", "step": "1792007999000:star-hip-91262" }],
+          [
+            {
+              "kind": "found",
+              "seen": "a",
+              "step": "1792007999000:star-hip-91262"
+            }
+          ],
           [],
-          [{ "seen": "b", "step": "1792007999000:star-hip-91262" }],
+          [
+            {
+              "kind": "found",
+              "seen": "b",
+              "step": "1792007999000:star-hip-91262"
+            }
+          ],
           [],
           [
             {
@@ -4559,6 +4590,856 @@
         ],
         "tag": "PS13f63bcf3",
         "watching": ["a"]
+      }
+    },
+    {
+      "args": [
+        {
+          "code": "KM7Q2X",
+          "deviceId": "dev-host",
+          "epoch": "run-host",
+          "label": "Soirée guidée",
+          "links": [],
+          "steps": [
+            {
+              "guided": {
+                "evening": {
+                  "evening": "brightest-stars-tonight",
+                  "format": 1,
+                  "help": "none",
+                  "index": 0,
+                  "minutes": 45,
+                  "mode": "naked",
+                  "seen": [],
+                  "startedAt": "2026-10-14T19:40:00.000Z",
+                  "steps": [
+                    {
+                      "alt": 61.2,
+                      "az": 288.4,
+                      "dec": 38.7837,
+                      "id": "star-hip-91262",
+                      "name": "Véga",
+                      "ra": 18.6156,
+                      "targetId": "star-hip-91262",
+                      "texts": ["brightest-stars-tonight.lead-first"],
+                      "type": "brightStar"
+                    }
+                  ],
+                  "subtitleKey": "brightest-stars-tonight.subtitle",
+                  "titleKey": "brightest-stars-tonight.title"
+                },
+                "rule": "race",
+                "v": 2
+              }
+            },
+            { "connect": "lea" },
+            {
+              "receive": {
+                "from": "lea",
+                "message": {
+                  "b": {
+                    "avatar": "comet",
+                    "device": "dev-lea",
+                    "epoch": "run-lea",
+                    "guided": 2,
+                    "name": "Léa",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1
+                  },
+                  "s": 1,
+                  "t": "hello",
+                  "v": 1
+                }
+              }
+            },
+            { "connect": "old" },
+            {
+              "receive": {
+                "from": "old",
+                "message": {
+                  "b": {
+                    "device": "dev-old",
+                    "epoch": "run-old",
+                    "name": "",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1
+                  },
+                  "s": 1,
+                  "t": "hello",
+                  "v": 1
+                }
+              }
+            },
+            {
+              "receive": {
+                "from": "lea",
+                "message": {
+                  "b": {
+                    "at": 1792008011000,
+                    "kind": "found",
+                    "step": "1792007999000:star-hip-91262",
+                    "v": 2
+                  },
+                  "s": 2,
+                  "t": "seen",
+                  "v": 1
+                }
+              }
+            },
+            {
+              "receive": {
+                "from": "lea",
+                "message": {
+                  "b": {
+                    "at": 1792008012000,
+                    "kind": "seen",
+                    "step": "1792007999000:star-hip-91262",
+                    "v": 2
+                  },
+                  "s": 3,
+                  "t": "seen",
+                  "v": 1
+                }
+              }
+            },
+            {
+              "receive": {
+                "from": "old",
+                "message": {
+                  "b": { "step": "1792007999000:star-hip-91262", "v": 1 },
+                  "s": 2,
+                  "t": "seen",
+                  "v": 1
+                }
+              }
+            },
+            {
+              "found": {
+                "by": [
+                  {
+                    "avatar": "comet",
+                    "device": "dev-lea",
+                    "ms": 12000,
+                    "name": "Léa"
+                  },
+                  { "device": "dev-old", "ms": 19000, "name": "" }
+                ],
+                "step": "1792007999000:star-hip-91262",
+                "v": 2
+              }
+            },
+            {
+              "turn": {
+                "by": { "avatar": "comet", "device": "dev-lea", "name": "Léa" },
+                "since": 1792008020000,
+                "step": "1792007999000:star-hip-91262",
+                "v": 2
+              }
+            },
+            {
+              "turn": {
+                "by": { "avatar": "comet", "device": "dev-lea", "name": "Léa" },
+                "since": 1792008020000,
+                "step": "1792007999000:star-hip-91262",
+                "v": 2
+              }
+            },
+            { "connect": "tom" },
+            {
+              "receive": {
+                "from": "tom",
+                "message": {
+                  "b": {
+                    "avatar": "rocket",
+                    "device": "dev-tom",
+                    "epoch": "run-tom",
+                    "guided": 2,
+                    "name": "Tom",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1
+                  },
+                  "s": 1,
+                  "t": "hello",
+                  "v": 1
+                }
+              }
+            },
+            {
+              "receive": {
+                "from": "lea",
+                "message": {
+                  "b": {
+                    "avatar": "owl",
+                    "device": "dev-lea",
+                    "epoch": "run-lea",
+                    "guided": 2,
+                    "name": "Léa B.",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1
+                  },
+                  "s": 4,
+                  "t": "hello",
+                  "v": 1
+                }
+              }
+            },
+            {
+              "guided": {
+                "evening": {
+                  "evening": "brightest-stars-tonight",
+                  "format": 1,
+                  "help": "none",
+                  "index": 1,
+                  "minutes": 45,
+                  "mode": "naked",
+                  "seen": [0],
+                  "startedAt": "2026-10-14T19:40:00.000Z",
+                  "steps": [
+                    {
+                      "alt": 61.2,
+                      "az": 288.4,
+                      "dec": 38.7837,
+                      "id": "star-hip-91262",
+                      "name": "Véga",
+                      "ra": 18.6156,
+                      "targetId": "star-hip-91262",
+                      "texts": ["brightest-stars-tonight.lead-first"],
+                      "type": "brightStar"
+                    }
+                  ],
+                  "subtitleKey": "brightest-stars-tonight.subtitle",
+                  "titleKey": "brightest-stars-tonight.title"
+                },
+                "rule": "race",
+                "v": 2
+              }
+            },
+            {
+              "receive": {
+                "from": "tom",
+                "message": {
+                  "b": {
+                    "by": null,
+                    "step": "1792007999000:star-hip-91262",
+                    "v": 2
+                  },
+                  "s": 2,
+                  "t": "turn",
+                  "v": 1
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "the-star-seekers-a-viewer-of-version-2-says-its-name-and-avatar-and-what-it-found-an-older-one-still-counts",
+      "result": {
+        "codes": [],
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
+        "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+        "steps": [
+          [],
+          [],
+          [
+            {
+              "message": {
+                "b": {
+                  "device": "dev-host",
+                  "epoch": "run-host",
+                  "name": "Soirée guidée",
+                  "role": "pilot",
+                  "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                  "version": 1
+                },
+                "s": 1,
+                "t": "hello",
+                "v": 1
+              },
+              "send": "lea"
+            },
+            {
+              "message": {
+                "b": {
+                  "evening": {
+                    "evening": "brightest-stars-tonight",
+                    "format": 1,
+                    "help": "none",
+                    "index": 0,
+                    "minutes": 45,
+                    "mode": "naked",
+                    "seen": [],
+                    "startedAt": "2026-10-14T19:40:00.000Z",
+                    "steps": [
+                      {
+                        "alt": 61.2,
+                        "az": 288.4,
+                        "dec": 38.7837,
+                        "id": "star-hip-91262",
+                        "name": "Véga",
+                        "ra": 18.6156,
+                        "targetId": "star-hip-91262",
+                        "texts": ["brightest-stars-tonight.lead-first"],
+                        "type": "brightStar"
+                      }
+                    ],
+                    "subtitleKey": "brightest-stars-tonight.subtitle",
+                    "titleKey": "brightest-stars-tonight.title"
+                  },
+                  "rule": "race",
+                  "v": 2
+                },
+                "s": 2,
+                "t": "guided",
+                "v": 1
+              },
+              "send": "lea"
+            }
+          ],
+          [],
+          [
+            {
+              "message": {
+                "b": {
+                  "device": "dev-host",
+                  "epoch": "run-host",
+                  "name": "Soirée guidée",
+                  "role": "pilot",
+                  "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                  "version": 1
+                },
+                "s": 3,
+                "t": "hello",
+                "v": 1
+              },
+              "send": "old"
+            },
+            {
+              "message": {
+                "b": {
+                  "evening": {
+                    "evening": "brightest-stars-tonight",
+                    "format": 1,
+                    "help": "none",
+                    "index": 0,
+                    "minutes": 45,
+                    "mode": "naked",
+                    "seen": [],
+                    "startedAt": "2026-10-14T19:40:00.000Z",
+                    "steps": [
+                      {
+                        "alt": 61.2,
+                        "az": 288.4,
+                        "dec": 38.7837,
+                        "id": "star-hip-91262",
+                        "name": "Véga",
+                        "ra": 18.6156,
+                        "targetId": "star-hip-91262",
+                        "texts": ["brightest-stars-tonight.lead-first"],
+                        "type": "brightStar"
+                      }
+                    ],
+                    "subtitleKey": "brightest-stars-tonight.subtitle",
+                    "titleKey": "brightest-stars-tonight.title"
+                  },
+                  "v": 1
+                },
+                "s": 4,
+                "t": "guided",
+                "v": 1
+              },
+              "send": "old"
+            }
+          ],
+          [
+            {
+              "kind": "found",
+              "seen": "lea",
+              "step": "1792007999000:star-hip-91262"
+            }
+          ],
+          [],
+          [
+            {
+              "kind": "found",
+              "seen": "old",
+              "step": "1792007999000:star-hip-91262"
+            }
+          ],
+          [
+            {
+              "message": {
+                "b": {
+                  "by": [
+                    {
+                      "avatar": "comet",
+                      "device": "dev-lea",
+                      "ms": 12000,
+                      "name": "Léa"
+                    },
+                    { "device": "dev-old", "ms": 19000, "name": "" }
+                  ],
+                  "step": "1792007999000:star-hip-91262",
+                  "v": 2
+                },
+                "s": 5,
+                "t": "found",
+                "v": 1
+              },
+              "send": "lea"
+            }
+          ],
+          [
+            {
+              "message": {
+                "b": {
+                  "by": {
+                    "avatar": "comet",
+                    "device": "dev-lea",
+                    "name": "Léa"
+                  },
+                  "since": 1792008020000,
+                  "step": "1792007999000:star-hip-91262",
+                  "v": 2
+                },
+                "s": 6,
+                "t": "turn",
+                "v": 1
+              },
+              "send": "lea"
+            }
+          ],
+          [],
+          [],
+          [
+            {
+              "message": {
+                "b": {
+                  "device": "dev-host",
+                  "epoch": "run-host",
+                  "name": "Soirée guidée",
+                  "role": "pilot",
+                  "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                  "version": 1
+                },
+                "s": 7,
+                "t": "hello",
+                "v": 1
+              },
+              "send": "tom"
+            },
+            {
+              "message": {
+                "b": {
+                  "evening": {
+                    "evening": "brightest-stars-tonight",
+                    "format": 1,
+                    "help": "none",
+                    "index": 0,
+                    "minutes": 45,
+                    "mode": "naked",
+                    "seen": [],
+                    "startedAt": "2026-10-14T19:40:00.000Z",
+                    "steps": [
+                      {
+                        "alt": 61.2,
+                        "az": 288.4,
+                        "dec": 38.7837,
+                        "id": "star-hip-91262",
+                        "name": "Véga",
+                        "ra": 18.6156,
+                        "targetId": "star-hip-91262",
+                        "texts": ["brightest-stars-tonight.lead-first"],
+                        "type": "brightStar"
+                      }
+                    ],
+                    "subtitleKey": "brightest-stars-tonight.subtitle",
+                    "titleKey": "brightest-stars-tonight.title"
+                  },
+                  "rule": "race",
+                  "v": 2
+                },
+                "s": 8,
+                "t": "guided",
+                "v": 1
+              },
+              "send": "tom"
+            },
+            {
+              "message": {
+                "b": {
+                  "by": {
+                    "avatar": "comet",
+                    "device": "dev-lea",
+                    "name": "Léa"
+                  },
+                  "since": 1792008020000,
+                  "step": "1792007999000:star-hip-91262",
+                  "v": 2
+                },
+                "s": 9,
+                "t": "turn",
+                "v": 1
+              },
+              "send": "tom"
+            }
+          ],
+          [
+            {
+              "message": {
+                "b": {
+                  "device": "dev-host",
+                  "epoch": "run-host",
+                  "name": "Soirée guidée",
+                  "role": "pilot",
+                  "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                  "version": 1
+                },
+                "s": 10,
+                "t": "hello",
+                "v": 1
+              },
+              "send": "lea"
+            },
+            {
+              "message": {
+                "b": {
+                  "evening": {
+                    "evening": "brightest-stars-tonight",
+                    "format": 1,
+                    "help": "none",
+                    "index": 0,
+                    "minutes": 45,
+                    "mode": "naked",
+                    "seen": [],
+                    "startedAt": "2026-10-14T19:40:00.000Z",
+                    "steps": [
+                      {
+                        "alt": 61.2,
+                        "az": 288.4,
+                        "dec": 38.7837,
+                        "id": "star-hip-91262",
+                        "name": "Véga",
+                        "ra": 18.6156,
+                        "targetId": "star-hip-91262",
+                        "texts": ["brightest-stars-tonight.lead-first"],
+                        "type": "brightStar"
+                      }
+                    ],
+                    "subtitleKey": "brightest-stars-tonight.subtitle",
+                    "titleKey": "brightest-stars-tonight.title"
+                  },
+                  "rule": "race",
+                  "v": 2
+                },
+                "s": 11,
+                "t": "guided",
+                "v": 1
+              },
+              "send": "lea"
+            },
+            {
+              "message": {
+                "b": {
+                  "by": {
+                    "avatar": "comet",
+                    "device": "dev-lea",
+                    "name": "Léa"
+                  },
+                  "since": 1792008020000,
+                  "step": "1792007999000:star-hip-91262",
+                  "v": 2
+                },
+                "s": 12,
+                "t": "turn",
+                "v": 1
+              },
+              "send": "lea"
+            }
+          ],
+          [
+            {
+              "message": {
+                "b": {
+                  "evening": {
+                    "evening": "brightest-stars-tonight",
+                    "format": 1,
+                    "help": "none",
+                    "index": 1,
+                    "minutes": 45,
+                    "mode": "naked",
+                    "seen": [0],
+                    "startedAt": "2026-10-14T19:40:00.000Z",
+                    "steps": [
+                      {
+                        "alt": 61.2,
+                        "az": 288.4,
+                        "dec": 38.7837,
+                        "id": "star-hip-91262",
+                        "name": "Véga",
+                        "ra": 18.6156,
+                        "targetId": "star-hip-91262",
+                        "texts": ["brightest-stars-tonight.lead-first"],
+                        "type": "brightStar"
+                      }
+                    ],
+                    "subtitleKey": "brightest-stars-tonight.subtitle",
+                    "titleKey": "brightest-stars-tonight.title"
+                  },
+                  "rule": "race",
+                  "v": 2
+                },
+                "s": 13,
+                "t": "guided",
+                "v": 1
+              },
+              "send": "lea"
+            },
+            {
+              "message": {
+                "b": {
+                  "evening": {
+                    "evening": "brightest-stars-tonight",
+                    "format": 1,
+                    "help": "none",
+                    "index": 1,
+                    "minutes": 45,
+                    "mode": "naked",
+                    "seen": [0],
+                    "startedAt": "2026-10-14T19:40:00.000Z",
+                    "steps": [
+                      {
+                        "alt": 61.2,
+                        "az": 288.4,
+                        "dec": 38.7837,
+                        "id": "star-hip-91262",
+                        "name": "Véga",
+                        "ra": 18.6156,
+                        "targetId": "star-hip-91262",
+                        "texts": ["brightest-stars-tonight.lead-first"],
+                        "type": "brightStar"
+                      }
+                    ],
+                    "subtitleKey": "brightest-stars-tonight.subtitle",
+                    "titleKey": "brightest-stars-tonight.title"
+                  },
+                  "v": 1
+                },
+                "s": 13,
+                "t": "guided",
+                "v": 1
+              },
+              "send": "old"
+            },
+            {
+              "message": {
+                "b": {
+                  "evening": {
+                    "evening": "brightest-stars-tonight",
+                    "format": 1,
+                    "help": "none",
+                    "index": 1,
+                    "minutes": 45,
+                    "mode": "naked",
+                    "seen": [0],
+                    "startedAt": "2026-10-14T19:40:00.000Z",
+                    "steps": [
+                      {
+                        "alt": 61.2,
+                        "az": 288.4,
+                        "dec": 38.7837,
+                        "id": "star-hip-91262",
+                        "name": "Véga",
+                        "ra": 18.6156,
+                        "targetId": "star-hip-91262",
+                        "texts": ["brightest-stars-tonight.lead-first"],
+                        "type": "brightStar"
+                      }
+                    ],
+                    "subtitleKey": "brightest-stars-tonight.subtitle",
+                    "titleKey": "brightest-stars-tonight.title"
+                  },
+                  "rule": "race",
+                  "v": 2
+                },
+                "s": 13,
+                "t": "guided",
+                "v": 1
+              },
+              "send": "tom"
+            }
+          ],
+          [
+            { "refused": "tom", "type": "turn" },
+            {
+              "message": {
+                "b": { "reason": "readOnly" },
+                "s": 14,
+                "t": "bye",
+                "v": 1
+              },
+              "send": "tom"
+            },
+            { "cut": "tom" }
+          ]
+        ],
+        "tag": "PS13f63bcf3",
+        "watching": ["lea", "old"]
+      }
+    },
+    {
+      "args": [
+        {
+          "code": "KM7Q2X",
+          "deviceId": "dev-host",
+          "epoch": "run-host",
+          "label": "Soirée visuelle au col",
+          "steps": [
+            { "connect": "a" },
+            {
+              "receive": {
+                "from": "a",
+                "message": {
+                  "b": {
+                    "device": "dev-a",
+                    "epoch": "run-v",
+                    "name": "",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1
+                  },
+                  "s": 1,
+                  "t": "hello",
+                  "v": 1
+                }
+              }
+            },
+            { "demo": { "at": 1791063000000, "device": "iPhone 16 Pro" } },
+            { "connect": "b" },
+            {
+              "receive": {
+                "from": "b",
+                "message": {
+                  "b": {
+                    "device": "dev-b",
+                    "epoch": "run-v",
+                    "name": "",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1
+                  },
+                  "s": 1,
+                  "t": "hello",
+                  "v": 1
+                }
+              }
+            },
+            {
+              "demo": {
+                "at": 1791063060000,
+                "device": "iPhone 16 Pro",
+                "real": true
+              }
+            },
+            { "connect": "c" },
+            {
+              "receive": {
+                "from": "c",
+                "message": {
+                  "b": {
+                    "device": "dev-c",
+                    "epoch": "run-v",
+                    "name": "",
+                    "role": "viewer",
+                    "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                    "version": 1
+                  },
+                  "s": 1,
+                  "t": "hello",
+                  "v": 1
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "a-host-in-the-demo-says-its-demo-time-in-its-hello-the-viewers-read-the-night-at-that-time",
+      "result": {
+        "codes": [],
+        "link": "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X",
+        "proof": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+        "steps": [
+          [],
+          [
+            {
+              "message": {
+                "b": {
+                  "device": "dev-host",
+                  "epoch": "run-host",
+                  "name": "Soirée visuelle au col",
+                  "role": "pilot",
+                  "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                  "version": 1
+                },
+                "s": 1,
+                "t": "hello",
+                "v": 1
+              },
+              "send": "a"
+            }
+          ],
+          [],
+          [],
+          [
+            {
+              "message": {
+                "b": {
+                  "demo": { "at": 1791063000000, "device": "iPhone 16 Pro" },
+                  "device": "dev-host",
+                  "epoch": "run-host",
+                  "name": "Soirée visuelle au col",
+                  "role": "pilot",
+                  "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                  "version": 1
+                },
+                "s": 2,
+                "t": "hello",
+                "v": 1
+              },
+              "send": "b"
+            }
+          ],
+          [],
+          [],
+          [
+            {
+              "message": {
+                "b": {
+                  "demo": {
+                    "at": 1791063060000,
+                    "device": "iPhone 16 Pro",
+                    "real": true
+                  },
+                  "device": "dev-host",
+                  "epoch": "run-host",
+                  "name": "Soirée visuelle au col",
+                  "role": "pilot",
+                  "space": "3f63bcf3469bed2bdf3da2520e089301947604f28c57ec9e71d4e3fb4fc5fbc1",
+                  "version": 1
+                },
+                "s": 3,
+                "t": "hello",
+                "v": 1
+              },
+              "send": "c"
+            }
+          ]
+        ],
+        "tag": "PS13f63bcf3",
+        "watching": ["a", "b", "c"]
       }
     }
   ],

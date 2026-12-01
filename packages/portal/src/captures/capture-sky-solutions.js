@@ -290,10 +290,19 @@ export async function createCaptureSkySolutionService({
       return { skySolution: resource(stored, capture) };
     },
 
-    /** Deletes the solution of an image (`imageId`, the main one otherwise), or 404. */
+    /**
+     * Deletes the solution of an image (`imageId`, the main one otherwise),
+     * or 404. An inherited solution is the row of the image it was solved
+     * on: deleting it deletes that row, so every image of that size loses
+     * it — there is one solution of those pixels, not one per rendering.
+     */
     async remove({ tenantId, captureId, imageId = null }) {
       const { capture, image } = await imageOf(tenantId, captureId, imageId);
-      if (!(await store.remove(tenantId, capture.id, image.id)))
+      const stored = await store.forImage(tenantId, capture.id, image.id);
+      if (
+        !stored ||
+        !(await store.remove(tenantId, capture.id, stored.solvedImageId))
+      )
         throw solutionNotFound();
       return { deleted: true, imageId: image.id };
     },

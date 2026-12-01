@@ -29,6 +29,45 @@ export {
 
 const MEDIA_ROOT = "/api/v1/gallery";
 
+/**
+ * The version a public file's address carries (`v`, the first 12 hex of
+ * the image's SHA-256): the derived files of one image never change, so an
+ * address that names them is served immutable and kept by the browser and
+ * the edge (`gallery/[captureId]/media/route.js`); another image is another
+ * address. Empty when the digest is unknown (the address is then served
+ * `no-cache`, as before).
+ */
+export const mediaVersion = (sha256) =>
+  /^[0-9a-f]{64}$/.test(String(sha256 ?? ""))
+    ? String(sha256).slice(0, 12)
+    : "";
+
+/**
+ * The pixel size of a file once drawn turned by `orientation` quarter turns
+ * (clockwise degrees): a quarter turn swaps the sides. `null` stays `null`.
+ */
+export function turnedSize(size, orientation = 0) {
+  if (!size) return size ?? null;
+  return orientation === 90 || orientation === 270
+    ? { width: size.height, height: size.width }
+    : size;
+}
+
+/** `?query` (or `&`-joined) with the version appended when there is one. */
+const versioned = (base, query, sha256, orientation = 0) => {
+  const version = mediaVersion(sha256);
+  // A turned capture is another address (`o`, the quarter turns): the
+  // immutable copy of the same digest before the turn is never shown again.
+  const parts = [
+    query,
+    version ? `v=${version}` : "",
+    version && [90, 180, 270].includes(Number(orientation))
+      ? `o=${Number(orientation)}`
+      : "",
+  ].filter(Boolean);
+  return parts.length ? `${base}?${parts.join("&")}` : base;
+};
+
 // The generic tags (`generic-tags.js`, the one vocabulary of the web and the
 // phone): derived from the object type of the capture's first target, never a
 // free word; a capture without a catalogue target is « Grand champ ». The
@@ -172,8 +211,18 @@ export function publicGalleryItem({
     }),
     signature: textOrNull(row.publicName),
     media: {
-      image: `${MEDIA_ROOT}/${encodeURIComponent(id)}/media`,
-      thumbnail: `${MEDIA_ROOT}/${encodeURIComponent(id)}/media?variant=thumbnail`,
+      image: versioned(
+        `${MEDIA_ROOT}/${encodeURIComponent(id)}/media`,
+        "",
+        row.sha256,
+        row.orientation,
+      ),
+      thumbnail: versioned(
+        `${MEDIA_ROOT}/${encodeURIComponent(id)}/media`,
+        "variant=thumbnail",
+        row.sha256,
+        row.orientation,
+      ),
     },
   };
 }
@@ -233,23 +282,29 @@ export function publicEquipment(equipment = []) {
  * files (`?imageId=` of the media route; `variant=thumbnail` is the size)
  * and its pixel size, nothing else (no name, no source, no date).
  */
-export function publicVariant(captureId, image) {
+export function publicVariant(captureId, image, orientation = 0) {
   const base = `${MEDIA_ROOT}/${encodeURIComponent(String(captureId))}/media`;
   const query = `imageId=${encodeURIComponent(String(image.id))}`;
   const width = Number(image.width);
   const height = Number(image.height);
+  const turn = Number(orientation);
   return {
     id: String(image.id),
     media: {
-      image: `${base}?${query}`,
-      thumbnail: `${base}?variant=thumbnail&${query}`,
+      image: versioned(base, query, image.sha256, orientation),
+      thumbnail: versioned(
+        base,
+        `variant=thumbnail&${query}`,
+        image.sha256,
+        orientation,
+      ),
     },
     image:
       Number.isInteger(width) &&
       width > 0 &&
       Number.isInteger(height) &&
       height > 0
-        ? { width, height }
+        ? turnedSize({ width, height }, turn)
         : null,
     // Its owner's names — the name in the band under the image, and the
     // description.
@@ -261,12 +316,17 @@ export function publicVariant(captureId, image) {
  * One milestone of a public capture's progression as a visitor reads it: its
  * frames, its pixel size and its two files (`?imageId=` of the media route).
  */
-export function publicProgressionStep(captureId, step) {
+export function publicProgressionStep(captureId, step, orientation = 0) {
   const base = `${MEDIA_ROOT}/${encodeURIComponent(String(captureId))}/media`;
   const query = `imageId=${encodeURIComponent(String(step.id))}`;
   return galleryProgressionStep(step, {
-    image: `${base}?${query}`,
-    thumbnail: `${base}?variant=thumbnail&${query}`,
+    image: versioned(base, query, step.sha256, orientation),
+    thumbnail: versioned(
+      base,
+      `variant=thumbnail&${query}`,
+      step.sha256,
+      orientation,
+    ),
   });
 }
 
@@ -373,8 +433,13 @@ export function publicGalleryCapture({
       width > 0 &&
       Number.isInteger(height) &&
       height > 0
-        ? { width, height }
+        ? turnedSize({ width, height }, Number(row.orientation))
         : null,
+    // The quarter turns the images are shown with (the viewer turns the
+    // sky annotations the same way); absent while the capture is not turned.
+    ...([90, 180, 270].includes(Number(row.orientation))
+      ? { orientation: Number(row.orientation) }
+      : {}),
     // The main image's names (the first image of the page).
     ...(mainImage
       ? { mainImage: { id: String(mainImage.id), ...imageNames(mainImage) } }

@@ -29,7 +29,6 @@
     "sample:verify": "node scripts/sample-data/verify.mjs",
     "import:solar-system-images": "node scripts/import-solar-system-images.mjs",
     "export:static-data": "node scripts/export-static-data.mjs",
-    "install:hyg-catalog": "node scripts/install-hyg-catalog.mjs",
     "deploy:release": "node scripts/deploy-release.mjs --app portal-oss"
   },
   "devDependencies": {

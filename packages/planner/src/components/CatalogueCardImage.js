@@ -26,6 +26,9 @@ export function CatalogueCardImage({
   // The credit's longer words, in its tooltip (a constellation's drawing:
   // « Stellarium » on the picture, its author and licence on hover).
   creditTitle = null,
+  // ALREADY-CAPTURED-FILTER-01: the bookmark of a target already done, in
+  // the corner of the picture.
+  mark = null,
 }) {
   const [failedUrl, setFailedUrl] = useState(null);
   const failed = failedUrl === image.url;
@@ -39,6 +42,7 @@ export function CatalogueCardImage({
         <span className="planner-target-catalogue-image object-pictogram-frame">
           <ObjectPictogram target={target} size="73%" locale={locale} />
         </span>
+        {mark}
       </span>
     );
   return (
@@ -100,6 +104,7 @@ export function CatalogueCardImage({
           {eyepiece ? eyepieceViewCaption(locale) : image.credit}
         </span>
       )}
+      {mark}
     </span>
   );
 }

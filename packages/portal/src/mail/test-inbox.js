@@ -183,12 +183,24 @@ export function testInboxNameInstant(name) {
   return match ? `${match[1]}:${match[2]}:${match[3]}.${match[4]}` : null;
 }
 
-/** The sign-in code of a message: the one the service gave, else six digits of the text. */
+/**
+ * The sign-in code of a message: the one the service gave, else six digits of
+ * the text, written together (« 149617 ») or in two groups of three with a
+ * space between them (« 149 617 », as the deletion e-mail writes it).
+ */
 export function extractCode({ meta, text: body }) {
-  if (typeof meta?.code === "string" && /^[0-9]{4,10}$/.test(meta.code))
-    return meta.code;
-  const found = /(?<![0-9])[0-9]{6}(?![0-9])/.exec(String(body || ""));
-  return found ? found[0] : null;
+  const given =
+    typeof meta?.code === "string"
+      ? meta.code.replace(/[ \u00a0\u202f]/g, "")
+      : "";
+  if (/^[0-9]{4,10}$/.test(given)) return given;
+  const text = String(body || "");
+  const found = /(?<![0-9])[0-9]{6}(?![0-9])/.exec(text);
+  if (found) return found[0];
+  const grouped = /(?<![0-9])([0-9]{3})[ \u00a0\u202f]([0-9]{3})(?![0-9])/.exec(
+    text,
+  );
+  return grouped ? `${grouped[1]}${grouped[2]}` : null;
 }
 
 const MESSAGE_FILE = /^\d{4}-\d{2}-\d{2}T[0-9-]+Z__.+\.json$/;
@@ -244,10 +256,13 @@ export function withTestInbox(
       const id = randomUUID();
       const name = testInboxFileName({ sentAt, address, id });
       const part = join(directory, `.${name}.part`);
+      // A blind copy of a message to the test domain is kept in the file,
+      // never handed to the real sender: nothing of a test leaves.
       const record = {
         id,
         sentAt,
         to: address,
+        ...(message.bcc ? { bcc: String(message.bcc) } : {}),
         subject: message.subject,
         text: message.text,
         code: extractCode(message),

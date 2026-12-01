@@ -1,5 +1,6 @@
 "use client";
 
+import { message } from "portal/i18n.js";
 import { targetImageVariant } from "portal/target-image-variants.js";
 import { useState } from "react";
 import { ObjectPictogram } from "portal/components/ObjectPictogram.js";
@@ -30,6 +31,9 @@ export function TargetVisual({
   // once by the list, not inside every thumbnail.
   caption = true,
 }) {
+  // The page's language for the simulation's words: not every caller passes
+  // `locale` to this thumbnail.
+  const { locale: eyepieceLocale } = useEyepieceSetting();
   const {
     url: image,
     credit,
@@ -37,14 +41,12 @@ export function TargetVisual({
   } = targetImageVariant(target, {
     visualMode,
     fallback: previewUrl,
+    reducedNote: message(eyepieceLocale, "targetImageReducedNote"),
   });
   const [failed, setFailed] = useState(false);
   // In visual mode, the eyepiece view in a disc inside the same square,
   // said as a simulation; today's image without a setting.
   const eyepiece = useEyepieceView(target, { visualMode, imageSource: source });
-  // The page's language for the simulation's words: not every caller passes
-  // `locale` to this thumbnail.
-  const { locale: eyepieceLocale } = useEyepieceSetting();
   const media = (
     <img
       src={image}

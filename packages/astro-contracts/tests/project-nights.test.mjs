@@ -137,7 +137,8 @@ test("the refusals name the capability, the night or the plan", () => {
     error: { code: "multi_night_not_active", message: "…" },
     capability: "planner.mosaic",
   });
-  // The integrations of a plan keep their own right (integration.schema.json).
+  // An older service named the progression for the integrations of a plan
+  // (integration.schema.json): still readable.
   assertValid(project, {
     error: { code: "multi_night_not_active", message: "…" },
     capability: "analysis.progression",

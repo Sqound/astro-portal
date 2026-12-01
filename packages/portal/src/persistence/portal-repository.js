@@ -1,19 +1,12 @@
 import { createDatabaseDriver } from "./database.js";
+import {
+  createGalleryRepository,
+  defaultGalleryId,
+} from "./gallery-repository.js";
 import { applyMigrations } from "./migration-runner.js";
-import { generateRandomToken } from "./random-token.js";
+import { PortalRepositoryError } from "./portal-repository-error.js";
 
-const now = () => new Date().toISOString();
-
-/** A package-level error that route adapters map to the v1 error envelope. */
-export class PortalRepositoryError extends Error {
-  constructor(code, message, { status = 400, ...details } = {}) {
-    super(message);
-    this.name = "PortalRepositoryError";
-    this.code = code;
-    this.status = status;
-    Object.assign(this, details);
-  }
-}
+export { PortalRepositoryError };
 
 /** Who may see the private gallery of a space: the core's two modes. */
 export const PORTAL_MODES = Object.freeze(["none", "link"]);
@@ -37,27 +30,15 @@ function nameValue(value, max, label) {
   return value;
 }
 
-function toPortal(row) {
-  return {
-    token: row.portal_token ?? null,
-    mode: row.portal_mode,
-    publicName: row.public_name ?? null,
-    portalName: row.portal_name ?? null,
-    publicNameRefusedAt: row.public_name_refused_at ?? null,
-    portalNameRefusedAt: row.portal_name_refused_at ?? null,
-  };
-}
-
-const PORTAL_COLUMNS =
-  "id, portal_token, portal_mode, public_name, portal_name, public_name_refused_at, portal_name_refused_at";
-
 /**
- * The private gallery of a space (« Galerie privée » on screen; `portal`
- * in the names of the code and of the routes) — its random address, who
- * may see it, the two names, the equipment option of the space. Dual
- * SQLite/PostgreSQL, every read and write bounded by the space
- * (`tenant_id`), except the read by token, which is how a visitor reaches a
- * space. It applies no rule of who may do what: the routes do.
+ * The private gallery of a space as it was before there were several (« Galerie
+ * privée » on screen; `portal` in the names of the code and of the routes):
+ * its **default gallery** (« Toutes mes captures », `gallery-repository.js`)
+ * — its random address, who may see it, its name — beside the space's public
+ * name and equipment option. Dual SQLite/PostgreSQL, every read and write
+ * bounded by the space (`tenant_id`), except the read by token, which is how
+ * a visitor reaches a space. It applies no rule of who may do what: the
+ * routes do. The other galleries of a space are `gallery-repository.js`'s.
  */
 export async function createPortalRepository({
   databasePath,
@@ -68,14 +49,25 @@ export async function createPortalRepository({
   const ownsDriver = !driver;
   const db = driver || createDatabaseDriver({ databasePath, databaseUrl });
   await applyMigrations(db, dialect);
+  const galleries = await createGalleryRepository({ driver: db, dialect });
 
-  const portalRow = async (executor, tenantId) =>
+  const names = async (tenantId) =>
     (
-      await executor.query(
-        `SELECT ${PORTAL_COLUMNS} FROM organizations WHERE id = ?`,
+      await db.query(
+        "SELECT public_name, public_name_refused_at FROM organizations WHERE id = ?",
         [tenantId],
       )
     ).rows[0] || null;
+
+  /** The default gallery and the space's names, as before. */
+  const toPortal = (gallery, space) => ({
+    token: gallery.token ?? null,
+    mode: gallery.mode,
+    publicName: space?.public_name ?? null,
+    portalName: gallery.name ?? null,
+    publicNameRefusedAt: space?.public_name_refused_at ?? null,
+    portalNameRefusedAt: gallery.nameRefusedAt ?? null,
+  });
 
   return {
     async close() {
@@ -89,24 +81,18 @@ export async function createPortalRepository({
      * once keep the same one.
      */
     async getPortal(tenantId) {
-      const row = await portalRow(db, tenantId);
-      if (!row) return null;
-      if (row.portal_token) return toPortal(row);
-      await db.run(
-        "UPDATE organizations SET portal_token = ? WHERE id = ? AND portal_token IS NULL",
-        [generateRandomToken(), tenantId],
-      );
-      return toPortal(await portalRow(db, tenantId));
+      const gallery = await galleries.ensureDefault(tenantId);
+      if (!gallery) return null;
+      return toPortal(gallery, await names(tenantId));
     },
 
     /** « Générer une nouvelle adresse »: the former one stops at once. */
     async regenerateToken(tenantId) {
-      const token = generateRandomToken();
-      const result = await db.run(
-        "UPDATE organizations SET portal_token = ? WHERE id = ?",
-        [token, tenantId],
+      if (!(await galleries.ensureDefault(tenantId))) return null;
+      return await galleries.regenerateToken(
+        tenantId,
+        defaultGalleryId(tenantId),
       );
-      return result.rowCount === 1 ? token : null;
     },
 
     /**
@@ -116,11 +102,12 @@ export async function createPortalRepository({
     async setMode(tenantId, mode, { extraModes = [] } = {}) {
       if (![...PORTAL_MODES, ...extraModes].includes(mode))
         throw invalid(`Unknown gallery mode: ${String(mode)}.`);
-      const result = await db.run(
-        "UPDATE organizations SET portal_mode = ? WHERE id = ?",
-        [mode, tenantId],
+      return Boolean(
+        await galleries.update(tenantId, defaultGalleryId(tenantId), {
+          mode,
+          extraModes,
+        }),
       );
-      return result.rowCount === 1;
     },
 
     /**
@@ -129,46 +116,39 @@ export async function createPortalRepository({
      * empties it. Saving a name clears the time the team refused that one.
      */
     async setNames(tenantId, { publicName, portalName } = {}) {
-      const columns = {};
-      if (publicName !== undefined) {
-        columns.public_name = nameValue(
-          publicName,
-          PUBLIC_NAME_MAX,
-          "The public name",
+      const publicValue =
+        publicName === undefined
+          ? undefined
+          : nameValue(publicName, PUBLIC_NAME_MAX, "The public name");
+      const portalValue =
+        portalName === undefined
+          ? undefined
+          : nameValue(portalName, PORTAL_NAME_MAX, "The gallery's name");
+      if (!(await names(tenantId))) return false;
+      if (publicValue !== undefined)
+        await db.run(
+          "UPDATE organizations SET public_name = ?, public_name_refused_at = NULL WHERE id = ?",
+          [publicValue, tenantId],
         );
-        columns.public_name_refused_at = null;
-      }
-      if (portalName !== undefined) {
-        columns.portal_name = nameValue(
-          portalName,
-          PORTAL_NAME_MAX,
-          "The gallery's name",
-        );
-        columns.portal_name_refused_at = null;
-      }
-      const names = Object.keys(columns);
-      if (!names.length) return Boolean(await portalRow(db, tenantId));
-      const result = await db.run(
-        `UPDATE organizations SET ${names.map((name) => `${name} = ?`).join(", ")} WHERE id = ?`,
-        [...names.map((name) => columns[name]), tenantId],
-      );
-      return result.rowCount === 1;
+      if (portalValue !== undefined)
+        await galleries.update(tenantId, defaultGalleryId(tenantId), {
+          name: portalValue,
+        });
+      return true;
     },
 
     /**
      * The space a private gallery's address leads to, `null` when no space
-     * holds it. Its mode is returned as stored: whether this visitor may
-     * see the gallery is the route's decision.
+     * holds it as its default gallery's. Its mode is returned as stored:
+     * whether this visitor may see the gallery is the route's decision.
      */
     async spaceByPortalToken(token) {
-      if (typeof token !== "string" || !token) return null;
-      const row = (
-        await db.query(
-          `SELECT ${PORTAL_COLUMNS} FROM organizations WHERE portal_token = ?`,
-          [token],
-        )
-      ).rows[0];
-      return row ? { tenantId: row.id, ...toPortal(row) } : null;
+      const gallery = await galleries.byToken(token);
+      if (!gallery?.isDefault) return null;
+      return {
+        tenantId: gallery.tenantId,
+        ...toPortal(gallery, await names(gallery.tenantId)),
+      };
     },
 
     /** « Masquer le matériel par défaut » of the space. */

@@ -1,10 +1,16 @@
 "use client";
+import { useState } from "react";
 import { PlaceMap } from "./PlannerPlaceDialog.js";
 import { PlannerHorizonEditor } from "./PlannerHorizonEditor.js";
 import { WebDialog } from "../dialog/WebDialog.js";
 import { message } from "../../i18n.js";
 import { plannerFlowMessage as flow } from "../../planner/flow-messages.js";
-import { horizonMaskHasProfile } from "../../planner/horizon-mask.js";
+import {
+  horizonMaskHasProfile,
+  placeHorizons,
+} from "../../planner/horizon-mask.js";
+import { shownHorizon } from "../../planner/place-horizon-edits.js";
+import { PlaceHorizonSelector } from "./PlaceHorizonSelector.js";
 import { placeCoordinates } from "../../planner/state.js";
 import { timeZoneShownName } from "../../planner/place-time-zone.js";
 
@@ -36,6 +42,10 @@ export function placeDetailsCoordinatesLine(place) {
  * the button when the feature is held back. One line when it fits, stacked
  * under 600 px with the strongest first.
  *
+ * A place with several horizons shows the selector « Combiné · Balcon ·
+ * Jardin » under that line (planche L): it opens on `horizonId` (the plan's
+ * horizon) or, without one, on « Combiné », and changes only what is drawn.
+ *
  * `lightMap`: `null` (no button) or
  * `{ access, label, subtitle, icon, onOpen }`, drawn by the planner
  * (`TonightPage`) which knows the words and the right: `access` is `open`
@@ -47,12 +57,19 @@ export function PlannerPlaceDetails({
   onEdit,
   onClose,
   lightMap = null,
+  horizonId = null,
 }) {
+  const [shownId, setShownId] = useState(horizonId);
+  const shown = shownHorizon(place, shownId);
   const name = place.name || place.locality || "";
   const locality =
     place.locality && place.locality !== name ? place.locality : "";
   const coordinates = placeDetailsCoordinatesLine(place);
-  const drawn = horizonMaskHasProfile(place.horizonMask);
+  // Something drawn: the mask shown, or one of the place's horizons (two
+  // horizons whose obstacles stand apart combine into a flat mask).
+  const drawn =
+    horizonMaskHasProfile(shown.mask) ||
+    placeHorizons(place).some((horizon) => horizonMaskHasProfile(horizon.mask));
   return (
     <WebDialog
       className="planner-place-dialog tonight-place-details"
@@ -127,9 +144,17 @@ export function PlannerPlaceDetails({
             <p className="tonight-muted">
               {message(locale, "horizonMapHelpLine")}
             </p>
+            <PlaceHorizonSelector
+              locale={locale}
+              place={place}
+              mode="view"
+              selectedId={shownId}
+              onChange={setShownId}
+            />
             <PlannerHorizonEditor
               locale={locale}
-              mask={place.horizonMask}
+              mask={shown.mask}
+              ghostMasks={shown.ghosts}
               readOnly
             />
           </section>

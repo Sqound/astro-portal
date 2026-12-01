@@ -12,6 +12,7 @@
   "response": {
     "body": {
       "capture": {
+        "attachments": [],
         "byteSize": 100,
         "checks": {
           "automatic": null,
@@ -159,6 +160,7 @@
             "value": null
           }
         },
+        "orientation": 0,
         "originalName": "ic1396.jpg",
         "planId": null,
         "preview": false,

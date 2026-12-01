@@ -12,7 +12,7 @@ volontairement pas celui des prises de vue (voir
   (CC BY 4.0), pour les enregistrements comme pour les images. Le code du dépôt est
   sous AGPL-3.0 ; une licence de logiciel ne convient pas à des images et à des
   journaux.
-- **Attribution** : « PlanAstro » (le produit, jamais le nom d’une
+- **Attribution** : « OmnAstro » (le produit, jamais le nom d’une
   personne).
 - Outils : `scripts/sample-data/export.mjs`, `verify.mjs` et `install.mjs`
   (scripts npm `sample:export`, `sample:verify`, `sample:install`). ESM, sans
@@ -271,7 +271,7 @@ prose ni les images. En toute honnêteté :
 - **Les valeurs mesurées sur le ciel restent** (statistiques de guidage et de
   seeing, températures, remarques sur la météo). Elles n’en disent guère plus
   qu’une prévision météo pour une région.
-- **Le même instrument** : l’attribution « PlanAstro » et le nom de
+- **Le même instrument** : l’attribution « OmnAstro » et le nom de
   l’instrument sont publics par choix.
 
 ## Pour les mainteneurs : publier le pack
@@ -290,7 +290,7 @@ surchargeable avec `--manifest-url`). Le site doit servir à cette adresse le
   "sizeBytes": 123456789,
   "sha256": "<64 chiffres hexadécimaux, tels que produits>",
   "license": { "id": "CC-BY-4.0", "name": "…", "url": "…" },
-  "attribution": "PlanAstro",
+  "attribution": "OmnAstro",
   "files": [ … ]
 }
 ```

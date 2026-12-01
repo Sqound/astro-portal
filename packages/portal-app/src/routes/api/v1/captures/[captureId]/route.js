@@ -61,7 +61,9 @@ export async function GET(request, { params }) {
  *
  * A device also writes `{ qualityPrivate: boolean }` and
  * `{ qualityPublic: boolean }`, the owner's two switches « Afficher la
- * qualité en privé » / « … en public » (one per request, like the tags).
+ * qualité en privé » / « … en public » (one per request, like the tags),
+ * and `{ orientation: 0 | 90 | 180 | 270 }`, the quarter turns of the whole
+ * capture (a display instruction; the original is never turned).
  *
  * A device also writes the tags and, in `metadata`, the fields of
  * `deviceMetadataField` (not the capture's session). The request carries
@@ -99,7 +101,8 @@ export async function PATCH(request, { params }) {
     keys.includes("proposed") ||
     keys.includes("tags") ||
     keys.includes("qualityPrivate") ||
-    keys.includes("qualityPublic");
+    keys.includes("qualityPublic") ||
+    keys.includes("orientation");
   const allowed = access.device
     ? [
         "stage",
@@ -108,6 +111,7 @@ export async function PATCH(request, { params }) {
         "tags",
         "qualityPrivate",
         "qualityPublic",
+        "orientation",
       ]
     : [
         "stage",
@@ -116,6 +120,7 @@ export async function PATCH(request, { params }) {
         "tags",
         "qualityPrivate",
         "qualityPublic",
+        "orientation",
       ];
   if (
     !keys.length ||
@@ -125,8 +130,8 @@ export async function PATCH(request, { params }) {
     return v1Error(null, {
       code: "invalid_request",
       message: access.device
-        ? "Send stage, { tags }, { qualityPrivate }, { qualityPublic }, { metadata } or { proposed }."
-        : "Send stage and/or visibility, or { tags }, { qualityPrivate }, { qualityPublic } or { metadata }.",
+        ? "Send stage, { tags }, { qualityPrivate }, { qualityPublic }, { orientation }, { metadata } or { proposed }."
+        : "Send stage and/or visibility, or { tags }, { qualityPrivate }, { qualityPublic }, { orientation } or { metadata }.",
       status: 400,
     });
   const match = ifMatchOf(request);
@@ -158,7 +163,8 @@ export async function PATCH(request, { params }) {
     if (
       keys[0] === "tags" ||
       keys[0] === "qualityPrivate" ||
-      keys[0] === "qualityPublic"
+      keys[0] === "qualityPublic" ||
+      keys[0] === "orientation"
     )
       return v1Json({
         capture: await service.update({

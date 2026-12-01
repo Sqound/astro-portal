@@ -17,9 +17,12 @@ import {
   multiNightNextWorkableDate,
   multiNightNightLine,
   multiNightPercent,
+  multiNightPlaceDiffers,
   multiNightSeasonEndCause,
   projectDateAfter,
 } from "./model.js";
+import { planHorizonShownName } from "portal/planner/place-horizon-edits.js";
+import { horizonNameText } from "portal/components/planner/PlaceHorizonSelector.js";
 import {
   multiNightUnplacedText,
   useMultiNightAllocation,
@@ -120,8 +123,14 @@ function SessionRow({ host, row, plan }) {
             {multiNightLineDate(locale, night.date)}
           </span>
           <span className="multi-night-night-line">
-            <strong>{choose(locale, "outcome", night.state)}</strong>
-            {parts.map((part) => ` · ${part}`).join("")}
+            {night.unread ? (
+              parts.join(" · ")
+            ) : (
+              <>
+                <strong>{choose(locale, "outcome", night.state)}</strong>
+                {parts.map((part) => ` · ${part}`).join("")}
+              </>
+            )}
           </span>
           <span className="multi-night-chevron" aria-hidden="true">
             ›
@@ -193,6 +202,16 @@ export function MultiNightDetail({ host, view, season, target, data = null }) {
     [target, project.equipment],
   );
   const maskOn = normaliseHorizonMask(project.place?.horizonMask).enabled;
+  // « Horizon : Balcon » under the place, when that place has several
+  // horizons (planche J). The project's copy keeps no id: its place of the
+  // library is the one at the same position.
+  const library = (host.knownLocations || []).find(
+    (place) => !multiNightPlaceDiffers(place, project),
+  );
+  const horizonName = planHorizonShownName(
+    library ? { ...project.place, id: library.id } : project.place,
+    host.knownLocations || [],
+  );
   const nights = progress.nights;
   // One read of the plan gives the nights with their state ("À venir" /
   // "Sessions faites"), the integrations and whether every session is done.
@@ -303,6 +322,17 @@ export function MultiNightDetail({ host, view, season, target, data = null }) {
             {maskOn
               ? say(locale, "placeWithMask", { place: project.place?.name })
               : project.place?.name}
+            {horizonName ? (
+              <small
+                className="multi-night-place-horizon"
+                data-testid="multi-night-place-horizon"
+              >
+                {message(locale, "planHorizonLine").replace(
+                  "{name}",
+                  horizonNameText(locale, horizonName),
+                )}
+              </small>
+            ) : null}
           </dd>
         </div>
       </dl>

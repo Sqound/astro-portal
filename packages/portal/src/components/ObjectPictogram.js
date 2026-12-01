@@ -1,6 +1,7 @@
 "use client";
 
 import { taxonomyLabel } from "astro-core/catalog-taxonomy.js";
+import { message } from "../i18n.js";
 import { targetImageVariant } from "../target-image-variants.js";
 import { useState } from "react";
 import {
@@ -289,6 +290,7 @@ export function TargetTile({
   const { url, credit } = targetImageVariant(target, {
     visualMode,
     fallback: previewUrl,
+    reducedNote: message(locale, "targetImageReducedNote"),
   });
   const [failed, setFailed] = useState(false);
   const classes = `object-pictogram-frame ${className}`.trim();

@@ -14,6 +14,11 @@ import { warmUpHeader } from "../../dist/server/startup-warm-up.js";
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const slowFirstReadMs = Number(process.env.WARM_UP_SLOW_FIRST_READ_MS || 0);
 const packPreparingMs = Number(process.env.WARM_UP_PACK_PREPARING_MS || 0);
+// The target index's route: WARM_UP_TARGET_INDEX_MS before it answers (a pool
+// being read), or, with WARM_UP_TARGET_INDEX_FAIL=1, a connection cut without
+// an answer (a route that crashed).
+const targetIndexMs = Number(process.env.WARM_UP_TARGET_INDEX_MS || 0);
+const targetIndexFails = process.env.WARM_UP_TARGET_INDEX_FAIL === "1";
 const startedAt = Date.now();
 let plannerReads = 0;
 const pause = (milliseconds) =>
@@ -40,6 +45,13 @@ await startPortalServer({
       );
       if (path === "/api/planner-targets" && (plannerReads += 1) === 1)
         await pause(slowFirstReadMs);
+      if (path === "/api/v1/target-index") {
+        if (targetIndexFails) {
+          request.socket.destroy();
+          return;
+        }
+        await pause(targetIndexMs);
+      }
       // A pack still being computed: `503` + `Retry-After`, as the route does.
       if (
         path === "/api/v1/offline-pack" &&

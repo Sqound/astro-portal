@@ -1,10 +1,8 @@
 /**
  * A cutout of a HiPS survey cut by the portal itself from the survey's
  * tiles: the gnomonic (TAN) projection hips2fits makes, north up and east
- * left, sampled twice per output pixel and reduced. It is the field image's
- * second recourse, when hips2fits does not answer (the CDS was unreachable
- * from the bench's network on 2026-10-29, while the ESAC mirror of the same
- * HiPS answered).
+ * left, sampled twice per output pixel and reduced. The field images and the
+ * sky cutouts are both cut with it from the portal's own tiles.
  *
  * Pure but for the tile loader the caller hands in (`loadTile(order, pix)`,
  * answering the tile's 512 x 512 RGB pixels, or `null` for a tile the
@@ -89,38 +87,75 @@ export function hipsTilePixel(order, z, phi) {
 }
 
 /**
- * The RGB pixels (`size` x `size` x 3, row by row from the top) of a TAN
- * cutout `fieldDegrees` wide centred on `raDegrees`, `decDegrees`, sampled
+ * The width, in radians of the projection plane, of a picture showing
+ * `fieldDegrees` of sky from edge to edge through its centre: `2 tan(f/2)`
+ * for the gnomonic (TAN) projection, `4 tan(f/4)` for the stereographic one
+ * (STG). hips2fits answers a `projection=STG` cutout with exactly that scale
+ * (`CDELT = 4 tan(fov/4) / width`, read from its FITS header on 2026-09-17).
+ */
+export function cutoutPlaneSpan(fieldDegrees, projection = "tan") {
+  const field = (fieldDegrees * Math.PI) / 180;
+  return projection === "stg"
+    ? 4 * Math.tan(field / 4)
+    : 2 * Math.tan(field / 2);
+}
+
+/**
+ * The RGB pixels (`size` x `size` x 3, row by row from the top) of a cutout
+ * `fieldDegrees` wide centred on `raDegrees`, `decDegrees`, sampled
  * `oversampling` times per pixel side and averaged; `null` when no tile at
  * all could be read. `parallelLoads` asks for every tile at once instead of
  * one after the other (the caller bounds its own concurrency).
+ *
+ * `projection` is `tan` (gnomonic) or `stg` (stereographic). `planeSpan` is
+ * the picture's width on the projection plane, in radians: by default the
+ * field itself, the scale the field image has always been cut at
+ * (`cutoutPlaneSpan` gives the one that shows exactly `fieldDegrees` of sky).
+ * `rotationDegrees` turns the picture: its top edge points that many degrees
+ * east of north (the position angle of a framing), never mirrored. `height`
+ * (`size` by default) makes the picture a rectangle, `size` wide: the field
+ * and the plane span are measured across its width, as hips2fits does.
  */
 export async function hipsCutout({
   raDegrees,
   decDegrees,
   fieldDegrees,
   size = 512,
+  height = size,
   oversampling = 2,
   order = cutoutOrder(fieldDegrees, size),
   loadTile,
   parallelLoads = false,
+  projection = "tan",
+  planeSpan = null,
+  rotationDegrees = 0,
 }) {
   const side = size * oversampling;
+  const rows = height * oversampling;
   const radians = Math.PI / 180;
   const ra0 = raDegrees * radians;
   const dec0 = decDegrees * radians;
   const sinDec0 = Math.sin(dec0);
   const cosDec0 = Math.cos(dec0);
-  const span = fieldDegrees * radians;
-  const tileOf = new Float64Array(side * side);
-  const offsetOf = new Int32Array(side * side);
+  const span = planeSpan ?? fieldDegrees * radians;
+  const stereographic = projection === "stg";
+  const turn = (Number(rotationDegrees) || 0) * radians;
+  const cosTurn = Math.cos(turn);
+  const sinTurn = Math.sin(turn);
+  const tileOf = new Float64Array(side * rows);
+  const offsetOf = new Int32Array(side * rows);
   const wanted = new Set();
-  for (let row = 0; row < side; row += 1) {
-    const eta = -((row + 0.5) / side - 0.5) * span;
+  for (let row = 0; row < rows; row += 1) {
+    // The picture's own axes, right and up, in units of its width.
+    const up = -((row + 0.5) / side - rows / side / 2);
     for (let column = 0; column < side; column += 1) {
-      const xi = -((column + 0.5) / side - 0.5) * span;
+      const right = (column + 0.5) / side - 0.5;
+      // North up and east left, then turned: the top edge towards the
+      // position angle, the right edge 90° further.
+      const xi = (-right * cosTurn + up * sinTurn) * span;
+      const eta = (right * sinTurn + up * cosTurn) * span;
       const rho = Math.hypot(xi, eta);
-      const c = Math.atan(rho);
+      const c = stereographic ? 2 * Math.atan(rho / 2) : Math.atan(rho);
       const sinC = Math.sin(c);
       const cosC = Math.cos(c);
       const sinDec =
@@ -143,9 +178,9 @@ export async function hipsCutout({
   } else for (const pix of wanted) tiles.set(pix, await loadTile(order, pix));
   if (![...tiles.values()].some(Boolean)) return null;
 
-  const output = new Uint8Array(size * size * 3);
+  const output = new Uint8Array(size * height * 3);
   const samples = oversampling * oversampling;
-  for (let row = 0; row < size; row += 1)
+  for (let row = 0; row < height; row += 1)
     for (let column = 0; column < size; column += 1) {
       let red = 0;
       let green = 0;

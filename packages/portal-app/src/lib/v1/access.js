@@ -1,7 +1,75 @@
-import { authEnabled, authService } from "../auth.server.js";
+import {
+  authEnabled,
+  authService,
+  isAuthenticationRefusal,
+} from "../auth.server.js";
 import { requestOrigin } from "../rate-limit.server.js";
 import { enabledServiceExtension } from "../service-extensions.js";
-import { v1Error, v1Unavailable } from "./response.js";
+import { v1CredentialUncheckable, v1Error, v1Unavailable } from "./response.js";
+
+/**
+ * The answer to a credential the service could not check.
+ * A `401` erases the application's copy of the space,
+ * so only a refusal of the credential itself (`isAuthenticationRefusal`:
+ * absent, unknown, revoked, expired, detached…) answers one. Any other
+ * error — the database did not answer in time, or anything unforeseen —
+ * answers `503` `service_starting` with `Retry-After`, and the request
+ * goes no further either way. One line of the log counts it, without the
+ * credential nor whom it names.
+ */
+function failedCheck(error, request, check, refusal) {
+  if (isAuthenticationRefusal(error)) return refusal(error);
+  logUncheckable(error, request, check);
+  return v1CredentialUncheckable();
+}
+
+const redactedRun = /[A-Za-z0-9_-]{16,}/g;
+const idLikeSegment = /^(?=.*\d)[A-Za-z0-9_.:-]{12,}$/;
+
+/** The route of a request, its identifiers left out (no query string). */
+function routeOf(request) {
+  try {
+    return new URL(request.url).pathname
+      .split("/")
+      .map((segment) => (idLikeSegment.test(segment) ? ":id" : segment))
+      .join("/")
+      .slice(0, 160);
+  } catch {
+    return null;
+  }
+}
+
+function logUncheckable(error, request, check) {
+  const reason = String(error?.message || "")
+    .replace(redactedRun, "…")
+    .slice(0, 160);
+  console.warn(
+    `[Astro Portal] warn auth.uncheckable: ${JSON.stringify({
+      check,
+      method: request?.method || null,
+      route: routeOf(request),
+      error: error?.name || typeof error,
+      code: typeof error?.code === "string" ? error.code.slice(0, 40) : null,
+      status: Number.isInteger(error?.status) ? error.status : null,
+      reason,
+    })}`,
+  );
+}
+
+/**
+ * The answer of a route that checks a web session itself (a private
+ * server's pairing and device routes) when `requireSession` throws: a
+ * refusal is the `401` `authentication_required` it always was, a failure to
+ * check it the `503` of `failedCheck`.
+ */
+export function sessionCheckFailure(error, request) {
+  return failedCheck(error, request, "session", sessionAuthenticationError);
+}
+
+/** The same for `verifyCsrf`: a refusal is `403` `csrf_invalid`. */
+export function csrfCheckFailure(error, request) {
+  return failedCheck(error, request, "csrf", csrfError);
+}
 
 function deviceAuthenticationError(error) {
   return v1Error(error, {
@@ -73,7 +141,14 @@ export async function deviceV1Access(request, { synchronize = true } = {}) {
       deviceId: device.id,
     };
   } catch (error) {
-    return { response: deviceAuthenticationError(error) };
+    return {
+      response: failedCheck(
+        error,
+        request,
+        "device",
+        deviceAuthenticationError,
+      ),
+    };
   }
 }
 
@@ -134,7 +209,14 @@ export async function anonymousDeviceV1Access(request) {
       deviceId: null,
     };
   } catch (error) {
-    return { response: deviceAuthenticationError(error) };
+    return {
+      response: failedCheck(
+        error,
+        request,
+        "anonymous-device",
+        deviceAuthenticationError,
+      ),
+    };
   }
 }
 
@@ -197,8 +279,8 @@ export async function planReadV1Access(request) {
   } catch (error) {
     return {
       response: deviceAttempt
-        ? deviceAuthenticationError(error)
-        : sessionAuthenticationError(error),
+        ? failedCheck(error, request, "device", deviceAuthenticationError)
+        : failedCheck(error, request, "session", sessionAuthenticationError),
     };
   }
 }
@@ -240,8 +322,8 @@ export async function eitherV1Access(request, { synchronize = true } = {}) {
   } catch (error) {
     return {
       response: deviceAttempt
-        ? deviceAuthenticationError(error)
-        : sessionAuthenticationError(error),
+        ? failedCheck(error, request, "device", deviceAuthenticationError)
+        : failedCheck(error, request, "session", sessionAuthenticationError),
     };
   }
 }
@@ -261,7 +343,7 @@ export async function eitherV1WriteAccess(request, options) {
     try {
       await authService().verifyCsrf(request.headers, access.session);
     } catch (error) {
-      return { response: csrfError(error) };
+      return { response: failedCheck(error, request, "csrf", csrfError) };
     }
   }
   return access;
@@ -346,13 +428,20 @@ export async function webSessionV1Access(request, { write = false } = {}) {
   try {
     session = await auth.requireSession(request.headers);
   } catch (error) {
-    return { response: sessionAuthenticationError(error) };
+    return {
+      response: failedCheck(
+        error,
+        request,
+        "session",
+        sessionAuthenticationError,
+      ),
+    };
   }
   if (write)
     try {
       await auth.verifyCsrf(request.headers, session);
     } catch (error) {
-      return { response: csrfError(error) };
+      return { response: failedCheck(error, request, "csrf", csrfError) };
     }
   return {
     session,

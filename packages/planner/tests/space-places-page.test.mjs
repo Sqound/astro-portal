@@ -78,7 +78,13 @@ test("a plan keeps its own copy of the place, without the note, the type or the 
     page.indexOf("const commitPlaceChange"),
     page.indexOf("const choosePlace"),
   );
-  assert.match(commit, /const planPlace = planCopyOfPlace\(place\);/);
+  // With ONE of its horizons: the one chosen with it, else the plan's own
+  // when the plan's place is written again (HORIZONS-04-WEB).
+  assert.match(
+    commit,
+    /const planPlace = planCopyOfPlace\(\s*place,\s*horizonId \?\?/,
+  );
+  assert.match(commit, /planHorizonRef\(before\.location\)\?\.id/);
   // The plans still to do follow the place, by the plan's copy of it: moved
   // into the night of that place, then written the place, or written it in
   // place.

@@ -168,7 +168,7 @@ test("a synthetic star field encoded by sharp is recognised as the sky", async (
   const verdict = await checkCaptureFile({ path, originalName: "field.png" });
   assert.equal(verdict.result, "sky", JSON.stringify(verdict.signals));
   assert.equal(verdict.reason, "stars_detected");
-  assert.equal(verdict.ruleVersion, "sky-check-3");
+  assert.equal(verdict.ruleVersion, "sky-check-4");
   assert.ok(!Number.isNaN(Date.parse(verdict.checkedAt)));
   assert.ok(verdict.signals.stars.starCount >= 800);
 });

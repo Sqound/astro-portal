@@ -112,6 +112,7 @@ export async function sessionDetailBody({
   sessionId,
   catalogueNights = null,
   includeReplaced = false,
+  includeWeather = false,
 }) {
   if (isSyntheticSessionId(sessionId))
     return await catalogueSessionDetail({
@@ -121,7 +122,7 @@ export async function sessionDetailBody({
     });
   const detail = await (
     await requireObservationSessionService()
-  ).get({ tenantId, sessionId, includeReplaced });
+  ).get({ tenantId, sessionId, includeReplaced, includeWeather });
   let plan = null;
   if (detail.session.planId) {
     try {

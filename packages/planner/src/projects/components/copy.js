@@ -1,3 +1,4 @@
+import { withProductName } from "portal/i18n.js";
 import { copyFor } from "portal/locales.js";
 import { NIGHTS_COPY } from "./nights-copy.js";
 // The words of the multi-night plans on the web. "Projet" is the internal name
@@ -59,7 +60,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "Un plan multi-nuits se garde dans un espace",
     visitorBody:
-      "Suivez une cible sur plusieurs nuits, avec un objectif d’heures, depuis votre espace Astro Portal : connectez-vous pour en créer un.",
+      "Suivez une cible sur plusieurs nuits, avec un objectif d’heures, depuis votre espace {productName} : connectez-vous pour en créer un.",
     signIn: "Se connecter",
     loading: "Chargement des plans multi-nuits…",
     loadFailed:
@@ -425,7 +426,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "A multi-night plan is kept in a space",
     visitorBody:
-      "Follow a target over several nights, with a goal of hours, from your Astro Portal space: sign in to create one.",
+      "Follow a target over several nights, with a goal of hours, from your {productName} space: sign in to create one.",
     signIn: "Sign in",
     loading: "Loading the multi-night plans…",
     loadFailed:
@@ -785,7 +786,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "複数夜のプランはスペースに保存されます",
     visitorBody:
-      "Astro Portalのスペースで、時間の目標を決めて1つの対象を複数夜にわたって追えます。作成するにはサインインしてください。",
+      "{productName}のスペースで、時間の目標を決めて1つの対象を複数夜にわたって追えます。作成するにはサインインしてください。",
     signIn: "サインイン",
     loading: "複数夜のプランを読み込み中…",
     loadFailed:
@@ -1139,7 +1140,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "Ein Mehrnachtplan wird in einem Bereich gespeichert",
     visitorBody:
-      "Verfolge ein Ziel über mehrere Nächte, mit einer Zielvorgabe an Stunden, in deinem Bereich in Astro Portal: Melde dich an, um einen zu erstellen.",
+      "Verfolge ein Ziel über mehrere Nächte, mit einer Zielvorgabe an Stunden, in deinem Bereich in {productName}: Melde dich an, um einen zu erstellen.",
     signIn: "Anmelden",
     loading: "Mehrnachtpläne werden geladen …",
     loadFailed:
@@ -1505,7 +1506,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "Un plan de varias noches se guarda en un espacio",
     visitorBody:
-      "Sigue un objetivo a lo largo de varias noches, con una meta de horas, desde tu espacio de Astro Portal: inicia sesión para crear uno.",
+      "Sigue un objetivo a lo largo de varias noches, con una meta de horas, desde tu espacio de {productName}: inicia sesión para crear uno.",
     signIn: "Iniciar sesión",
     loading: "Cargando los planes de varias noches…",
     loadFailed:
@@ -1876,7 +1877,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "Un piano su più notti si conserva in uno spazio",
     visitorBody:
-      "Segui un target su più notti, con un obiettivo di ore, dallo spazio Astro Portal: accedi per crearne uno.",
+      "Segui un target su più notti, con un obiettivo di ore, dallo spazio {productName}: accedi per crearne uno.",
     signIn: "Accedere",
     loading: "Caricamento dei piani su più notti…",
     loadFailed:
@@ -2246,7 +2247,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "Um plano de várias noites fica guardado em um espaço",
     visitorBody:
-      "Acompanhe um alvo ao longo de várias noites, com uma meta de horas, no seu espaço do Astro Portal: entre para criar um.",
+      "Acompanhe um alvo ao longo de várias noites, com uma meta de horas, no seu espaço do {productName}: entre para criar um.",
     signIn: "Entrar",
     loading: "Carregando os planos de várias noites…",
     loadFailed:
@@ -2607,7 +2608,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "多夜计划保存在空间中",
     visitorBody:
-      "在你的Astro Portal空间中，可跨多夜跟进一个目标，并设定拍摄时数目标：登录后即可创建。",
+      "在你的{productName}空间中，可跨多夜跟进一个目标，并设定拍摄时数目标：登录后即可创建。",
     signIn: "登录",
     loading: "正在加载多夜计划……",
     loadFailed: "无法加载多夜计划，请稍后重试。",
@@ -2943,7 +2944,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "多夜計畫儲存在空間中",
     visitorBody:
-      "在你的 Astro Portal 空間中，可跨多夜追蹤一個目標，並設定拍攝時數目標：登入後即可建立。",
+      "在你的 {productName} 空間中，可跨多夜追蹤一個目標，並設定拍攝時數目標：登入後即可建立。",
     signIn: "登入",
     loading: "正在載入多夜計畫……",
     loadFailed: "無法載入多夜計畫，請稍後再試。",
@@ -3288,7 +3289,7 @@ export const MULTI_NIGHT_COPY = {
     },
     visitorTitle: "План на несколько ночей хранится в пространстве",
     visitorBody:
-      "Следите за целью несколько ночей подряд, задав целевое время в часах, из вашего пространства Astro Portal: войдите, чтобы создать такой план.",
+      "Следите за целью несколько ночей подряд, задав целевое время в часах, из вашего пространства {productName}: войдите, чтобы создать такой план.",
     signIn: "Войти",
     loading: "Загрузка планов на несколько ночей…",
     loadFailed:
@@ -3671,13 +3672,16 @@ export function say(locale, key, values = {}) {
   const entry = multiNightCopy(locale)[key];
   if (entry && typeof entry === "object" && "other" in entry) {
     const count = Number(values.count ?? 0);
-    return fill(pluralTemplate(entry, count), values);
+    return fill(withProductName(pluralTemplate(entry, count), locale), values);
   }
-  return fill(entry, values);
+  return fill(withProductName(entry, locale), values);
 }
 
 /** One of the choices of a select (`outcome`, `forecast`, `noWindow`…). */
 export function choose(locale, key, choice, values = {}) {
   const entry = multiNightCopy(locale)[key] || {};
-  return fill(entry[choice] ?? entry.other ?? "", values);
+  return fill(
+    withProductName(entry[choice] ?? entry.other ?? "", locale),
+    values,
+  );
 }

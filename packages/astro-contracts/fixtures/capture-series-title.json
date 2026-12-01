@@ -1,0 +1,156 @@
+{
+  "cases": [
+    {
+      "args": [
+        {
+          "locale": "fr",
+          "series": {
+            "binning": 1,
+            "exposureSeconds": 30,
+            "filter": "IRCUT",
+            "frames": 429,
+            "gain": 200,
+            "totalSeconds": 12870
+          },
+          "target": "M45"
+        }
+      ],
+      "id": "m45-long-fr",
+      "result": "M45 · 429 × 30 s · 3 h 34"
+    },
+    {
+      "args": [
+        {
+          "locale": "fr",
+          "series": {
+            "binning": 1,
+            "exposureSeconds": 10,
+            "filter": "IRCUT",
+            "frames": 36,
+            "gain": 200,
+            "totalSeconds": 360
+          },
+          "target": "M45"
+        }
+      ],
+      "id": "m45-short-fr",
+      "result": "M45 · 36 × 10 s · 6 min"
+    },
+    {
+      "args": [
+        {
+          "locale": "en",
+          "series": {
+            "binning": 1,
+            "exposureSeconds": 30,
+            "filter": "IRCUT",
+            "frames": 429,
+            "gain": 200,
+            "totalSeconds": 12870
+          },
+          "target": "M45"
+        }
+      ],
+      "id": "m45-long-en",
+      "result": "M45 · 429 × 30 s · 3 h 34"
+    },
+    {
+      "args": [
+        {
+          "locale": "fr",
+          "series": {
+            "exposureSeconds": 0.5,
+            "frames": 100,
+            "totalSeconds": 50
+          },
+          "target": "M42"
+        }
+      ],
+      "id": "half-second-fr",
+      "result": "M42 · 100 × 0,5 s · 50 s"
+    },
+    {
+      "args": [
+        {
+          "locale": "ja",
+          "series": {
+            "exposureSeconds": 0.5,
+            "frames": 100,
+            "totalSeconds": 50
+          },
+          "target": "M42"
+        }
+      ],
+      "id": "half-second-ja",
+      "result": "M42 · 100 × 0.5 s · 50 s"
+    },
+    {
+      "args": [
+        {
+          "locale": "de",
+          "series": {
+            "binning": 2,
+            "exposureSeconds": 300,
+            "filter": "Ha",
+            "frames": 24,
+            "gain": 100,
+            "totalSeconds": 7200
+          },
+          "target": "NGC 7000"
+        }
+      ],
+      "id": "exact-hours",
+      "result": "NGC 7000 · 24 × 300 s · 2 h"
+    },
+    {
+      "args": [
+        {
+          "locale": "fr",
+          "series": {
+            "exposureSeconds": 60,
+            "frames": 65,
+            "totalSeconds": null
+          },
+          "target": "M31"
+        }
+      ],
+      "id": "total-from-frames",
+      "result": "M31 · 65 × 60 s · 1 h 05"
+    },
+    {
+      "args": [
+        {
+          "locale": "fr",
+          "series": {
+            "exposureSeconds": 60,
+            "frames": null,
+            "totalSeconds": null
+          },
+          "target": "M31"
+        }
+      ],
+      "id": "frames-unknown",
+      "result": "M31 · 60 s"
+    },
+    {
+      "args": [
+        {
+          "locale": "fr",
+          "series": {
+            "binning": 1,
+            "exposureSeconds": 10,
+            "filter": "IRCUT",
+            "frames": 36,
+            "gain": 200,
+            "totalSeconds": 360
+          },
+          "target": null
+        }
+      ],
+      "id": "no-target",
+      "result": "36 × 10 s · 6 min"
+    }
+  ],
+  "generatedFrom": "portal@1.0.0",
+  "module": "capture-series-title"
+}

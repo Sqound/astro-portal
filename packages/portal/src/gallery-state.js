@@ -140,3 +140,14 @@ export function publicGalleryEmptyHref(
   const captures = `/${locale}/manage/captures`;
   return signedIn ? captures : signInHrefFor(authentication, captures);
 }
+
+/**
+ * The label of the empty public gallery's button for a visitor.
+ * « Créer mon espace » only where signing in creates a space; a server that
+ * closes the creation (`spaceCreation: "closed"` in `GET /api/auth/status`,
+ * a private server) offers « Se connecter ».
+ */
+export const publicGalleryEmptyActionKey = (authentication) =>
+  authentication?.spaceCreation === "closed"
+    ? "publicGallerySignIn"
+    : "publicGalleryCreateSpace";

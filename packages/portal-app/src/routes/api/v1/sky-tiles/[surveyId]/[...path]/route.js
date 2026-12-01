@@ -91,10 +91,10 @@ async function streamedFileResponse(
  * resolved **only** through the server-side `skyBackdropSurveys` table
  * (`packages/portal/src/sky-tiles/surveys.js`) — never concatenated from the
  * request — and `[...path]` is fully validated by `parseSkyTileRequestPath`
- * before anything touches the filesystem or the network, on the same model
- * as `portal-app/routes/api/stellarium/milkyway/[...path]/route.js`'s regex allowlist.
+ * before anything touches the filesystem or the network, on the model of
+ * an anchored regex allowlist.
  *
- * No device authentication: like that Stellarium proxy, and like the tiles
+ * No device authentication: like the tiles
  * themselves, nothing served here is personal to a device or a user.
  */
 export async function GET(request, { params }) {
@@ -142,6 +142,15 @@ export async function GET(request, { params }) {
         pix: parsed.pix,
         extension: parsed.extension,
       });
+      // Every upstream root answered that it has no such tile: not a
+      // failure of this service. Never cached (`v1Json`'s `no-store`): an
+      // upstream in an outage can answer a `404` page of its own.
+      if (result.status === "absent")
+        return skyTilesError(
+          404,
+          result.code,
+          "The upstream survey has no such tile.",
+        );
       if (result.status === "unavailable")
         return skyTilesError(
           503,
@@ -150,6 +159,32 @@ export async function GET(request, { params }) {
           {
             retryAfterSeconds: result.retryAfterSeconds,
           },
+        );
+      return await streamedFileResponse(request, mirror, result, {
+        contentType: contentTypeFor(parsed.extension),
+        cacheControl: immutableCacheControl,
+        ifNoneMatch,
+      });
+    }
+
+    if (parsed.kind === "allsky") {
+      const result = await mirror.ensureAllsky({
+        survey,
+        order: parsed.order,
+        extension: parsed.extension,
+      });
+      if (result.status === "absent")
+        return skyTilesError(
+          404,
+          result.code,
+          "The upstream survey has no such whole-sky preview.",
+        );
+      if (result.status === "unavailable")
+        return skyTilesError(
+          503,
+          result.code,
+          "The sky-tile mirror could not reach the upstream survey.",
+          { retryAfterSeconds: result.retryAfterSeconds },
         );
       return await streamedFileResponse(request, mirror, result, {
         contentType: contentTypeFor(parsed.extension),

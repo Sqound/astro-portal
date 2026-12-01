@@ -44,6 +44,9 @@ export const flowMessagesJa = {
   review_zenith: "天頂付近の安全制限",
   review_meridian: "子午線付近の安全制限",
   review_cables: "架台の方位角制限",
+  review_limitZone: "架台の測定済み限界ゾーン",
+  review_limitsPending:
+    "測定済みの限界が未受信のため、天頂とケーブル範囲を適用",
   "review_wind-over-tolerance": "架台の許容を超える突風",
   "review_wind-near-tolerance": "架台の限界に近い突風",
   "review_outside-night-span": "選んだ夜の時間帯の外",
@@ -124,6 +127,7 @@ export const flowMessagesJa = {
   horizonSurveyed: "記録済み",
   horizonToSurvey: "未記録",
   horizonSurveyedOn: "{date}に記録",
+  horizonUncertain: "不確か",
   horizonSectorsLegend: "地平線のセクター",
   oldMasks: "従来のマスクを関連付ける",
   oldMasksHelp:

@@ -14,6 +14,11 @@ import {
 import { targetNightMoon } from "./target-night-moon.js";
 import { targetNightPath } from "./target-path.js";
 import { clock, fill } from "./wind-section.js";
+import {
+  magnitudeLabelKey,
+  magnitudeReading,
+  magnitudeValueText,
+} from "./magnitude-band.js";
 
 // What the dialog "Statistiques de la cible" adds to the note: the target's
 // night ("Cette nuit"), its season ("Saison") and its characteristics, from
@@ -153,14 +158,15 @@ export function factsCharacteristics(card, locale) {
       label: message(locale, "targetFactsConstellation"),
       value: String(constellation),
     });
-  const magnitude = finite(
-    target.integratedMagnitude ?? knowledge.magnitude ?? target.magnitude,
-  );
-  if (magnitude !== null)
+  const reading = magnitudeReading(target, knowledge);
+  if (reading)
     tiles.push({
       key: "magnitude",
-      label: message(locale, "plannerCatalogueMagnitude"),
-      value: decimal(magnitude, locale, 1),
+      label: message(
+        locale,
+        magnitudeLabelKey(reading, "plannerCatalogueMagnitude"),
+      ),
+      value: magnitudeValueText(reading, decimal(reading.value, locale, 1)),
     });
   const arcmin = Array.isArray(target.apparentSizeArcmin)
     ? target.apparentSizeArcmin

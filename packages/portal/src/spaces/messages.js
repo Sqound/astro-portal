@@ -1,6 +1,7 @@
 import { copyLocaleFor } from "astro-contracts/locales";
 import { languageOf } from "./link.js";
 import { fontStack } from "./email-fonts.js";
+import { withProductName } from "../i18n.js";
 
 /**
  * The message of a sign-in code: the code in the subject, the code in large digits, a
@@ -10,7 +11,8 @@ import { fontStack } from "./email-fonts.js";
  * tracking, no script.
  *
  * A code asked for on the web page (`client: "web"`) is typed on that page:
- * its sentence names Astro Portal, not the app, and it has no button to open
+ * its sentence names the portal (the name of the deployment,
+ * `ASTRO_PORTAL_PRODUCT_NAME`, « Astro Portal » without a setting), not the app, and it has no button to open
  * the app. A request without a client is the app's.
  *
  * A private server (`spaceCreation: "closed"`) creates no space for an
@@ -18,8 +20,8 @@ import { fontStack } from "./email-fonts.js";
  * portal stays closed without the code (`closedIgnore`). Everything else is
  * the same message.
  */
-const APP_NAME = "PlanAstro";
-const PORTAL_NAME = "Astro Portal";
+const APP_NAME = "OmnAstro";
+const DEFAULT_PORTAL_NAME = "Astro Portal";
 const nbsp = " ";
 
 const copy = {
@@ -27,7 +29,7 @@ const copy = {
     subject: (code) => `Votre code de connexion${nbsp}: ${code}`,
     title: "Votre code de connexion",
     intro: `Saisissez ce code dans l’application ${APP_NAME}. Il est valable 10${nbsp}minutes.`,
-    webIntro: `Saisissez ce code sur la page de connexion d’${PORTAL_NAME}. Il est valable 10${nbsp}minutes.`,
+    webIntro: `Saisissez ce code sur la page de connexion d’{productName}. Il est valable 10${nbsp}minutes.`,
     button: `Ouvrir ${APP_NAME}`,
     buttonHelp:
       "Sur votre téléphone, ce bouton ouvre l’application et vous connecte. Sur un autre appareil, il affiche seulement ce code.",
@@ -41,7 +43,7 @@ const copy = {
     subject: (code) => `Your sign-in code: ${code}`,
     title: "Your sign-in code",
     intro: `Enter this code in the ${APP_NAME} app. It is valid for 10${nbsp}minutes.`,
-    webIntro: `Enter this code on the ${PORTAL_NAME} sign-in page. It is valid for 10${nbsp}minutes.`,
+    webIntro: `Enter this code on the {productName} sign-in page. It is valid for 10${nbsp}minutes.`,
     button: `Open ${APP_NAME}`,
     buttonHelp:
       "On your phone, this button opens the app and signs you in. On another device, it only shows this code.",
@@ -55,7 +57,7 @@ const copy = {
     subject: (code) => `サインインコード：${code}`,
     title: "サインインコード",
     intro: `このコードを ${APP_NAME} アプリに入力してください。有効期間は10分です。`,
-    webIntro: `このコードを ${PORTAL_NAME} のサインインページに入力してください。有効期間は10分です。`,
+    webIntro: `このコードを {productName} のサインインページに入力してください。有効期間は10分です。`,
     button: `${APP_NAME} を開く`,
     buttonHelp:
       "スマートフォンでは、このボタンでアプリが開き、サインインします。ほかの端末では、このコードだけが表示されます。",
@@ -69,7 +71,7 @@ const copy = {
     subject: (code) => `Dein Anmeldecode: ${code}`,
     title: "Dein Anmeldecode",
     intro: `Gib diesen Code in der ${APP_NAME}-App ein. Er ist 10${nbsp}Minuten lang gültig.`,
-    webIntro: `Gib diesen Code auf der Anmeldeseite von ${PORTAL_NAME} ein. Er ist 10${nbsp}Minuten lang gültig.`,
+    webIntro: `Gib diesen Code auf der Anmeldeseite von {productName} ein. Er ist 10${nbsp}Minuten lang gültig.`,
     button: `${APP_NAME} öffnen`,
     buttonHelp:
       "Auf deinem Smartphone öffnet diese Schaltfläche die App und meldet dich an. Auf einem anderen Gerät zeigt sie nur diesen Code an.",
@@ -83,7 +85,7 @@ const copy = {
     subject: (code) => `Tu código de inicio de sesión: ${code}`,
     title: "Tu código de inicio de sesión",
     intro: `Escribe este código en la aplicación ${APP_NAME}. Es válido durante 10${nbsp}minutos.`,
-    webIntro: `Escribe este código en la página de inicio de sesión de ${PORTAL_NAME}. Es válido durante 10${nbsp}minutos.`,
+    webIntro: `Escribe este código en la página de inicio de sesión de {productName}. Es válido durante 10${nbsp}minutos.`,
     button: `Abrir ${APP_NAME}`,
     buttonHelp:
       "En tu teléfono, este botón abre la aplicación e inicia tu sesión. En otro dispositivo, solo muestra este código.",
@@ -97,7 +99,7 @@ const copy = {
     subject: (code) => `Il tuo codice di accesso: ${code}`,
     title: "Il tuo codice di accesso",
     intro: `Inserisci questo codice nell’app ${APP_NAME}. È valido per 10${nbsp}minuti.`,
-    webIntro: `Inserisci questo codice nella pagina di accesso di ${PORTAL_NAME}. È valido per 10${nbsp}minuti.`,
+    webIntro: `Inserisci questo codice nella pagina di accesso di {productName}. È valido per 10${nbsp}minuti.`,
     button: `Aprire ${APP_NAME}`,
     buttonHelp:
       "Sul telefono questo pulsante apre l’app ed effettua l’accesso. Su un altro dispositivo mostra soltanto questo codice.",
@@ -111,7 +113,7 @@ const copy = {
     subject: (code) => `Seu código de acesso: ${code}`,
     title: "Seu código de acesso",
     intro: `Digite este código no aplicativo ${APP_NAME}. Ele é válido por 10${nbsp}minutos.`,
-    webIntro: `Digite este código na página de acesso do ${PORTAL_NAME}. Ele é válido por 10${nbsp}minutos.`,
+    webIntro: `Digite este código na página de acesso do {productName}. Ele é válido por 10${nbsp}minutos.`,
     button: `Abrir ${APP_NAME}`,
     buttonHelp:
       "No celular, este botão abre o aplicativo e faz o login. Em outro dispositivo, ele apenas mostra este código.",
@@ -125,7 +127,7 @@ const copy = {
     subject: (code) => `登录验证码：${code}`,
     title: "登录验证码",
     intro: `请在${APP_NAME}应用中输入此验证码，有效期10分钟。`,
-    webIntro: `请在 ${PORTAL_NAME} 的登录页面输入此验证码，有效期10分钟。`,
+    webIntro: `请在 {productName} 的登录页面输入此验证码，有效期10分钟。`,
     button: `打开${APP_NAME}`,
     buttonHelp:
       "在手机上，点按此按钮会打开应用并自动登录。在其他设备上，只会显示此验证码。",
@@ -139,7 +141,7 @@ const copy = {
     subject: (code) => `登入驗證碼：${code}`,
     title: "登入驗證碼",
     intro: `請在 ${APP_NAME} App 中輸入此驗證碼，有效期限為 10 分鐘。`,
-    webIntro: `請在 ${PORTAL_NAME} 的登入頁面輸入此驗證碼，有效期限為 10 分鐘。`,
+    webIntro: `請在 {productName} 的登入頁面輸入此驗證碼，有效期限為 10 分鐘。`,
     button: `開啟 ${APP_NAME}`,
     buttonHelp:
       "在手機上，點選此按鈕會開啟 App 並自動登入。在其他裝置上，只會顯示此驗證碼。",
@@ -153,7 +155,7 @@ const copy = {
     subject: (code) => `Код для входа: ${code}`,
     title: "Ваш код для входа",
     intro: `Введите этот код в приложении ${APP_NAME}. Он действует 10${nbsp}минут.`,
-    webIntro: `Введите этот код на странице входа ${PORTAL_NAME}. Он действует 10${nbsp}минут.`,
+    webIntro: `Введите этот код на странице входа {productName}. Он действует 10${nbsp}минут.`,
     button: `Открыть ${APP_NAME}`,
     buttonHelp:
       "На телефоне эта кнопка открывает приложение и выполняет вход. На другом устройстве она только показывает этот код.",
@@ -191,7 +193,11 @@ export function signInMessage({
   // message names the portal, not the app, and offers no button to
   // open the app (the page of the link only shows the code).
   const web = client === "web";
-  const brand = web ? PORTAL_NAME : APP_NAME;
+  const portalName =
+    typeof productName === "string" && productName.trim()
+      ? productName.trim()
+      : DEFAULT_PORTAL_NAME;
+  const brand = web ? portalName : APP_NAME;
   const lang = languageOf(language);
   // The words of `lang`, else English, said (`copyLocaleFor`); the message
   // states the language it is written in (`contentLanguage`, `<html lang>`).
@@ -199,10 +205,15 @@ export function signInMessage({
   const own = copy[contentLanguage];
   const closedWords =
     spaceCreation === "closed" ? { ...own, ignore: own.closedIgnore } : own;
-  const words = web ? { ...closedWords, intro: own.webIntro } : closedWords;
+  const words = web
+    ? {
+        ...closedWords,
+        intro: withProductName(own.webIntro, contentLanguage, portalName),
+      }
+    : closedWords;
   const grouped = groupedCode(code);
   const host = new URL(publicUrl).host;
-  const footer = `${productName} · ${host}`;
+  const footer = `${portalName} · ${host}`;
   const text = [
     brand,
     "",
@@ -235,7 +246,7 @@ export function signInMessage({
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0a0d0b;">
 <tr><td align="center" style="padding:24px 16px;">
 <table role="presentation" cellspacing="0" cellpadding="0" style="max-width:480px;width:100%;">
-<tr><td style="padding:0 0 20px;font-size:18px;line-height:24px;font-weight:700;letter-spacing:0.02em;color:#e0a85e;">${brand}</td></tr>
+<tr><td style="padding:0 0 20px;font-size:18px;line-height:24px;font-weight:700;letter-spacing:0.02em;color:#e0a85e;">${escapeHtml(brand)}</td></tr>
 <tr><td style="padding:0 0 8px;font-size:22px;line-height:28px;font-weight:600;color:#eef0ee;">${escapeHtml(words.title)}</td></tr>
 <tr><td style="padding:0 0 20px;font-size:15px;line-height:22px;color:#eef0ee;">${escapeHtml(words.intro)}</td></tr>
 <tr><td aria-label="${escapeHtml(`${words.codeLabel} ${code.split("").join(" ")}`)}" style="padding:18px 16px;background:#151916;border:1px solid #2c342f;border-radius:16px;text-align:center;font-size:40px;line-height:48px;font-weight:700;letter-spacing:0.12em;color:#eef0ee;">${escapeHtml(grouped)}</td></tr>

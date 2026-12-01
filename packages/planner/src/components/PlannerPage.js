@@ -25,6 +25,7 @@ import {
 import {
   Fragment,
   memo,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -44,12 +45,17 @@ import {
   sentenceSeparator,
 } from "portal/i18n.js";
 import { randomUuid } from "portal/random-uuid.js";
+import { legacySkyCutoutAddress } from "portal/sky-cutout/address.js";
 import { sameShallowContentProps } from "../render-stability.js";
 import { observeStageCrumbs, scrollToStageTitle } from "../stage-crumb.js";
 import { modifierChoices } from "../equipment-labels.js";
 import { formatDeclination, formatRightAscension } from "portal/format.js";
 import { durationText, labelValue } from "portal/written-forms.js";
 import { reconcileCatalogueSnapshot } from "astro-core/planner-coordinates.js";
+import {
+  catalogueCoordinateLookupOfTargets,
+  catalogueRaRepairedPlans,
+} from "astro-core/catalogue-ra-repair.js";
 import {
   catalogueSourceCredit,
   distanceSourceCredits,
@@ -156,10 +162,16 @@ import {
   defaultHorizonMask,
   horizonCardinalDirection,
   horizonMaskPointCount,
-  horizonMaskHasProfile,
   horizonMaskStep,
   normaliseHorizonMask,
+  planHorizonRef,
 } from "portal/planner/horizon-mask.js";
+import {
+  mergedPlace,
+  repointedPlanLocation,
+} from "portal/planner/place-merge.js";
+import { planHorizonShownName } from "portal/planner/place-horizon-edits.js";
+import { horizonNameText } from "portal/components/planner/PlaceHorizonSelector.js";
 import { plannerDateAfterDays } from "portal/planner/calendar.js";
 import {
   createPlacementGesture,
@@ -210,7 +222,7 @@ import {
   spreadOverlappingItems,
 } from "../spread-targets.js";
 import { PlanOverlapNotice } from "./PlanOverlapNotice.js";
-import { targetIdsTakenOnNight } from "../night-taken-targets.js";
+import { targetPlansTakenOnNight } from "../night-taken-targets.js";
 import { nextNumberedPlanName } from "../night-plan-names.js";
 import {
   spreadDoneLine,
@@ -499,10 +511,22 @@ import {
 } from "../wind.js";
 import { SuggestFiltersDialog } from "./SuggestFiltersDialog.js";
 import {
+  countTargetValueUnknowns,
+  normalizeTargetValues,
+  targetValuesEmpty,
+} from "astro-core/target-value-filters.js";
+import {
+  targetFitFieldOf,
+  targetValueFiltersSummary,
+} from "../target-value-words.js";
+import { TargetValueCriteriaDialog } from "./TargetValueCriteria.js";
+import {
   nightPeriods,
   normalizeSuggestFilters,
+  suggestEngineOptions,
   suggestionFilteredCount,
   suggestionPeriodSpans,
+  suggestionPeriodSpansFromNow,
   suggestionTargetMatches,
 } from "../suggest-filters.js";
 import {
@@ -511,7 +535,6 @@ import {
   suggestFilterBadges,
   writeSuggestFilters,
 } from "../suggest-filters-web.js";
-import { withMaskHidden } from "../tonight-suggestions.js";
 import {
   clock as placeClock,
   fill as fillTemplate,
@@ -579,6 +602,9 @@ import {
   resolveEquipment,
   restorePlanHistoryState,
   restoredActivePlanId,
+  plannerConstraintOptions,
+  plannerMinAltitudeSteps,
+  plannerMoonSeparationSteps,
   savedPlanConstraints,
   stepPlanHistory,
   suggestedIntegration,
@@ -625,6 +651,7 @@ import {
 } from "../places-rules.js";
 import { FrameSettingsSheet } from "./FrameSettingsSheet.js";
 import {
+  HeldChip,
   LockedChip,
   OffersSession,
   PurchaseBoxDialog,
@@ -638,8 +665,22 @@ import {
 import { SuggestNightDialog } from "./SuggestNightDialog.js";
 import { suggestionDefaults } from "../suggest-dialog-model.js";
 import { suggestMessage } from "../suggest-messages.js";
-import { suggestionSpanAt } from "../suggest-span.js";
+import { plannerProposalFrom, plannerProposalSpan } from "../suggest-span.js";
+import { equipmentWithBuiltInFilters } from "../built-in-filters-preselection.js";
 import { loadSuggestionHistory } from "../suggest-history-client.js";
+import { loadSpaceCapturedKeys } from "../target-done-client.js";
+import {
+  capturedTargetKeys,
+  targetDoneIndex,
+  targetDoneQuery,
+} from "../target-done-state.js";
+import {
+  TargetDoneContext,
+  TargetDoneLegend,
+  TargetDoneMark,
+  targetDoneFilterOptions,
+  useTargetDoneState,
+} from "./TargetDoneMark.js";
 import { suggestionNoteNow } from "../suggestion-note.js";
 import { suggestNight } from "../suggest-night.js";
 import {
@@ -701,6 +742,7 @@ import {
 import { browserPlansCopy } from "../browser-plans-copy.js";
 import { carryBrowserPlans } from "../browser-plans-sync.js";
 import {
+  planContentKey,
   rebaseOnRevisions,
   revisionsOf,
   servedFormOfUntouchedPlans,
@@ -744,6 +786,7 @@ import {
 import { StatusTag } from "portal/components/status/StatusTag.js";
 import { revealSelection } from "portal/components/calendar/reveal-selection.js";
 import { requestJson } from "portal/components/sessions/portal-fetch.js";
+import { activeMeasuredZones, withMeasuredZones } from "../measured-limits.js";
 import { SyncStatusDialog } from "./SyncStatusDialog.js";
 import { PastNightDebriefDialog } from "./PastNightDebriefDialog.js";
 import {
@@ -1078,7 +1121,15 @@ function validSavedState(value, fallback = defaultState()) {
         : null,
   }));
   // An `archivedFrom` belongs to an archived plan alone.
-  const normalizedPlans = readPlans.map(planWithValidArchivedFrom);
+  // PLANS-AD-REPARATION-01: the items an older phone froze with a right
+  // ascension multiplied by 15 are read repaired, never written: a plan
+  // nobody touches goes out as it was served (`servedFormOfUntouchedPlans`).
+  // Only the right ascensions that cannot be one are read here; the others
+  // wait for the catalogue (the effect that fills the snapshots).
+  const normalizedPlans = catalogueRaRepairedPlans(
+    readPlans.map(planWithValidArchivedFrom),
+    null,
+  );
   const knownLocations = rememberedLocations([
     ...(Array.isArray(value.knownLocations) ? value.knownLocations : []),
     ...(value.schemaVersion === 2
@@ -1124,11 +1175,13 @@ function validSavedState(value, fallback = defaultState()) {
       value.equipment,
       fallback.equipment,
     ),
-    moonSeparationMinimum: clamp(
-      Number(value.moonSeparationMinimum) || fallback.moonSeparationMinimum,
-      10,
-      60,
-    ),
+    // F5 (RESTRICTIONS-THEMES-02): the physical range, 0° kept.
+    moonSeparationMinimum:
+      Number.isFinite(Number(value.moonSeparationMinimum)) &&
+      value.moonSeparationMinimum !== null &&
+      value.moonSeparationMinimum !== ""
+        ? clamp(Number(value.moonSeparationMinimum), 0, 180)
+        : fallback.moonSeparationMinimum,
     catalogueSelection: ["all", "best", "extended", "favorites"].includes(
       value.catalogueSelection,
     )
@@ -1141,7 +1194,7 @@ function validSavedState(value, fallback = defaultState()) {
             Object.entries(value.moonSeparationMinimumByFilter)
               .map(([key, threshold]) => [
                 key,
-                clamp(Number(threshold), 10, 60),
+                clamp(Number(threshold), 0, 180),
               ])
               .filter(([, threshold]) => Number.isFinite(threshold)),
           )
@@ -1703,6 +1756,9 @@ function TargetCard({
   const stellariumUrl = stellariumTargetUrl(target, field);
   const targetTitle = target.title || target.designation || target.objects?.[0];
   const summary = targetCardSummary(card);
+  // ALREADY-CAPTURED-FILTER-01: how the target was done, from the planner's
+  // one index (the captures of the space, the history of its plans).
+  const doneState = useTargetDoneState(target);
   const integrationAvailable = summary.integrationAvailable;
   // Which facts this card shows, in the order `targetCardVisibleFacts`
   // (`recommendations.js`) is tested against.
@@ -1724,17 +1780,11 @@ function TargetCard({
       onClick={openOnClick}
     >
       <AvailabilityGraph card={card} />
-      {summary.capturedMarker && (
-        <span
-          className="planner-captured-marker"
-          aria-label={message(locale, "plannerAlreadyCaptured")}
-          title={message(locale, "plannerAlreadyCaptured")}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 4.5h10v15l-5-3.25L7 19.5z" />
-          </svg>
-        </span>
-      )}
+      <TargetDoneMark
+        state={doneState}
+        locale={locale}
+        className="planner-target-done-mark"
+      />
       <div className="planner-target-content">
         <TargetVisual
           target={target}
@@ -2569,6 +2619,7 @@ function FramingEditorDialog({
   mode,
   night,
   location,
+  minAltitude = 30,
   plannerProfiles,
   plannerTelescopes,
   plannerCameras,
@@ -2922,7 +2973,10 @@ function FramingEditorDialog({
       />
       {searchOpen && (
         <FramingTargetSearchPanel
+          location={location}
           locale={locale}
+          minAltitude={minAltitude}
+          night={night}
           onChoose={chooseSearchResult}
           onClose={closeSearch}
         />
@@ -6335,6 +6389,26 @@ function TargetFavoriteModeIcon({ mode }) {
   );
 }
 
+// The criteria of a list as the query string of the target library reads them
+// (`GET /api/target-library`, `GET /v1/targets`): only what is set.
+function targetValueParameters(raw) {
+  const values = normalizeTargetValues(raw);
+  return {
+    ...(values.constellations.length
+      ? { constellation: values.constellations.join(",") }
+      : {}),
+    ...(values.magnitudeMax === null
+      ? {}
+      : { magnitudeMax: String(values.magnitudeMax) }),
+    ...(values.sizeMinArcmin === null
+      ? {}
+      : { sizeMin: String(values.sizeMinArcmin) }),
+    ...(values.sizeMaxArcmin === null
+      ? {}
+      : { sizeMax: String(values.sizeMaxArcmin) }),
+  };
+}
+
 function PlannerTargetCatalogue({
   locale,
   visualMode = false,
@@ -6391,6 +6465,22 @@ function PlannerTargetCatalogue({
   const [selection, setSelection] = useState("");
   const [hemisphere, setHemisphere] = useState("");
   const [season, setSeason] = useState("");
+  // « Déjà faite » (ALREADY-CAPTURED-FILTER-01): asked of the service with the
+  // keys of what this reader has done (the planner's one index).
+  const [done, setDone] = useState("");
+  // SEARCH-CRITERIA-CODE-01: constellation, magnitude, size — the three
+  // criteria every list shares, asked of the service as
+  // `constellation` (keys, comma-separated), `magnitudeMax`, `sizeMin` and
+  // `sizeMax`.
+  const [values, setValues] = useState(() => normalizeTargetValues(null));
+  const [criteriaOpen, setCriteriaOpen] = useState(false);
+  const valuesKey = JSON.stringify(values);
+  const doneIndex = useContext(TargetDoneContext);
+  const doneTerms = useMemo(
+    () => targetDoneQuery(doneIndex, done),
+    [doneIndex, done],
+  );
+  const doneTermsKey = JSON.stringify(doneTerms);
   const [catalogueView, setCatalogueView] = useState("all");
   const [favoriteMode, setFavoriteMode] = useState("");
   const [catalogueVisualMode, setCatalogueVisualMode] = useState(visualMode);
@@ -6477,6 +6567,8 @@ function PlannerTargetCatalogue({
         sort: "notoriety",
         offset: String(offset),
         limit: String(targetCataloguePageSize),
+        ...JSON.parse(doneTermsKey),
+        ...targetValueParameters(JSON.parse(valuesKey)),
       });
       // The favorites of a browser are asked by their identifiers (a
       // public read of the shared catalogue: nothing personal is sent but the
@@ -6538,6 +6630,8 @@ function PlannerTargetCatalogue({
     favoriteVersion,
     auth.checked,
     favoritesInBrowser,
+    doneTermsKey,
+    valuesKey,
   ]);
 
   const updateQuery = (value) => {
@@ -6571,6 +6665,40 @@ function PlannerTargetCatalogue({
     setSeason(value);
     setOffset(0);
   };
+  const updateDone = (value) => {
+    loadingNextPageRef.current = false;
+    setDone(value);
+    setOffset(0);
+  };
+  const updateValues = (next) => {
+    loadingNextPageRef.current = false;
+    setValues(normalizeTargetValues(next));
+    setOffset(0);
+  };
+  // « Voir N cibles » of the sheet « Critères »: the service's count with the
+  // page's other filters and the draft's criteria.
+  const countCriteria = (draft) =>
+    fetch(
+      `/api/target-library?${new URLSearchParams({
+        locale,
+        q: query,
+        catalogue,
+        type,
+        selection,
+        hemisphere,
+        season,
+        sort: "notoriety",
+        offset: "0",
+        limit: "1",
+        ...JSON.parse(doneTermsKey),
+        ...targetValueParameters(draft),
+      })}`,
+    )
+      .then((response) => {
+        if (!response.ok) throw new Error("target library unavailable");
+        return response.json();
+      })
+      .then((page) => Number(page.total));
   const updateCatalogueView = (value) => {
     loadingNextPageRef.current = false;
     setCatalogueView(value);
@@ -6673,6 +6801,8 @@ function PlannerTargetCatalogue({
     selection,
     hemisphere,
     season,
+    done,
+    targetValuesEmpty(values) ? "" : "criteria",
     catalogueView === "favorites" ? "favorites" : "",
   ]);
   // `count`/`total` faceted counters, shared with the admin target library
@@ -6907,6 +7037,33 @@ function PlannerTargetCatalogue({
               ))}
             </select>
           </label>
+          <label className="planner-target-catalogue-search">
+            <span>{message(locale, "plannerTargetDone")}</span>
+            <select
+              value={done}
+              data-target-done-filter=""
+              onChange={(event) => updateDone(event.target.value)}
+            >
+              {targetDoneFilterOptions(locale).map(([value, label]) => (
+                <option value={value} key={value || "all"}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="planner-target-catalogue-search">
+            <span>{message(locale, "searchCriteriaChip")}</span>
+            <button
+              type="button"
+              className={`btn-tertiary${targetValueFiltersSummary(locale, values) ? " is-active" : ""}`}
+              data-target-criteria=""
+              aria-haspopup="dialog"
+              onClick={() => setCriteriaOpen(true)}
+            >
+              {targetValueFiltersSummary(locale, values) ||
+                message(locale, "searchCriteriaNone")}
+            </button>
+          </div>
           <div
             className="planner-target-catalogue-mode"
             role="group"
@@ -6934,6 +7091,18 @@ function PlannerTargetCatalogue({
           </div>
         </div>
       </section>
+      {criteriaOpen && (
+        <TargetValueCriteriaDialog
+          locale={locale}
+          values={values}
+          countFor={countCriteria}
+          onApply={(next) => {
+            setCriteriaOpen(false);
+            updateValues(next);
+          }}
+          onClose={() => setCriteriaOpen(false)}
+        />
+      )}
       {selectedCatalogue && (
         <section className="planner-target-catalogue-description">
           <p className="eyebrow">{selectedCatalogue.name}</p>
@@ -7018,6 +7187,7 @@ function PlannerTargetCatalogue({
             result.targets.map((target) => {
               const image = targetImageVariant(target, {
                 visualMode: catalogueVisualMode,
+                reducedNote: message(locale, "targetImageReducedNote"),
               });
               // In visual mode, the eyepiece view in a disc inside the
               // same square, said as a simulation.
@@ -7063,6 +7233,9 @@ function PlannerTargetCatalogue({
                           ? skyCultureArtCredit(locale)
                           : null
                       }
+                      mark={
+                        <CatalogueDoneMark target={target} locale={locale} />
+                      }
                     />
                   )}
                   <div
@@ -7081,6 +7254,13 @@ function PlannerTargetCatalogue({
                         : undefined
                     }
                   >
+                    {!image.url && (
+                      <CatalogueDoneMark
+                        target={target}
+                        locale={locale}
+                        inline
+                      />
+                    )}
                     <p className="eyebrow">
                       {(target.catalogues || [target.catalogue])
                         .filter(Boolean)
@@ -7248,6 +7428,18 @@ function PlannerTargetCatalogue({
 // credits — the reference data, the nebula catalogues, the distances, the image
 // sets — are the "Sources" of the ⓘ at the end of the help line, no longer
 // printed under every list, even an empty one.
+// The bookmark of a catalogue card, in the corner of its picture; a card
+// without a picture wears it above its catalogue line.
+function CatalogueDoneMark({ target, locale, inline = false }) {
+  return (
+    <TargetDoneMark
+      state={useTargetDoneState(target)}
+      locale={locale}
+      className={`planner-target-catalogue-done-mark${inline ? " is-inline" : ""}`}
+    />
+  );
+}
+
 function PlannerCatalogueHelp({ locale, result, visualMode }) {
   const withLicence = (label, attribution) =>
     `${message(locale, label)} ${attribution.source}${
@@ -7294,10 +7486,11 @@ function PlannerCatalogueHelp({ locale, result, visualMode }) {
   if (result.curatedPhotoImageAttribution?.source)
     credits.push({
       key: "curated",
-      text: withLicence(
+      // The selected photographs are served reduced: said, as CC BY asks.
+      text: `${withLicence(
         "plannerTargetCatalogueCuratedPhotoSource",
         result.curatedPhotoImageAttribution,
-      ),
+      )} ${message(locale, "targetImageReducedNote")}`,
     });
   if (visualMode && result.visualImageAttribution?.source)
     credits.push({
@@ -7328,7 +7521,20 @@ function PlannerCatalogueHelp({ locale, result, visualMode }) {
       attributes: { "data-sky-culture-art-credit": "" },
     });
   const help = message(locale, "plannerTargetCatalogueHelp");
-  if (credits.length === 0) return <p>{help}</p>;
+  // ALREADY-CAPTURED-FILTER-01: the marks of a target, explained under the
+  // help (the app's ⓘ says the same).
+  if (credits.length === 0)
+    return (
+      <InfoLine
+        locale={locale}
+        text={help}
+        label={message(locale, "plannerTargetDoneLegend")}
+        title={message(locale, "plannerTargetCatalogueTitle")}
+        testId="planner-target-catalogue-sources-info"
+      >
+        <TargetDoneLegend locale={locale} />
+      </InfoLine>
+    );
   return (
     <InfoLine
       locale={locale}
@@ -7337,6 +7543,7 @@ function PlannerCatalogueHelp({ locale, result, visualMode }) {
       title={message(locale, "plannerTargetCatalogueTitle")}
       testId="planner-target-catalogue-sources-info"
     >
+      <TargetDoneLegend locale={locale} />
       <section className="info-sources" data-kind="sources">
         <h3>{message(locale, "infoSources")}</h3>
         {credits.map((credit) => (
@@ -7359,7 +7566,11 @@ function PlannerCatalogueHelp({ locale, result, visualMode }) {
 // is cropped to that field (`framingPreviewView`, `framings.js`).
 function PlannerFramingPreview({ locale, name, target }) {
   const [failed, setFailed] = useState(false);
-  const image = target?.featured?.imageUrl || target?.framing?.previewImageUrl;
+  // A framing saved before carries a hips2fits address of the CDS: the
+  // portal's own cutout of the same field is asked instead.
+  const image = legacySkyCutoutAddress(
+    target?.featured?.imageUrl || target?.framing?.previewImageUrl,
+  );
   const view = framingPreviewView(target);
   const box = view ? { aspectRatio: view.aspect, minHeight: 0 } : undefined;
   if (image && !failed)
@@ -9873,7 +10084,9 @@ function PrintablePlan({
             card.integration?.available !== false &&
             Number.isFinite(Number(card.integration?.recommendedMinutes));
           const title = plannerTargetTitle(target);
-          const image = target.featured?.imageUrl || hipsPreviewUrl(card);
+          const image =
+            legacySkyCutoutAddress(target.featured?.imageUrl) ||
+            hipsPreviewUrl(card);
           const typeAndConstellation = [
             target.skyTarget?.type,
             target.skyTarget?.constellation,
@@ -10244,6 +10457,13 @@ export function PlannerPage({
       ),
     }));
   const [targets, setTargets] = useState([]);
+  // ALREADY-CAPTURED-FILTER-01: the history of the plans (done, observed) and
+  // the captures of the space, read once the planner is up, for the marks and
+  // the « Déjà faite » filter.
+  const [doneSources, setDoneSources] = useState({
+    history: null,
+    capturedKeys: [],
+  });
   const [targetKnowledge, setTargetKnowledge] = useState({});
   const [catalogueSuggestionTargets, setCatalogueSuggestionTargets] = useState(
     [],
@@ -10311,6 +10531,11 @@ export function PlannerPage({
     setTypeFilter = (value) => updatePlanView("type", value);
   const catalogueFilter = planView.catalogue,
     setCatalogueFilter = (value) => updatePlanView("catalogue", value);
+  // « Déjà faite » (ALREADY-CAPTURED-FILTER-01), kept with the plan's view.
+  const doneFilter = ["photo", "visual", "both", "none"].includes(planView.done)
+      ? planView.done
+      : "",
+    setDoneFilter = (value) => updatePlanView("done", value);
   const planFilter = planView.plan,
     setPlanFilter = (value) => updatePlanView("plan", value);
   const recommendationQuery = planView.query,
@@ -10708,6 +10933,7 @@ export function PlannerPage({
                 write: "placesWriteFailed",
                 delete: "placesDeleteFailed",
                 default: "placesDefaultFailed",
+                merge: "placesMergeFailed",
                 import: "placesImportFailed",
               }[kind],
         ),
@@ -10735,6 +10961,9 @@ export function PlannerPage({
     : state.knownLocations;
   const knownPlacesRef = useRef(knownPlaces);
   knownPlacesRef.current = knownPlaces;
+  // « Horizon : Balcon » beside the plan's place, when that place has
+  // several horizons (planche J).
+  const planHorizonName = planHorizonShownName(state.location, knownPlaces);
   // "Voir ce lieu" of the editor's duplicate line: the sheet of that place,
   // opened in "Lieux".
   const [placeToShow, setPlaceToShow] = useState(null);
@@ -12379,6 +12608,32 @@ export function PlannerPage({
     changePlannerView("framings");
   };
 
+  useEffect(() => {
+    if (!serverReady || !auth.authenticated) return undefined;
+    let cancelled = false;
+    // A source that cannot be read counts for nothing: what the other one
+    // knows is still shown.
+    Promise.all([
+      loadSuggestionHistory({ previousNightNote: null }).catch(() => null),
+      loadSpaceCapturedKeys().catch(() => []),
+    ]).then(([history, capturedKeys]) => {
+      if (!cancelled) setDoneSources({ history, capturedKeys });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [serverReady, auth.authenticated]);
+  const doneIndex = useMemo(
+    () =>
+      targetDoneIndex({
+        capturedKeys: [
+          ...capturedTargetKeys(targets),
+          ...doneSources.capturedKeys,
+        ],
+        history: doneSources.history,
+      }),
+    [targets, doneSources],
+  );
   const availableTargets = useMemo(
     () => planningTargets(targets, locale, targetKnowledge, plannerReferences),
     [locale, plannerReferences, targets, targetKnowledge],
@@ -12448,9 +12703,24 @@ export function PlannerPage({
           }
         : plan;
     });
-    if (!changed) return;
-    setSaved(false);
-    setState((current) => ({ ...current, plans }));
+    // PLANS-AD-REPARATION-01, with the catalogue: the items frozen with a
+    // right ascension multiplied by 15 are read repaired. A reading, not an
+    // edit: a plan nobody touched keeps going out as it was served, so what
+    // is repaired here is not marked unsaved.
+    const readPlans = catalogueRaRepairedPlans(
+      plans,
+      catalogueCoordinateLookupOfTargets(availableTargets),
+    );
+    if (readPlans !== plans)
+      readPlans.forEach((plan, index) => {
+        if (plan === plans[index]) return;
+        const entry = servedPlansRef.current?.get(plan.id);
+        if (entry && entry.shown === planContentKey(plans[index]))
+          entry.shown = planContentKey(plan);
+      });
+    if (!changed && readPlans === plans) return;
+    if (changed) setSaved(false);
+    setState((current) => ({ ...current, plans: readPlans }));
   }, [availableTargets, state.plans]);
   const inventoryProfiles = useMemo(
     () => equipmentProfilesFromInventory(inventory),
@@ -12507,6 +12777,12 @@ export function PlannerPage({
     () => [...plannerTelescopes, ...commonTelescopes],
     [plannerTelescopes, commonTelescopes],
   );
+  // The telescopes a change of instrument reads its built-in filters from
+  // (`equipmentWithBuiltInFilters`), current in a state updater.
+  const plannerTelescopeOptionsRef = useRef(plannerTelescopeOptions);
+  useEffect(() => {
+    plannerTelescopeOptionsRef.current = plannerTelescopeOptions;
+  }, [plannerTelescopeOptions]);
   // A guest's lists are the page's shared default lists (and an empty list
   // the module-level `emptyProfiles`), never a fresh `[]`. A new array on
   // every render made `plannerProfiles` and
@@ -12861,9 +13137,80 @@ export function PlannerPage({
   const mountSafetySwitchOn =
     state.mountSafety.enabled ||
     (meridianCutOffered && !mountSafetyHasZenithOrCable && meridianCutOn);
+  // POSITIONS-LIMITES-PLANIFICATEUR-01: the zones measured with the plan's
+  // set-up, read from the space (`/v1/manage/equipment/{id}/limits`). With C1
+  // on and zones received, they stand for the zenith and the cable sector in
+  // every computation of the plan; offline or not received yet, the zenith
+  // and the cable sector stay, and the review says so.
+  const [measuredLimits, setMeasuredLimits] = useState({
+    mountId: null,
+    status: "idle",
+    read: null,
+  });
+  const measuredMountId =
+    state.equipment.mountId && state.equipment.mountId !== "none"
+      ? state.equipment.mountId
+      : null;
+  useEffect(() => {
+    if (!auth.authenticated || !serverReady || !measuredMountId) {
+      setMeasuredLimits({ mountId: null, status: "idle", read: null });
+      return undefined;
+    }
+    const controller = new AbortController();
+    setMeasuredLimits({
+      mountId: measuredMountId,
+      status: "loading",
+      read: null,
+    });
+    fetch(
+      `/api/v1/manage/equipment/${encodeURIComponent(measuredMountId)}/limits`,
+      { cache: "no-store", signal: controller.signal },
+    )
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(response),
+      )
+      .then((read) =>
+        setMeasuredLimits({ mountId: measuredMountId, status: "loaded", read }),
+      )
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setMeasuredLimits({
+            mountId: measuredMountId,
+            status: "unavailable",
+            read: null,
+          });
+      });
+    return () => controller.abort();
+  }, [auth.authenticated, serverReady, measuredMountId]);
+  const measuredZones = useMemo(
+    () =>
+      measuredLimits.status === "loaded" &&
+      measuredLimits.mountId === measuredMountId
+        ? activeMeasuredZones(measuredLimits.read, {
+            telescopeId: state.equipment.telescopeId,
+            cameraId: state.equipment.cameraId,
+          })
+        : [],
+    [
+      measuredLimits,
+      measuredMountId,
+      state.equipment.telescopeId,
+      state.equipment.cameraId,
+    ],
+  );
+  // C1 on, a mount chosen, its limits not received (offline, not synced
+  // yet): the zenith and the cable sector are applied, and said.
+  const measuredLimitsPending =
+    Boolean(measuredMountId) &&
+    state.mountSafety?.measuredLimitsReplace !== false &&
+    measuredLimits.status !== "loaded";
   const effectiveMountSafety = useMemo(
-    () => normaliseMountSafety(state.mountSafety),
-    [state.mountSafety],
+    () =>
+      withMeasuredZones(normaliseMountSafety(state.mountSafety), {
+        zones: measuredZones,
+        latitude: state.location.latitude,
+      }),
+    [state.mountSafety, measuredZones, state.location.latitude],
   );
   useEffect(() => {
     if (!auth.authenticated || !serverReady) return;
@@ -14049,9 +14396,11 @@ export function PlannerPage({
       plan.moonSeparationMinimumByFilter ||
       state.moonSeparationMinimumByFilter ||
       {};
-    const mountSafety = normaliseMountSafety(
-      plan.mountSafety || state.mountSafety,
-    );
+    // The active plan carries its set-up's measured zones (C1).
+    const mountSafety =
+      plan.id === activePlan?.id
+        ? effectiveMountSafety
+        : normaliseMountSafety(plan.mountSafety || state.mountSafety);
     // A framing or suggested target with a saved coordinate lives on its plan
     // item. Its J2000 centre cannot drift when the public catalogue refreshes.
     const savedPlanTargets = (plan.items || [])
@@ -14149,7 +14498,7 @@ export function PlannerPage({
           location: state.location,
           minAltitude: Number(state.minAltitude),
           moonSeparationMinimum: Number(state.moonSeparationMinimum),
-          mountSafety: normaliseMountSafety(state.mountSafety),
+          mountSafety: effectiveMountSafety,
           night,
         }
       : contextForPlan(printablePlan);
@@ -14211,6 +14560,9 @@ export function PlannerPage({
     cards: sourceCards,
     type: typeFilter,
     catalogue: catalogueFilter,
+    done: doneFilter,
+    doneIndex,
+    values: planView.criteria,
     query: recommendationQuery,
     locale,
   });
@@ -14220,7 +14572,11 @@ export function PlannerPage({
     filteredCards,
   });
   const planFilterHasTopFilters = Boolean(
-    typeFilter || catalogueFilter || recommendationQuery.trim(),
+    typeFilter ||
+    catalogueFilter ||
+    doneFilter ||
+    !targetValuesEmpty(planView.criteria) ||
+    recommendationQuery.trim(),
   );
   const activePlanFilter = plansForDate.some((plan) => plan.id === planFilter)
     ? planFilter
@@ -14287,28 +14643,39 @@ export function PlannerPage({
       on,
     );
   };
-  // SUGGEST-FILTERS-01: the filters of the suggestions kept in this browser,
-  // shared with « Cette nuit »: the catalogues and types the night's cards
-  // pass (the planner's own pool, never widened), the mask ignored (each card
-  // made again without it, with the time it spends behind it), the periods
-  // the engine places in. Read through a ref: the dialog's next proposal
-  // reads the filters just chosen.
-  const [suggestFilters, setSuggestFilters] = useState(() =>
-    normalizeSuggestFilters(null),
-  );
+  // SUGGEST-FILTERS-01: the settings of the suggestions kept in this browser,
+  // one per mode, shared with « Cette nuit »: the catalogues and types the
+  // night's cards pass (the planner's own pool, never widened), the periods
+  // the engine places in, and the ranking (`suggestEngineOptions`). The plan
+  // reads those of its own mode. Read through a ref: the dialog's next
+  // proposal reads the settings just chosen.
+  const suggestMode = visualMode ? "visual" : "photo";
+  const [suggestFiltersByMode, setSuggestFiltersByMode] = useState(() => ({
+    photo: normalizeSuggestFilters(null),
+    visual: normalizeSuggestFilters(null),
+  }));
+  const suggestFilters = suggestFiltersByMode[suggestMode];
   const suggestFiltersRef = useRef(suggestFilters);
   suggestFiltersRef.current = suggestFilters;
   useEffect(() => {
-    setSuggestFilters(readSuggestFilters());
-    return subscribeSuggestFilters(setSuggestFilters);
+    setSuggestFiltersByMode({
+      photo: readSuggestFilters("photo"),
+      visual: readSuggestFilters("visual"),
+    });
+    return subscribeSuggestFilters((value, mode) =>
+      setSuggestFiltersByMode((current) => ({ ...current, [mode]: value })),
+    );
   }, []);
   const [suggestFiltersOpen, setSuggestFiltersOpen] = useState(false);
   const [suggestDialogKey, setSuggestDialogKey] = useState(0);
   const chooseSuggestFilters = (next) => {
     const value = normalizeSuggestFilters(next);
-    writeSuggestFilters(value);
+    writeSuggestFilters(value, suggestMode);
     suggestFiltersRef.current = value;
-    setSuggestFilters(value);
+    setSuggestFiltersByMode((current) => ({
+      ...current,
+      [suggestMode]: value,
+    }));
     // The dialog opens again on the list made with them.
     setSuggestDialogKey((key) => key + 1);
   };
@@ -14316,24 +14683,7 @@ export function PlannerPage({
     const kept = (night.cards || []).filter((card) =>
       suggestionTargetMatches(card.target, filters),
     );
-    if (!filters.ignoreMask) return kept;
-    const constraints = {
-      minAltitude: Number(state.minAltitude),
-      moonSeparationMinimum: Number(state.moonSeparationMinimum),
-      mountSafety: normaliseMountSafety(state.mountSafety),
-    };
-    return withMaskHidden(
-      withHorizonMask(
-        kept,
-        {},
-        constraints.minAltitude,
-        constraints.moonSeparationMinimum,
-        constraints.mountSafety,
-      ),
-      kept,
-      state.location.horizonMask,
-      constraints,
-    );
+    return kept;
   };
   const proposeSuggestions = (options = {}) => {
     const filters = suggestFiltersRef.current;
@@ -14347,20 +14697,28 @@ export function PlannerPage({
       { start: night.start, end: night.end },
       filters.periods,
     );
+    const takenOnNight = targetPlansTakenOnNight(state.plans, {
+      date: activePlan?.date,
+      visual: visualMode,
+      exceptPlanId: activePlan?.id,
+    });
     return suggestNight({
       ...(spans ? { spans } : {}),
+      ...suggestEngineOptions(filters),
       candidates: pool.map((card) => ({
         card,
         score: tonightScores.get(card.target.id) || null,
       })),
       night: { start: night.start, end: night.end },
       // A night that is running is suggested from the moment the dialog was
-      // opened, never from its dusk.
-      span: suggestionSpanAt(
-        activeNightSpan,
-        { start: night.start, end: night.end },
-        suggestAtRef.current,
-      ),
+      // opened, never from its dusk, unless the person moved its start to
+      // before that moment themselves (PLANIFIER-NUIT-EN-COURS-01).
+      span: plannerProposalSpan({
+        span: activeNightSpan,
+        night: { start: night.start, end: night.end },
+        sky: nightSpanSky,
+        now: suggestAtRef.current,
+      }),
       items: activeItems,
       hourly: scoreHourly,
       moonSeries: night.moonSeries,
@@ -14385,22 +14743,32 @@ export function PlannerPage({
       // The targets another plan of this night holds, of the same nature as
       // this one (photo with photo, visual with visual), are not proposed
       // again.
+      // The setting « Cibles des autres plans de la nuit »: hidden, or shown
+      // with the plan that holds them (`takenByPlan`).
       excluded: [
-        ...targetIdsTakenOnNight(state.plans, {
-          date: activePlan?.date,
-          visual: visualMode,
-          exceptPlanId: activePlan?.id,
-        }),
+        ...(filters.otherPlans === "show" ? [] : Object.keys(takenOnNight)),
         ...(options.excluded || []),
       ],
+      takenByPlan: takenOnNight,
       // The same ids, so that an empty list can say the other plans took
       // every target (`suggestNight`).
-      takenByOtherPlans: targetIdsTakenOnNight(state.plans, {
-        date: activePlan?.date,
-        visual: visualMode,
-        exceptPlanId: activePlan?.id,
-      }),
+      takenByOtherPlans:
+        filters.otherPlans === "show" ? [] : Object.keys(takenOnNight),
     });
+  };
+  // « Voir N cibles » of the suggestion filters counts on what the
+  // suggestions are made in: what is left of the night in progress
+  // (PLANIFIER-NUIT-EN-COURS-01).
+  const suggestionSpansForCount = (periods) => {
+    const darkNight = { start: night.start, end: night.end };
+    const from = plannerProposalFrom({
+      night: darkNight,
+      sky: nightSpanSky,
+      now: suggestAtRef.current,
+    });
+    return from === null
+      ? suggestionPeriodSpans(darkNight, periods)
+      : suggestionPeriodSpansFromNow(darkNight, periods, from);
   };
   const initialSuggestions = useMemo(() => {
     if (!suggestOpen || !night || !activePlan) return null;
@@ -14612,7 +14980,15 @@ export function PlannerPage({
     setSaved(false);
     rememberActivePlanChange();
     setState((current) => {
-      const merged = { ...current.equipment, ...patch };
+      // SMART-FILTERS-PRESELECTED-01: a smart telescope newly chosen ticks
+      // all its built-in filters (those of the telescope left go, the
+      // person's own stay); a patch that sets the filters is kept as it is.
+      const merged = equipmentWithBuiltInFilters({
+        current: current.equipment,
+        next: { ...current.equipment, ...patch },
+        telescopes: plannerTelescopeOptionsRef.current,
+        filtersSetByPatch: "filterIds" in patch,
+      });
       // A new mount brings the wind tolerance this browser keeps for it, or
       // none ("Standard").
       const equipment =
@@ -14777,7 +15153,7 @@ export function PlannerPage({
     setState((current) => {
       const next = { ...(current.moonSeparationMinimumByFilter || {}) };
       if (value === "") delete next[filter];
-      else next[filter] = clamp(Number(value), 10, 60);
+      else next[filter] = clamp(Number(value), 0, 180);
       return syncActivePlanSnapshot({
         ...current,
         moonSeparationMinimumByFilter: next,
@@ -14955,7 +15331,10 @@ export function PlannerPage({
     newPlanOnOpening.current = null;
     addPlan();
   });
-  const commitPlaceChange = (place, save = false) => {
+  // `horizonId`: the horizon of the place the plan reads (chosen with it in
+  // « Choisir un lieu »); without one, the plan's place written again (its
+  // editor) keeps the plan's horizon, another place gives its first.
+  const commitPlaceChange = (place, save = false, horizonId = null) => {
     // Completed sessions are immutable: choosing a new geographic context
     // starts a separate night context, even when the civil date is the same.
     // That night starts a plan, which a profile that holds several plans back
@@ -14993,8 +15372,14 @@ export function PlannerPage({
     if (refused) refuseCapability(creation.refusal);
     setSaved(false);
     // A plan keeps its own copy of the place, without the note and the type,
-    // which belong to my places.
-    const planPlace = planCopyOfPlace(place);
+    // which belong to my places, with ONE of its horizons.
+    const planPlace = planCopyOfPlace(
+      place,
+      horizonId ??
+        (place.id && place.id === before.location?.id
+          ? planHorizonRef(before.location)?.id
+          : null),
+    );
     if (save && placesFromSpace) spacePlaces.save(place);
     setState((current) => {
       let next = current;
@@ -15095,7 +15480,10 @@ export function PlannerPage({
   };
   // The place chosen in the picker: the night of that place if the plans
   // already hold one for this date, else the place of the night.
-  const choosePlace = (place) => {
+  const choosePlace = (chosen, horizonId = null) => {
+    // The plan's copy, with the horizon chosen beside the place: the nights
+    // compare (and keep) the mask the plan reads.
+    const place = planCopyOfPlace(chosen, horizonId);
     const existingNight = state.nights.find(
       (night) =>
         night.date === state.date &&
@@ -15146,6 +15534,44 @@ export function PlannerPage({
     }));
     return { ok: true };
   };
+  // "Fusionner" of the sheet « Fusionner ces lieux » (PLACES-MERGE-01): the
+  // service merges a signed-in person's places in one transaction; a
+  // visitor's are merged here with the same rule, their plans to execute
+  // repointed (a plan done keeps its copy).
+  const mergeKnownPlaces = async (keptId, absorbedId) => {
+    if (placesFromSpace) return spacePlaces.merge(keptId, absorbedId);
+    const current = stateRef.current;
+    const kept = current.knownLocations.find((place) => place.id === keptId);
+    const absorbed = current.knownLocations.find(
+      (place) => place.id === absorbedId,
+    );
+    if (!kept || !absorbed || keptId === absorbedId) return false;
+    const { place, horizonIds } = mergedPlace(kept, absorbed);
+    setSaved(false);
+    setState((state) => ({
+      ...state,
+      knownLocations: [
+        ...state.knownLocations.filter(
+          (entry) => entry.id !== keptId && entry.id !== absorbedId,
+        ),
+        place,
+      ],
+      plans: state.plans.map((plan) =>
+        plan?.location?.id === absorbedId && planStatus(plan) === "pending"
+          ? {
+              ...plan,
+              location: repointedPlanLocation(
+                plan.location,
+                place,
+                horizonIds,
+                absorbedId,
+              ),
+            }
+          : plan,
+      ),
+    }));
+    return true;
+  };
   // "Détacher" of the section "Fiche OpenStreetMap": the place stays
   // as it is, with its type; only the link to the record goes.
   const detachKnownPlace = (place) => {
@@ -15195,7 +15621,7 @@ export function PlannerPage({
   // The place is kept first, whatever the night then says; the question
   // is only whether the night's plans follow it, and only when the new place
   // is very distant (200 km) from the night's current one.
-  const requestPlaceChange = (place, save = false) => {
+  const requestPlaceChange = (place, save = false, horizonId = null) => {
     const changed =
       placeFingerprint(place) !== placeFingerprint(state.location);
     if (save) saveKnownPlace(place);
@@ -15206,9 +15632,9 @@ export function PlannerPage({
         (plan) => plan.items.length || planStatus(plan) !== "pending",
       )
     ) {
-      setPlaceChange({ place, current: state.location });
+      setPlaceChange({ place, current: state.location, horizonId });
       setPlaceDialog(null);
-    } else commitPlaceChange(place, false);
+    } else commitPlaceChange(place, false, horizonId);
   };
   // The two choices of the band "Les plans … ont pour lieu …". "Utiliser
   // {lieu choisi}" moves the night's plans to the chosen place; "Revenir à
@@ -15374,6 +15800,21 @@ export function PlannerPage({
   // The light-pollution map of the "Lieux" view is a shell's, registered at
   // `planner.places.lightMap`; the core draws its entry, held back without
   // `planner.mosaic` (`places-light-map-access.js`).
+  // HORIZON-RIGHTS-01: one horizon per place for everyone; several are
+  // « Planification avancée » (`planner.mosaic`, as the light map). Where it
+  // is sold and not held, « Relever un autre horizon » and « Nouvel horizon »
+  // carry its chip and open its offers; the service refuses it by itself
+  // (`403 capability_required` on `PUT /v1/places/{id}`).
+  const horizonsOffersHref =
+    isHostedService(auth) && capabilities?.["planner.mosaic"] !== true
+      ? lockedOffersHref(locale, "planning", null)
+      : null;
+  const placeHorizonsHeld = horizonsOffersHref
+    ? {
+        chip: <HeldChip offer="planning" kind="locked" locale={locale} />,
+        open: () => window.location.assign(horizonsOffersHref),
+      }
+    : null;
   const lightMapExtension = plannerExtension("planner.places.lightMap");
   const lightMapAccess = placesLightMapAccess({
     registered: Boolean(lightMapExtension),
@@ -15755,6 +16196,12 @@ export function PlannerPage({
       cards: spreadCardsByTarget(night?.cards),
       night,
       span: activeNightSpan,
+      placementSpan: plannerProposalSpan({
+        span: activeNightSpan,
+        night: night ? { start: night.start, end: night.end } : null,
+        sky: nightSpanSky,
+        now: Date.now(),
+      }),
     });
     rememberPlanChange(activePlan.id);
     setSaved(false);
@@ -17259,12 +17706,20 @@ export function PlannerPage({
             places={knownPlaces}
             client={placesClient}
             onAddSuggestion={addSuggestedPlace}
-            onEditPlace={(place) => setPlaceDialog({ place, fromPlaces: true })}
+            onEditPlace={(place, options) =>
+              setPlaceDialog({
+                place,
+                fromPlaces: true,
+                newHorizon: Boolean(options?.newHorizon),
+              })
+            }
+            onSavePlace={saveKnownPlace}
             onNewPlace={() =>
               setPlaceDialog({ place: null, fromPlaces: true, locate: false })
             }
             onViewHorizon={setHorizonViewer}
             onRemovePlace={deleteKnownPlace}
+            onMergePlaces={mergeKnownPlaces}
             onDetachPlace={detachKnownPlace}
             usageOf={placeUsageOf}
             onOpenPlan={(planId) => selectPlan(planId, { openEditor: true })}
@@ -17276,6 +17731,7 @@ export function PlannerPage({
             defaultPlaceId={placesFromSpace ? spacePlaces.defaultId : undefined}
             onSetDefault={placesFromSpace ? spacePlaces.setDefault : undefined}
             lightMap={placesLightMap}
+            horizonsHeld={placeHorizonsHeld}
           />
         ) : plannerView === "catalogue" ? (
           <PlannerTargetCatalogue
@@ -17396,6 +17852,19 @@ export function PlannerPage({
                       </strong>
                       <span aria-hidden="true">⌄</span>
                     </button>
+                    {/* The plan's horizon, when its place has several
+                      (planche J): « Horizon : Balcon ». */}
+                    {planHorizonName ? (
+                      <span
+                        className="planner-plan-horizon-line"
+                        data-testid="planner-plan-horizon"
+                      >
+                        {message(locale, "planHorizonLine").replace(
+                          "{name}",
+                          horizonNameText(locale, planHorizonName),
+                        )}
+                      </span>
+                    ) : null}
                     {/* Right under the place, the link that goes to see its
                       horizon (with the horizon glyph) and the tertiary that
                       edits the place:
@@ -17427,7 +17896,18 @@ export function PlannerPage({
                         className="btn-tertiary"
                         type="button"
                         onClick={() =>
-                          setPlaceDialog({ place: state.location })
+                          // The place of the library (all its horizons), on
+                          // the plan's horizon; the plan's copy when the
+                          // library no longer holds it.
+                          setPlaceDialog({
+                            place:
+                              knownPlaces.find(
+                                (entry) =>
+                                  entry.id && entry.id === state.location.id,
+                              ) ?? state.location,
+                            horizonId:
+                              planHorizonRef(state.location)?.id ?? null,
+                          })
                         }
                       >
                         {flow(locale, "editPlace").replace(/…$/, "")}
@@ -18635,7 +19115,10 @@ export function PlannerPage({
                               update("minAltitude", Number(event.target.value))
                             }
                           >
-                            {[20, 25, 30, 35, 40].map((value) => (
+                            {plannerConstraintOptions(
+                              plannerMinAltitudeSteps,
+                              state.minAltitude,
+                            ).map((value) => (
                               <option key={value} value={value}>
                                 {value}°
                               </option>
@@ -18655,7 +19138,10 @@ export function PlannerPage({
                               )
                             }
                           >
-                            {[15, 20, 25, 30, 35, 40, 45].map((value) => (
+                            {plannerConstraintOptions(
+                              plannerMoonSeparationSteps,
+                              state.moonSeparationMinimum,
+                            ).map((value) => (
                               <option key={value} value={value}>
                                 {value}°
                               </option>
@@ -18807,7 +19293,7 @@ export function PlannerPage({
                                 <input
                                   type="number"
                                   min="0"
-                                  max="30"
+                                  max="90"
                                   step="1"
                                   value={
                                     state.mountSafety.zenithAvoidanceDegrees ||
@@ -19022,13 +19508,16 @@ export function PlannerPage({
                                       )}{" "}
                                       ({state.moonSeparationMinimum}°)
                                     </option>
-                                    {[15, 20, 25, 30, 35, 40, 45].map(
-                                      (value) => (
-                                        <option key={value} value={value}>
-                                          {value}°
-                                        </option>
-                                      ),
-                                    )}
+                                    {plannerConstraintOptions(
+                                      plannerMoonSeparationSteps,
+                                      state.moonSeparationMinimumByFilter?.[
+                                        profile.name
+                                      ],
+                                    ).map((value) => (
+                                      <option key={value} value={value}>
+                                        {value}°
+                                      </option>
+                                    ))}
                                   </select>
                                 </label>
                               ))}
@@ -19448,6 +19937,24 @@ export function PlannerPage({
                                     <option key={catalogue} value={catalogue}>
                                       {targetCatalogueLabel(catalogue, locale)}{" "}
                                       ({count})
+                                    </option>
+                                  ),
+                                )}
+                              </select>
+                            </label>
+                            <label>
+                              <span>
+                                {message(locale, "plannerTargetDone")}
+                              </span>
+                              <select
+                                value={doneFilter}
+                                data-target-done-filter=""
+                                onChange={(e) => setDoneFilter(e.target.value)}
+                              >
+                                {targetDoneFilterOptions(locale).map(
+                                  ([value, label]) => (
+                                    <option key={value || "all"} value={value}>
+                                      {label}
                                     </option>
                                   ),
                                 )}
@@ -20044,6 +20551,15 @@ export function PlannerPage({
                                   `${plannerTimelineLabel(card.target)} (${card.reviewReasons.map((reason) => flow(locale, `review_${reason}`)).join(", ")})`,
                               )
                               .join(", ")}
+                            {measuredLimitsPending &&
+                            activePlanCards.some((card) =>
+                              card.reviewReasons?.some(
+                                (reason) =>
+                                  reason === "zenith" || reason === "cables",
+                              ),
+                            )
+                              ? ` (${flow(locale, "review_limitsPending")})`
+                              : null}
                           </p>
                         )}
                         <div
@@ -20388,6 +20904,9 @@ export function PlannerPage({
             places={knownPlaces}
             unassignedProfiles={state.unassignedHorizonProfiles || []}
             autoLocate={placeDialog.locate !== false}
+            horizonId={placeDialog.horizonId ?? null}
+            newHorizon={Boolean(placeDialog.newHorizon)}
+            horizonAddHeld={placeHorizonsHeld}
             duplicatesOf={(written) => duplicatesOfPlace(written, knownPlaces)}
             onOpenPlace={(other) => {
               setPlaceDialog(null);
@@ -20427,9 +20946,11 @@ export function PlannerPage({
             }
             usageOf={placeUsageOf}
             client={placesClient}
-            onChoose={(place) => {
+            plans={state.plans}
+            selectedHorizonId={planHorizonRef(state.location)?.id ?? null}
+            onChoose={(place, horizonId) => {
               setPlacePicker(false);
-              choosePlace(place);
+              choosePlace(place, horizonId);
             }}
             onUsePosition={() => {
               setPlacePicker(false);
@@ -20457,7 +20978,13 @@ export function PlannerPage({
             current={placeChange.current}
             next={placeChange.place}
             onCancel={() => setPlaceChange(null)}
-            onConfirm={() => commitPlaceChange(placeChange.place, false)}
+            onConfirm={() =>
+              commitPlaceChange(
+                placeChange.place,
+                false,
+                placeChange.horizonId ?? null,
+              )
+            }
             planNames={planNamesOf(
               plansForDate.filter((plan) => planStatus(plan) === "pending"),
             )}
@@ -20603,7 +21130,15 @@ export function PlannerPage({
             // place, from its minimum height.
             night={{
               place: state.location,
-              constraints: { minAltitude: Number(state.minAltitude) || 30 },
+              // F5: a height of 0° is a choice, kept (display only).
+              constraints: {
+                minAltitude:
+                  state.minAltitude !== null &&
+                  state.minAltitude !== "" &&
+                  Number.isFinite(Number(state.minAltitude))
+                    ? Number(state.minAltitude)
+                    : 30,
+              },
               darkness: activeDarkness,
             }}
             visualMode={visualMode}
@@ -20661,17 +21196,21 @@ export function PlannerPage({
             filters={suggestFilters}
             periods={nightPeriods({ start: night.start, end: night.end })}
             clock={(iso) => placeClock(iso, locale, state.location.timeZone)}
-            hasMask={
-              activeHorizonMask.enabled &&
-              horizonMaskHasProfile(state.location.horizonMask)
+            mode={suggestMode}
+            fit={targetFitFieldOf(state.equipment, plannerProfiles)}
+            unknownOf={(draft) =>
+              countTargetValueUnknowns(
+                suggestionCardsFor({
+                  ...draft,
+                  values: normalizeTargetValues(null),
+                }).map((card) => card.target),
+                draft.values,
+              )
             }
             countOf={(draft) =>
               suggestionFilteredCount({
                 candidates: suggestionCardsFor(draft).map((card) => ({ card })),
-                spans: suggestionPeriodSpans(
-                  { start: night.start, end: night.end },
-                  draft.periods,
-                ),
+                spans: suggestionSpansForCount(draft.periods),
                 minimumMinutes: visualMode ? 20 : 45,
               })
             }
@@ -20690,12 +21229,14 @@ export function PlannerPage({
                 locale,
                 suggestFilters,
                 chooseSuggestFilters,
+                suggestMode,
               ),
               onOpen: () => setSuggestFiltersOpen(true),
               onReset: () => chooseSuggestFilters(null),
             }}
             proposal={initialSuggestions}
             propose={proposeSuggestions}
+            doneHidden={suggestFilters.doneTargets === "hide"}
             locale={locale}
             timeZone={state.location.timeZone}
             contextLine={suggestMessage(locale, "suggestContext", {
@@ -20829,6 +21370,7 @@ export function PlannerPage({
             editingTarget={framingEditorState.editingTarget}
             locale={locale}
             location={state.location}
+            minAltitude={Number(state.minAltitude)}
             mode={framingEditorState.mode === "create" ? "create" : "edit"}
             night={night}
             onCancel={() => setFramingEditorState(null)}
@@ -20986,7 +21528,9 @@ export function PlannerPage({
   return (
     <OffersSession value={purchaseSession}>
       <EyepieceViewContext.Provider value={eyepieceContext}>
-        {page}
+        <TargetDoneContext.Provider value={doneIndex}>
+          {page}
+        </TargetDoneContext.Provider>
         {pastNightOffer && (
           <PastNightDebriefDialog
             locale={locale}

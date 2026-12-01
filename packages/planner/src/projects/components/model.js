@@ -13,7 +13,10 @@ import {
 } from "portal/components/sessions/night-summary-view.js";
 import { weatherCodeForDate } from "portal/astronomy-forecast.js";
 import { clockText } from "portal/written-forms.js";
-import { normaliseHorizonMask } from "portal/planner/horizon-mask.js";
+import {
+  normaliseHorizonMask,
+  planPlaceCopy,
+} from "portal/planner/horizon-mask.js";
 import { placeCivilDate } from "../../tonight-overview.js";
 import { projectProgress } from "../project-progress.js";
 import {
@@ -180,9 +183,15 @@ export function multiNightPlaceLabel(location) {
   return `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`;
 }
 
-/** The `place` of a multi-night plan from a plan's `location`. */
-export function multiNightPlaceFromLocation(location) {
-  if (!location || typeof location !== "object") return null;
+/**
+ * The `place` of a multi-night plan from a plan's `location` (or from a
+ * place of the library, with the horizon `horizonId`, the first one when
+ * none is chosen): one horizon, named by `horizon: { id, name }`, its mask
+ * being that horizon's (`planPlaceCopy`, HORIZONS-01-MODEL).
+ */
+export function multiNightPlaceFromLocation(source, horizonId = null) {
+  if (!source || typeof source !== "object") return null;
+  const location = planPlaceCopy(source, horizonId);
   const latitude = number(location.latitude);
   const longitude = number(location.longitude);
   if (
@@ -203,6 +212,11 @@ export function multiNightPlaceFromLocation(location) {
     const mask = normaliseHorizonMask(location.horizonMask);
     place.horizonMask = { enabled: mask.enabled === true, points: mask.points };
   }
+  if (location.horizon)
+    place.horizon = {
+      id: location.horizon.id,
+      name: location.horizon.name.slice(0, 100),
+    };
   return place;
 }
 
@@ -459,9 +473,17 @@ function plannedNightStart(plan) {
  * The view of one multi-night plan: the resource, its progress, the plans
  * of its nights (by id), the next night planned from `today`, and how many
  * past nights wait for their debriefing. `plans` are the planner's plans;
- * `summaries` the debriefing summaries of their nights, by plan id.
+ * `summaries` the debriefing summaries of their nights, by plan id; `unread`
+ * the ids of the plans whose night could not be read: those nights are
+ * `unread: true`, neither debriefed nor counted as waiting for a debriefing.
  */
-export function multiNightView({ project, plans = [], summaries = {}, today }) {
+export function multiNightView({
+  project,
+  plans = [],
+  summaries = {},
+  unread = [],
+  today,
+}) {
   const linked = plans.filter((plan) =>
     (plan?.items || []).some((item) => itemFollows(item, project.id)),
   );
@@ -481,6 +503,10 @@ export function multiNightView({ project, plans = [], summaries = {}, today }) {
       .filter((plan) => summaries[plan.id])
       .map((plan) => ({ planId: plan.id, summary: summaries[plan.id] })),
   });
+  const unreadIds = new Set(unread);
+  for (const night of progress.nights)
+    if (night.state === "undebriefed" && unreadIds.has(night.planId))
+      night.unread = true;
   const nextNight =
     progress.nights.find(
       (night) =>
@@ -493,8 +519,9 @@ export function multiNightView({ project, plans = [], summaries = {}, today }) {
     progress,
     plansById: Object.fromEntries(linked.map((plan) => [plan.id, plan])),
     nextNight,
-    toDebrief: progress.nights.filter((night) => night.state === "undebriefed")
-      .length,
+    toDebrief: progress.nights.filter(
+      (night) => night.state === "undebriefed" && !night.unread,
+    ).length,
   };
 }
 

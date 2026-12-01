@@ -1956,3 +1956,153 @@ test("the banner's words exist in the ten languages, each its own, and show on t
     has(banner, plain(copy.draftBanner), plain(copy.draftBannerHint));
   }
 });
+
+// ——— The download says the format of the original ———
+
+// Astro Sync now sends the PNG of each render and joins its TIFF only when the
+// person asks: the download of the original says « PNG » or « TIFF » from the
+// file itself, never a TIFF it does not have.
+test("« Télécharger l’original » says the format and the weight of the file the space holds: PNG, or TIFF when it was joined", () => {
+  const sent = (file, bytes) =>
+    textOf(
+      detail(
+        capture({
+          designation: "Sh2-103",
+          stage: "draft",
+          file,
+          bytes,
+          variants: [image({ main: true, file, bytes })],
+        }),
+      ),
+    );
+  has(sent("Sh2-103_raw.png", 13 * MIB), "Télécharger l’original (PNG, 13 Mo)");
+  has(
+    sent("Sh2-103_raw.tif", 47 * MIB),
+    "Télécharger l’original (TIFF, 47 Mo)",
+  );
+  lacks(sent("Sh2-103_raw.png", 13 * MIB), "TIFF");
+  // In each language the kind and the size are in the words.
+  for (const locale of shippedLocales()) {
+    const said = capturesCopyFor(locale).downloadOriginal("PNG", "13 Mo");
+    assert.match(said, /PNG/, locale);
+    assert.match(said, /13 Mo/, locale);
+  }
+});
+
+test("the detail of a picture of the folder names the format of the file it downloads", async () => {
+  const { DetailsPanel } =
+    await import("portal/components/detail/DetailsPanel.js");
+  const panel = (downloadUrl, locale = "fr") =>
+    textOf(
+      renderToStaticMarkup(
+        createElement(DetailsPanel, {
+          target: { title: "M31", history: [] },
+          asset: {
+            kind: "reference",
+            downloadUrl,
+            variant: "Version principale",
+          },
+          assets: [],
+          onSelect: () => undefined,
+          interval: null,
+          onInterval: () => undefined,
+          collapsed: false,
+          onToggleDetails: () => undefined,
+          toggleChevron: "",
+          locale,
+        }),
+      ),
+    );
+  has(panel("/download/M31/M31_raw.tif"), "Télécharger l’original (TIFF)");
+  has(panel("/download/M31/M31_raw.png"), "Télécharger l’original (PNG)");
+  lacks(panel("/download/M31/M31_raw.png"), "TIFF pleine résolution");
+  has(panel("/download/M31/M31_raw.tif", "en"), "Download the original (TIFF)");
+});
+
+// ——— CAPTURES-PORTAL-02: « État » under « Fichier », « Orientation » ———
+
+test("the zone « État » comes right after « Fichier » and its attached files, before « Variantes »", () => {
+  const markup = detail(
+    capture({ visibility: "public", variants: threeImages() }),
+  );
+  const at = (needle) => markup.indexOf(needle);
+  const file = at("capture-file-zone");
+  const state = at("capture-state-zone");
+  const variants = at("capture-zone capture-variants");
+  assert.ok(file > 0 && state > file, "État after Fichier");
+  assert.ok(variants > state, "Variantes after État");
+});
+
+test("« Orientation » in the zone « Fichier »: a title, its help, two tertiaries each with a rotation icon; nothing to go back to while the capture is not turned", () => {
+  const markup = detail(capture({ stage: "finalized" }));
+  const zone =
+    /<section class="capture-zone capture-file-zone"[\s\S]*?<\/section>/.exec(
+      markup,
+    )[0];
+  has(
+    textOf(zone),
+    "Orientation",
+    "Image principale, variantes et image publique tournent ensemble. Le fichier téléchargé reste l’original.",
+    "Pivoter à gauche",
+    "Pivoter à droite",
+  );
+  const buttons = [
+    ...zone.matchAll(
+      /<button[^>]*class="btn-tertiary"[^>]*>([\s\S]*?)<\/button>/g,
+    ),
+  ].filter(([, inner]) => /Pivoter/.test(inner));
+  assert.equal(buttons.length, 2);
+  for (const [, inner] of buttons) assert.match(inner, /<svg[\s\S]*<path/);
+  lacks(textOf(zone), "Revenir à l’orientation d’origine", "Tourné de");
+});
+
+test("a turned capture says how, offers « Revenir à l’orientation d’origine » as a link, and its images are asked with the turn", () => {
+  for (const [turn, words] of [
+    [90, "Tourné de 90° à droite"],
+    [180, "Tourné de 180°"],
+    [270, "Tourné de 90° à gauche"],
+  ]) {
+    const markup = detail({
+      ...capture({ stage: "finalized" }),
+      orientation: turn,
+    });
+    has(textOf(markup), words, "Revenir à l’orientation d’origine");
+    assert.match(
+      markup,
+      /<button[^>]*class="btn-link"[^>]*>Revenir à l’orientation d’origine<\/button>/,
+    );
+    assert.match(markup, new RegExp(`variant=preview&amp;o=${turn}`));
+  }
+  // The read-only window turns nothing.
+  const readOnly = detail(
+    { ...capture(), orientation: 90 },
+    {
+      pageChanges: { readOnly: true },
+    },
+  );
+  lacks(textOf(readOnly), "Pivoter à gauche");
+});
+
+test("the tab's words of « Orientation » exist in every shipped language, and the buttons say left and right in each", () => {
+  const seen = new Set();
+  for (const locale of shippedLocales()) {
+    const copy = capturesCopyFor(locale);
+    for (const key of [
+      "orientationTitle",
+      "orientationHelp",
+      "rotateLeft",
+      "rotateRight",
+      "orientationReset",
+    ])
+      assert.ok(copy[key] && typeof copy[key] === "string", `${locale} ${key}`);
+    for (const turn of [90, 180, 270])
+      assert.ok(copy.orientationState(turn), `${locale} state ${turn}`);
+    assert.notEqual(copy.rotateLeft, copy.rotateRight, locale);
+    assert.doesNotMatch(
+      JSON.stringify([copy.orientationHelp, copy.orientationReset]),
+      /gratuit|libre|sans achat|free of charge/i,
+    );
+    seen.add(copy.rotateLeft);
+  }
+  assert.equal(seen.size, shippedLocales().length);
+});

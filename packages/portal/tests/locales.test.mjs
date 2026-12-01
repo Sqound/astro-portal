@@ -67,6 +67,8 @@ const inventory = {
   "portal/src/components/equipment/equipment-copy.js": { kind: "copy" },
   "portal/src/components/manage/manage-copy.js": { kind: "copy" },
   "portal/src/components/manage/portal-copy.js": { kind: "copy" },
+  // « Galeries privées »: the list, a gallery's screen, « Ajouter à une galerie ».
+  "portal/src/components/manage/galleries-copy.js": { kind: "copy" },
   "portal/src/components/space/sign-in-copy.js": { kind: "copy" },
   // The page of an address that leads nowhere, and what the pages that need a
   // space say on a server with no sign-in.
@@ -107,6 +109,9 @@ const inventory = {
   // and month names, one entry per language it reads; the decimal marks
   // come from the registry.
   "portal-app/src/lib/target-text-check.js": { kind: "content" },
+  // The gazetteer's bit per language (a number, not a text): the file's
+  // format, read by `PLACE_NAME_LOCALES`, which the registry check covers.
+  "portal/src/places/place-names.js": { kind: "content" },
   "astro-core/src/catalog-taxonomy.ts": { kind: "content" },
   // The names of the 88 constellations and of the 92 bright stars, in every
   // shipped locale (generated from `astro-core/sky-data`).
@@ -141,8 +146,8 @@ test("every copy table of the core packages is inventoried and has every shipped
 test("the inventory covers its copy tables files and content files", () => {
   const kinds = Object.values(inventory).map((entry) => entry.kind);
   // The counts follow the inventory above: a new table is listed there.
-  assert.equal(kinds.filter((kind) => kind === "copy").length, 43);
-  assert.equal(kinds.filter((kind) => kind === "content").length, 16);
+  assert.equal(kinds.filter((kind) => kind === "copy").length, 44);
+  assert.equal(kinds.filter((kind) => kind === "content").length, 17);
   for (const entry of Object.values(inventory))
     if (entry.implicit || entry.lacks) assert.ok(entry.reason);
 });

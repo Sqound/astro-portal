@@ -75,7 +75,7 @@
         }
       ],
       "id": "executed",
-      "result": "night"
+      "result": "allowed"
     },
     {
       "args": [
@@ -96,7 +96,7 @@
         }
       ],
       "id": "partial",
-      "result": "night"
+      "result": "allowed"
     },
     {
       "args": [
@@ -315,6 +315,287 @@
       ],
       "id": "edit-own-night",
       "result": "allowed"
+    },
+    {
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "date": "2030-01-01",
+          "plans": [
+            {
+              "closedAs": "executed",
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "pending-closed-executed",
+      "result": "allowed"
+    },
+    {
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "date": "2030-01-01",
+          "plans": [
+            {
+              "closedAs": "partial",
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "pending-closed-partial",
+      "result": "allowed"
+    },
+    {
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "date": "2030-01-01",
+          "plans": [
+            {
+              "closedAs": "abandoned",
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "pending-closed-abandoned",
+      "result": "allowed"
+    },
+    {
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "date": "2030-01-01",
+          "plans": [
+            {
+              "closedAs": "archived",
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "pending-closed-archived",
+      "result": "allowed"
+    },
+    {
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "date": "2030-01-01",
+          "plans": [
+            {
+              "closedAs": "partial",
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            },
+            {
+              "date": "2030-01-01",
+              "id": "b",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "pending-closed-and-pending",
+      "result": "night"
+    },
+    {
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "date": "2030-01-01",
+          "plans": [
+            {
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            },
+            {
+              "date": "2030-01-01",
+              "id": "b",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "two-pending-same-night",
+      "result": "night"
+    },
+    {
+      "args": [
+        {
+          "capabilities": { "planner.multiple": false, "sync.plan_limit": 1 },
+          "date": "2030-01-02",
+          "plans": [
+            {
+              "closedAs": "partial",
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "closed-is-still-a-guard-slot",
+      "result": "guard"
+    },
+    {
+      "args": [
+        {
+          "capabilities": { "planner.multiple": true, "sync.plan_limit": 1000 },
+          "date": "2030-01-01",
+          "plans": [
+            {
+              "closedAs": "executed",
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "closed-and-multiple",
+      "result": "allowed"
+    },
+    {
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "date": "2030-01-01",
+          "planId": "a",
+          "plans": [
+            {
+              "closedAs": "partial",
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            },
+            {
+              "date": "2030-01-01",
+              "id": "b",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "reopen-while-later-plan-pending",
+      "result": "night"
+    },
+    {
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "date": "2030-01-01",
+          "planId": "a",
+          "plans": [
+            {
+              "closedAs": "partial",
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            },
+            {
+              "closedAs": "executed",
+              "date": "2030-01-01",
+              "id": "b",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "reopen-after-later-plan-closed",
+      "result": "allowed"
+    },
+    {
+      "args": [
+        {
+          "capabilities": {
+            "planner.multiple": false,
+            "sync.plan_limit": 1000
+          },
+          "closedAs": "partial",
+          "date": "2030-01-01",
+          "plans": [
+            {
+              "date": "2030-01-01",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "write-closed-plan-on-held-night",
+      "result": "allowed"
+    },
+    {
+      "args": [
+        {
+          "capabilities": { "planner.multiple": false, "sync.plan_limit": 1 },
+          "closedAs": "partial",
+          "date": "2030-01-01",
+          "plans": [
+            {
+              "date": "2030-01-02",
+              "id": "a",
+              "place": "A",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "id": "write-closed-plan-is-still-a-guard-slot",
+      "result": "guard"
     }
   ],
   "generatedFrom": "portal@1.0.0",

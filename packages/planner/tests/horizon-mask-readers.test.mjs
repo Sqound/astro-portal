@@ -111,10 +111,16 @@ test("the web sky map and the place dialog follow the 10° grid", () => {
     ),
     "utf8",
   );
-  // A saved or picked mask is edited, and saved, on the 10° grid.
+  // A saved or picked mask is edited, and saved, on the 10° grid: the
+  // horizon edited is one of the place's (HORIZONS-04-WEB), normalised.
+  assert.match(dialog, /\.\.\.horizonEditorStart\(place, \{/);
+  const edits = readFileSync(
+    new URL("../../portal/src/planner/place-horizon-edits.js", import.meta.url),
+    "utf8",
+  );
   assert.match(
-    dialog,
-    /\.\.\.normaliseHorizonMask\(place\?\.horizonMask \|\| emptyHorizon\(\)\)/,
+    edits,
+    /\.\.\.normaliseHorizonMask\(edited \? edited\.mask : place\?\.horizonMask\)/,
   );
   assert.match(dialog, /\.\.\.normaliseHorizonMask\(profile\.mask\)/);
 });

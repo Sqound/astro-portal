@@ -20,6 +20,7 @@ import {
   customSpanOfWindow,
   movedNightSpan,
   nightSpanForecastSummary,
+  nightSpanWholeNightUsable,
   planWithNightSpan,
   steppedNightSpan,
 } from "planner/night-span.js";
@@ -611,4 +612,47 @@ test("the web span editor: a pencil at rest, a tick and « Annuler » in edition
   assert.match(component, /startEditing\(customNightSpan\(night\)\)/);
   // The chart keeps its height at rest and in edition.
   assert.match(component, /const height = custom \? 154 : 96;/);
+});
+
+// « Toute la nuit exploitable » was said above a night rated 25/100
+// (clouds from 3 to 100 %). « Exploitable » needs a forecast that backs it.
+test("« exploitable » is said of the whole night only when the forecast backs it", () => {
+  const span = { start: "2026-11-06T18:00:00Z", end: "2026-11-07T05:00:00Z" };
+  const hours = (clouds, rain = 0) =>
+    clouds.map((cloud, index) => ({
+      time: Date.parse("2026-11-06T18:00:00Z") + index * 3_600_000,
+      cloud,
+      precipitationAmount: rain,
+    }));
+  const summaryOf = (hourly) => nightSpanForecastSummary(hourly, [], span);
+  assert.equal(
+    nightSpanWholeNightUsable(summaryOf(hours([3, 10, 40, 100, 100, 80]))),
+    false,
+    "clouds up to 100 %",
+  );
+  assert.equal(nightSpanWholeNightUsable(summaryOf(hours([3, 10, 20]))), true);
+  assert.equal(
+    nightSpanWholeNightUsable(summaryOf(hours([3, 10, 20], 1.2))),
+    false,
+    "rain",
+  );
+  assert.equal(nightSpanWholeNightUsable(summaryOf([])), false, "no forecast");
+  assert.equal(nightSpanWholeNightUsable({}), false);
+  for (const locale of [
+    "fr",
+    "en",
+    "de",
+    "es",
+    "it",
+    "pt-BR",
+    "ja",
+    "ru",
+    "zh-Hans",
+    "zh-Hant",
+  ])
+    assert.ok(message(locale, "plannerNightSpanWholeDark").length > 2, locale);
+  assert.equal(
+    message("fr", "plannerNightSpanWholeDark"),
+    "Toute la nuit noire",
+  );
 });

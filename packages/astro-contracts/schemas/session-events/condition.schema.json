@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://astroportal.invalid/schemas/session-events/condition.schema.json",
   "title": "Astro Portal session event payload: condition",
-  "description": "A weather/seeing field note: what the sky is doing, not what the equipment is doing (see equipment_issue for that). Every field is optional so a single tap (e.g. a sky-state icon) already produces a valid event, but at least one of sky/seeing/transparency/notes must be present — an empty condition event carries no information. No GPS or precise position is ever part of this payload: the session's own location, if any, comes from its plan. `cause` names what in the sky is the trouble (clouds, wind, dew): it is what lets a target given up for `weather` be counted under wind or dew rather than clouds. See session-events.md for what this type is for and what it deliberately is not.",
+  "description": "A weather/seeing field note: what the sky is doing, not what the equipment is doing (see equipment_issue for that). Every field is optional so a single tap (e.g. a sky-state icon) already produces a valid event, but at least one of sky/seeing/transparency/wind/dew/notes/cause must be present — an empty condition event carries no information. No GPS or precise position is ever part of this payload: the session's own location, if any, comes from its plan. `cause` names what in the sky is the trouble (clouds, wind, dew): it is what lets a target given up for `weather` be counted under wind or dew rather than clouds. See session-events.md for what this type is for and what it deliberately is not.",
   "type": "object",
   "properties": {
     "sky": {
@@ -31,6 +31,15 @@
       "maximum": 5,
       "description": "1 (poor) to 5 (excellent)."
     },
+    "wind": {
+      "type": "string",
+      "enum": ["calm", "light", "strong"],
+      "description": "Additive: the wind the person felt, three steps (« Calme », « Faible », « Fort »): an impression, not a measure. It is not a `cause`: it says how the night was, never that a target was given up for it."
+    },
+    "dew": {
+      "type": "boolean",
+      "description": "Additive: whether dew formed on the optics or the equipment (« Rosée » : Non / Oui)."
+    },
     "notes": {
       "type": "string",
       "maxLength": 300
@@ -47,6 +56,8 @@
         { "required": ["sky"] },
         { "required": ["seeing"] },
         { "required": ["transparency"] },
+        { "required": ["wind"] },
+        { "required": ["dew"] },
         { "required": ["notes"] },
         { "required": ["cause"] }
       ]

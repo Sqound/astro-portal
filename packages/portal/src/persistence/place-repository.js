@@ -1,10 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { publishChange } from "../api/change-bus.js";
 import { calibrationValuesChanged } from "../calibration/refresh-hook.js";
+import {
+  combineHorizonMasks,
+  normaliseLastSurvey,
+  normalisePlaceHorizon,
+  placeHorizonLimit,
+  placeHorizons,
+  placeHorizonsAfterMaskWrite,
+  surveyMethods,
+  surveyQualities,
+} from "../planner/horizon-mask.js";
+import { mergedPlace, repointedPlanLocation } from "../planner/place-merge.js";
 import { normalizeKnownPlaceLink, placeKinds } from "../planner/state.js";
 import { normalizeSkyEntered } from "../sky-brightness-source.js";
 import { createDatabaseDriver } from "./database.js";
 import { applyMigrations } from "./migration-runner.js";
+import { refreshPlannerPayloadsFor } from "./planner-state-repository.js";
 
 /**
  * The places of
@@ -31,6 +43,42 @@ import { applyMigrations } from "./migration-runner.js";
  * the other plans keep their own copy of the place. At most 200 live places
  * per space. Each applied write publishes the existing `places` domain of
  * the change signal, after its transaction.
+ *
+ * Several horizons (HORIZONS-01-MODEL): a place keeps `horizons` (one per
+ * observing post, at most six) and its `horizonMask` is their combined mask,
+ * derived here (`horizon-mask.js`, the rules of the shared fixture
+ * `places-horizons.json`). A place stored before the field is read as one
+ * horizon « Horizon » (id `<place id>:horizon`) when its mask records
+ * something, as none otherwise: read, never rewritten (no SQL migration — the
+ * next write stores the horizons; the phone and the web derive the same id).
+ * The safeguard for an application older than the field, whose write carries
+ * `horizonMask` and no `horizons`: the horizons the service holds are kept
+ * when that mask is the same sky as their combined mask; a different mask
+ * (the older application surveyed again) replaces the first horizon's and
+ * keeps the others; a place with one horizon or none is read from that mask,
+ * as before the field (`placeHorizonsAfterMaskWrite`). A write that gives
+ * `horizons` has its `horizonMask` ignored and derived. The place stays one
+ * block under the rule of the most recent edit.
+ *
+ * Merge (PLACES-MERGE-01, `POST /v1/places/{kept}/merge`): two places of the
+ * space become one, in one transaction, and only when the person asks (the
+ * clients flag pairs less than 20 m apart, never merge on their own). The
+ * kept place keeps its id, name and settings and gains every horizon of both
+ * (`place-merge.js`, the shared fixture `places-merge.json`); the absorbed
+ * place's sky measures (`place_sky_measures`) move to the kept place (one
+ * per night: the most recent wins), the default place and the plans to
+ * execute that used it are repointed (a plan keeps its own frozen mask and
+ * its horizon, now one of the kept place's; the plans executed, partial,
+ * abandoned or archived keep their copy as it is — a merge is not a deletion
+ * and passes over `place_in_use`), and the absorbed place becomes a
+ * tombstone that says where it went (`mergedInto { placeId, mergedAt }` in
+ * its details). That tombstone is kept while a plan still names it, for the
+ * Journal and the statistics to read the nights done there under the kept
+ * place (`mergedPlaceAliases`), and no write ever brings it back. The merge
+ * applies whatever the edits of the two places since its gesture (it reads
+ * them as they are now); its `editedAt` only moves the kept place's and the
+ * default place's instants forward, so that an older queued write cannot
+ * undo it.
  */
 
 export const PLACE_LIMIT = 200;
@@ -137,22 +185,128 @@ function horizonMaskOf(value) {
       throw invalid(
         "A horizon mask's points run from azimuth 0 to 350 every 10°, each with an altitude from 0 to 90.",
       );
-    // The instant the 10° sector was last surveyed,
-    // or absent (« à relever »).
+    // The instant the 10° sector was last surveyed, or absent (« à relever »),
+    // and, additively, how (`surveyMethod`) and how far to trust it
+    // (`surveyQuality`); each absent or `null` when not given.
     const surveyedAt = point.surveyedAt;
-    if (surveyedAt === null || surveyedAt === undefined)
-      return { azimuth: index * 10, altitude };
-    if (typeof surveyedAt !== "string" || !placeInstant(surveyedAt))
+    let surveyedInstant;
+    if (surveyedAt !== null && surveyedAt !== undefined) {
+      if (typeof surveyedAt !== "string" || !placeInstant(surveyedAt))
+        throw invalid(
+          "A horizon mask point's surveyedAt is an ISO 8601 instant, or absent.",
+        );
+      surveyedInstant = placeInstant(surveyedAt);
+    }
+    const { surveyMethod, surveyQuality, atLeast } = point;
+    // HORIZON-OBSTACLE-HAUT-CODE-02: `atLeast` (the altitude is a lower
+    // bound), `true` or absent; `false` and `null` are read as absent.
+    if (
+      atLeast !== null &&
+      atLeast !== undefined &&
+      typeof atLeast !== "boolean"
+    )
       throw invalid(
-        "A horizon mask point's surveyedAt is an ISO 8601 instant, or absent.",
+        "A horizon mask point's atLeast is true (its altitude is a lower bound), or absent.",
+      );
+    if (
+      surveyMethod !== null &&
+      surveyMethod !== undefined &&
+      !surveyMethods.includes(surveyMethod)
+    )
+      throw invalid(
+        `A horizon mask point's surveyMethod is one of ${surveyMethods.join(", ")}, or absent.`,
+      );
+    if (
+      surveyQuality !== null &&
+      surveyQuality !== undefined &&
+      !surveyQualities.includes(surveyQuality)
+    )
+      throw invalid(
+        `A horizon mask point's surveyQuality is one of ${surveyQualities.join(", ")}, or absent.`,
       );
     return {
       azimuth: index * 10,
       altitude,
-      surveyedAt: placeInstant(surveyedAt),
+      ...(surveyedInstant ? { surveyedAt: surveyedInstant } : {}),
+      ...(surveyMethod ? { surveyMethod } : {}),
+      ...(surveyQuality ? { surveyQuality } : {}),
+      ...(atLeast === true ? { atLeast: true } : {}),
     };
   });
   return { enabled: value.enabled, points };
+}
+
+/**
+ * The `horizons` of a write: at most six, each `{ id, name, mask }` with an
+ * id of its own, or `invalid_request`. `undefined` when the write has none
+ * (an application older than the field).
+ */
+function horizonsOf(value) {
+  if (value === null || value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > placeHorizonLimit)
+    throw invalid(
+      `horizons is a list of ${placeHorizonLimit} horizons at most.`,
+    );
+  const ids = new Set();
+  return value.map((entry) => {
+    const horizon = normalisePlaceHorizon(entry);
+    if (!horizon)
+      throw invalid(
+        "A horizon is { id, name of 1 to 100 characters, mask }, its id of letters, digits, « . », « _ », « : » or « - ».",
+      );
+    if (ids.has(horizon.id))
+      throw invalid("Each horizon of a place has its own id.");
+    ids.add(horizon.id);
+    // The mask is checked as a place's mask is, and `lastSurvey`, when given,
+    // is `{ at, method, panels, azimuthSource? }` or the write is refused.
+    const { lastSurvey: _normalised, ...rest } = horizon;
+    const given = entry.lastSurvey;
+    if (given === null || given === undefined)
+      return { ...rest, mask: horizonMaskOf(entry.mask) };
+    const lastSurvey = normaliseLastSurvey(given);
+    if (
+      !lastSurvey ||
+      !placeInstant(lastSurvey.at) ||
+      // An azimuth source that is given is one of the four, or `null`.
+      (given.azimuthSource !== null &&
+        given.azimuthSource !== undefined &&
+        lastSurvey.azimuthSource === undefined)
+    )
+      throw invalid(
+        "A horizon's lastSurvey is { at (an ISO 8601 instant), method, panels (a whole number), azimuthSource (optional) }.",
+      );
+    return {
+      ...rest,
+      mask: horizonMaskOf(entry.mask),
+      lastSurvey: { ...lastSurvey, at: placeInstant(lastSurvey.at) },
+    };
+  });
+}
+
+/**
+ * The details of a write with their horizons settled: the horizons given,
+ * else the safeguard's (the horizons `stored` holds, after the written
+ * mask), and `horizonMask` derived — their combined mask, or without a
+ * horizon the mask as written (`null` when horizons were given empty).
+ */
+export function placeDetailsWithHorizons(details, stored = null) {
+  const given = details.horizons !== undefined;
+  const horizons = given
+    ? details.horizons
+    : placeHorizonsAfterMaskWrite(
+        placeHorizons(stored ? { ...stored, id: details.id } : {}),
+        details.horizonMask,
+        details.id,
+      );
+  return {
+    ...details,
+    horizons,
+    horizonMask: horizons.length
+      ? combineHorizonMasks(horizons)
+      : given
+        ? null
+        : details.horizonMask,
+  };
 }
 
 const optionalText = (value, limit, label) => {
@@ -166,7 +320,8 @@ const optionalText = (value, limit, label) => {
  * The stored details of a place from the body of a write: the whole place,
  * one block. Unknown fields, `usage`, `createdAt` and `updatedAt` are
  * ignored; `editedAt` is required. Answers `{ details, editedAt }` (the
- * instant as written, before the cap).
+ * instant as written, before the cap); `details.horizons` is there only when
+ * the write gave them, `placeDetailsWithHorizons` settles them.
  */
 export function normalizePlaceWrite(body, placeId) {
   if (!plain(body)) throw invalid("A JSON place is required.");
@@ -221,6 +376,7 @@ export function normalizePlaceWrite(body, placeId) {
     if (timeZone !== undefined) timeZoneSource = body.timeZoneSource;
   }
   const horizonMask = horizonMaskOf(body.horizonMask);
+  const horizons = horizonsOf(body.horizons);
   let horizonStatus;
   if (body.horizonStatus !== null && body.horizonStatus !== undefined) {
     if (!["verified", "unverified"].includes(body.horizonStatus))
@@ -259,6 +415,7 @@ export function normalizePlaceWrite(body, placeId) {
     ...(elevation !== undefined ? { elevation } : {}),
     ...(timeZone !== undefined ? { timeZone } : {}),
     ...(timeZoneSource !== undefined ? { timeZoneSource } : {}),
+    ...(horizons !== undefined ? { horizons } : {}),
     horizonMask,
     ...(horizonStatus !== undefined ? { horizonStatus } : {}),
     ...(skyEntered ? { skyEntered } : {}),
@@ -308,7 +465,7 @@ function placeResourceFor(row, usage) {
     ),
     ...pick("timeZone", (value) => typeof value === "string" && value !== ""),
     ...pick("timeZoneSource", (value) => value === "chosen"),
-    horizonMask: plain(details.horizonMask) ? details.horizonMask : null,
+    ...horizonFieldsOf(row.client_id, details),
     ...pick("horizonStatus", (value) =>
       ["verified", "unverified"].includes(value),
     ),
@@ -320,6 +477,21 @@ function placeResourceFor(row, usage) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     usage: usage || { pendingPlans: [], pastPlans: [] },
+  };
+}
+
+// `horizons` and the derived `horizonMask` of stored details: a place stored
+// before the field is read with the one horizon its recorded mask is, or none
+// (its mask then as stored).
+function horizonFieldsOf(placeId, details) {
+  const horizons = placeHorizons({ ...details, id: placeId });
+  return {
+    horizons,
+    horizonMask: horizons.length
+      ? combineHorizonMasks(horizons)
+      : plain(details.horizonMask)
+        ? details.horizonMask
+        : null,
   };
 }
 
@@ -386,13 +558,161 @@ async function livePlaceCount(executor, tenantId) {
   );
 }
 
-/** Removes the space's tombstones older than 90 days (their instant). */
+/** Where a tombstone went when it was merged: `{ placeId, mergedAt }`, or `null`. */
+function mergedIntoOf(row) {
+  const merged = parseJson(row?.details_json, {})?.mergedInto;
+  return plain(merged) && typeof merged.placeId === "string" ? merged : null;
+}
+
+/**
+ * Removes the space's tombstones older than 90 days (their instant), but a
+ * merged place's while a plan not deleted still names it (the Journal reads
+ * its nights under the kept place).
+ */
 async function purgeTombstones(executor, tenantId, timestamp) {
   const horizon = new Date(Date.parse(timestamp) - TOMBSTONE_MS).toISOString();
-  await executor.run(
-    "DELETE FROM known_locations WHERE tenant_id = ? AND deleted_at IS NOT NULL AND edited_at <= ?",
-    [tenantId, horizon],
+  const expired = (
+    await executor.query(
+      "SELECT id, client_id, details_json FROM known_locations WHERE tenant_id = ? AND deleted_at IS NOT NULL AND edited_at <= ?",
+      [tenantId, horizon],
+    )
+  ).rows;
+  if (!expired.length) return;
+  const cited = expired.some((row) => mergedIntoOf(row))
+    ? await usageByPlace(executor, tenantId)
+    : new Map();
+  for (const row of expired) {
+    if (mergedIntoOf(row) && cited.has(row.client_id)) continue;
+    await executor.run("DELETE FROM known_locations WHERE id = ?", [row.id]);
+  }
+}
+
+/**
+ * The places of the space that were merged into another, each with the live
+ * place it now is (a chain of merges followed to its end):
+ * `[{ placeId, mergedInto, mergedAt }]`, the oldest merge first. A place
+ * merged into one deleted since is left out.
+ */
+export async function mergedPlaceAliases(executor, tenantId) {
+  const rows = (
+    await executor.query(
+      "SELECT client_id, details_json, deleted_at FROM known_locations WHERE tenant_id = ?",
+      [tenantId],
+    )
+  ).rows;
+  const live = new Set(
+    rows.filter((row) => !row.deleted_at).map((row) => row.client_id),
   );
+  const into = new Map();
+  for (const row of rows) {
+    const merged = row.deleted_at ? mergedIntoOf(row) : null;
+    if (merged) into.set(row.client_id, merged);
+  }
+  const aliases = [];
+  for (const [placeId, merged] of into) {
+    let target = merged.placeId;
+    const seen = new Set([placeId]);
+    while (into.has(target) && !seen.has(target)) {
+      seen.add(target);
+      target = into.get(target).placeId;
+    }
+    if (live.has(target))
+      aliases.push({
+        placeId,
+        mergedInto: target,
+        mergedAt: merged.mergedAt,
+      });
+  }
+  return aliases.sort((a, b) =>
+    a.mergedAt === b.mergedAt
+      ? a.placeId.localeCompare(b.placeId)
+      : a.mergedAt < b.mergedAt
+        ? -1
+        : 1,
+  );
+}
+
+const alreadyMerged = (merged) =>
+  new PlaceStoreError(
+    "place_already_merged",
+    "This place was already merged into another one.",
+    { status: 409, mergedInto: merged.placeId },
+  );
+
+const laterInstant = (a, b) =>
+  !a ? b : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b;
+
+/** The body of `POST /v1/places/{kept}/merge`: `{ absorbedPlaceId, editedAt }`. */
+export function normalizePlaceMerge(body, keptPlaceId) {
+  if (!plain(body))
+    throw invalid("A JSON { absorbedPlaceId, editedAt } is required.");
+  const absorbedPlaceId = placeIdentifier(body.absorbedPlaceId);
+  if (absorbedPlaceId === keptPlaceId)
+    throw invalid("A place is merged into another place, not into itself.");
+  const editedAt = placeInstant(body.editedAt);
+  if (!editedAt)
+    throw invalid("editedAt, the instant of the merge, is required.");
+  return { absorbedPlaceId, editedAt };
+}
+
+// The plans to execute (stored `pending`, not frozen) whose copy of the place
+// names [placeId].
+async function pendingPlansOf(executor, tenantId, placeId) {
+  return (
+    await executor.query(
+      `SELECT id, name, plan_date, status, location_json FROM plans
+       WHERE tenant_id = ? AND deleted_at IS NULL AND status = ? AND frozen_at IS NULL
+         AND location_json IS NOT NULL
+       ORDER BY plan_date, created_at, id`,
+      [tenantId, "pending"],
+    )
+  ).rows.filter((row) => parseJson(row.location_json)?.id === placeId);
+}
+
+// Moves the absorbed place's sky measures to the kept place: one per night,
+// the most recent (its median instant, then its upload) wins. Answers how
+// many measures the kept place gained.
+async function repointSkyMeasures(executor, tenantId, absorbedId, keptId) {
+  const rows = (
+    await executor.query(
+      "SELECT id, place_id, night, observed_at, updated_at FROM place_sky_measures WHERE tenant_id = ? AND place_id IN (?, ?)",
+      [tenantId, absorbedId, keptId],
+    )
+  ).rows;
+  const kept = new Map(
+    rows
+      .filter((row) => row.place_id === keptId)
+      .map((row) => [row.night, row]),
+  );
+  const recency = (row) => [
+    Date.parse(row.observed_at) || 0,
+    Date.parse(row.updated_at) || 0,
+  ];
+  const newer = (a, b) => {
+    const [ao, au] = recency(a);
+    const [bo, bu] = recency(b);
+    return ao !== bo ? ao > bo : au > bu;
+  };
+  let moved = 0;
+  for (const row of rows.filter((entry) => entry.place_id === absorbedId)) {
+    const rival = kept.get(row.night);
+    if (rival && !newer(row, rival)) {
+      await executor.run("DELETE FROM place_sky_measures WHERE id = ?", [
+        row.id,
+      ]);
+      continue;
+    }
+    if (rival)
+      await executor.run("DELETE FROM place_sky_measures WHERE id = ?", [
+        rival.id,
+      ]);
+    await executor.run(
+      "UPDATE place_sky_measures SET place_id = ? WHERE id = ?",
+      [keptId, row.id],
+    );
+    moved += 1;
+  }
+  return moved;
 }
 
 const limitReached = () =>
@@ -488,7 +808,7 @@ export async function importPlacesInto(
     if (created)
       creations.push({
         placeId,
-        details,
+        details: placeDetailsWithHorizons(details),
         editedAt: cappedPlaceInstant(editedAt, timestamp),
       });
   }
@@ -510,6 +830,7 @@ export async function importPlacesInto(
  * - write({ tenantId, placeId, body, timestamp, … }) → { place, applied, created }
  * - remove({ tenantId, placeId, at, timestamp, … }) → { deleted, place? }
  * - setDefault({ tenantId, placeId, editedAt, timestamp, … }) → { defaultPlaceId, defaultPlaceEditedAt, applied }
+ * - merge({ tenantId, placeId, body, timestamp, … }) → { place, applied, repointed, droppedHorizons }
  * - importPlaces({ tenantId, places, timestamp, … }) → { places, imported }
  */
 export async function createPlaceRepository({
@@ -523,8 +844,12 @@ export async function createPlaceRepository({
   await applyMigrations(db, dialect);
 
   /** After a committed write that changed the space's places. */
-  async function changed(tenantId, originClientInstanceId) {
-    publishChange({ tenantId, domains: ["places"], originClientInstanceId });
+  async function changed(tenantId, originClientInstanceId, domains = []) {
+    publishChange({
+      tenantId,
+      domains: ["places", ...domains],
+      originClientInstanceId,
+    });
     // A place may carry the sky value its person typed.
     await calibrationValuesChanged(tenantId);
   }
@@ -538,7 +863,12 @@ export async function createPlaceRepository({
       const normalizedTenantId = requiredIdentifier(tenantId, "Tenant id");
       return await db.transaction(async (transaction) => {
         await purgeTombstones(transaction, normalizedTenantId, timestamp);
-        return await placeListFor(transaction, normalizedTenantId);
+        const list = await placeListFor(transaction, normalizedTenantId);
+        const merged = await mergedPlaceAliases(
+          transaction,
+          normalizedTenantId,
+        );
+        return merged.length ? { ...list, merged } : list;
       });
     },
 
@@ -604,7 +934,7 @@ export async function createPlaceRepository({
           await insertPlace(transaction, {
             tenantId: normalizedTenantId,
             placeId: normalizedPlaceId,
-            details,
+            details: placeDetailsWithHorizons(details),
             editedAt,
             timestamp,
           });
@@ -619,6 +949,9 @@ export async function createPlaceRepository({
           );
         }
         const keptAt = Date.parse(current.edited_at || current.updated_at);
+        // A place merged into another one is never brought back.
+        if (current.deleted_at && mergedIntoOf(current))
+          return { applied: false, created: false, place: null };
         if (!(Date.parse(editedAt) > keptAt))
           return current.deleted_at
             ? { applied: false, created: false, place: null }
@@ -628,9 +961,15 @@ export async function createPlaceRepository({
           (await livePlaceCount(transaction, normalizedTenantId)) >= PLACE_LIMIT
         )
           throw limitReached();
+        // The safeguard reads the horizons the service holds, a deleted
+        // place's too (a write that brings it back keeps them).
+        const kept = placeDetailsWithHorizons(
+          details,
+          parseJson(current.details_json, {}),
+        );
         await transaction.run(
           "UPDATE known_locations SET details_json = ?, edited_at = ?, deleted_at = NULL, updated_at = ? WHERE id = ?",
-          [JSON.stringify(details), editedAt, timestamp, current.id],
+          [JSON.stringify(kept), editedAt, timestamp, current.id],
         );
         return await answer(
           await placeRowFor(transaction, normalizedTenantId, normalizedPlaceId),
@@ -695,6 +1034,170 @@ export async function createPlaceRepository({
       });
       if (result.deleted)
         await changed(normalizedTenantId, originClientInstanceId);
+      return result;
+    },
+
+    /**
+     * `POST /v1/places/{keptPlaceId}/merge` `{ absorbedPlaceId, editedAt }`:
+     * the two places become the kept one, in one transaction (see the head
+     * of this file). Answers `{ place, applied, repointed: { defaultPlace,
+     * pendingPlans, skyMeasures }, droppedHorizons }`; a replay of a merge
+     * already done (the same two places) answers `applied: false` with the
+     * kept place. Refused: the same place twice (`400`), a place that is not
+     * a live place of the space (`404`, a place of another space included),
+     * a place already merged into another one (`409 place_already_merged`).
+     */
+    async merge({
+      tenantId,
+      placeId,
+      body,
+      originClientInstanceId = null,
+      timestamp = new Date().toISOString(),
+    }) {
+      const normalizedTenantId = requiredIdentifier(tenantId, "Tenant id");
+      const keptId = placeIdentifier(placeId);
+      const { absorbedPlaceId: absorbedId, editedAt: written } =
+        normalizePlaceMerge(body, keptId);
+      const editedAt = cappedPlaceInstant(written, timestamp);
+      const result = await db.transaction(async (transaction) => {
+        await purgeTombstones(transaction, normalizedTenantId, timestamp);
+        const kept = await placeRowFor(transaction, normalizedTenantId, keptId);
+        const absorbed = await placeRowFor(
+          transaction,
+          normalizedTenantId,
+          absorbedId,
+        );
+        if (kept?.deleted_at && mergedIntoOf(kept))
+          throw alreadyMerged(mergedIntoOf(kept));
+        if (!kept || kept.deleted_at || !absorbed) throw notFound();
+        const answer = async (applied, extra) => {
+          const usage = await usageByPlace(transaction, normalizedTenantId);
+          const row = await placeRowFor(
+            transaction,
+            normalizedTenantId,
+            keptId,
+          );
+          return {
+            place: placeResourceFor(row, usage.get(row.client_id)),
+            applied,
+            ...extra,
+          };
+        };
+        if (absorbed.deleted_at) {
+          const merged = mergedIntoOf(absorbed);
+          if (!merged) throw notFound();
+          if (merged.placeId !== keptId) throw alreadyMerged(merged);
+          return await answer(false, {
+            repointed: {
+              defaultPlace: false,
+              pendingPlans: [],
+              skyMeasures: 0,
+            },
+            droppedHorizons: [],
+          });
+        }
+        const keptDetails = {
+          ...parseJson(kept.details_json, {}),
+          id: keptId,
+        };
+        const absorbedDetails = {
+          ...parseJson(absorbed.details_json, {}),
+          id: absorbedId,
+        };
+        const { place, horizonIds, dropped } = mergedPlace(
+          keptDetails,
+          absorbedDetails,
+        );
+        await transaction.run(
+          "UPDATE known_locations SET details_json = ?, edited_at = ?, updated_at = ? WHERE id = ?",
+          [
+            JSON.stringify(place),
+            laterInstant(kept.edited_at || kept.updated_at, editedAt),
+            timestamp,
+            kept.id,
+          ],
+        );
+        await transaction.run(
+          "UPDATE known_locations SET details_json = ?, deleted_at = ?, edited_at = ?, updated_at = ? WHERE id = ?",
+          [
+            JSON.stringify({
+              ...parseJson(absorbed.details_json, {}),
+              mergedInto: { placeId: keptId, mergedAt: timestamp },
+            }),
+            timestamp,
+            laterInstant(absorbed.edited_at || absorbed.updated_at, editedAt),
+            timestamp,
+            absorbed.id,
+          ],
+        );
+        const preference = await defaultPreference(
+          transaction,
+          normalizedTenantId,
+        );
+        const defaultPlace = preference?.default_place_id === absorbedId;
+        if (defaultPlace)
+          await transaction.run(
+            "UPDATE place_preferences SET default_place_id = ?, edited_at = ?, updated_at = ? WHERE tenant_id = ?",
+            [
+              keptId,
+              laterInstant(preference.edited_at, editedAt),
+              timestamp,
+              normalizedTenantId,
+            ],
+          );
+        const skyMeasures = await repointSkyMeasures(
+          transaction,
+          normalizedTenantId,
+          absorbedId,
+          keptId,
+        );
+        const plans = await pendingPlansOf(
+          transaction,
+          normalizedTenantId,
+          absorbedId,
+        );
+        for (const plan of plans)
+          await transaction.run(
+            "UPDATE plans SET location_json = ? WHERE id = ? AND tenant_id = ?",
+            [
+              JSON.stringify(
+                repointedPlanLocation(
+                  parseJson(plan.location_json),
+                  place,
+                  horizonIds,
+                  absorbedId,
+                ),
+              ),
+              plan.id,
+              normalizedTenantId,
+            ],
+          );
+        if (plans.length)
+          await refreshPlannerPayloadsFor(transaction, {
+            tenantId: normalizedTenantId,
+            planIds: plans.map((plan) => plan.id),
+            timestamp,
+          });
+        return await answer(true, {
+          repointed: {
+            defaultPlace,
+            pendingPlans: plans.map((plan) => ({
+              planId: plan.id,
+              name: plan.name,
+              planDate: plan.plan_date || null,
+              status: apiPlanStatusFor(plan.status),
+            })),
+            skyMeasures,
+          },
+          droppedHorizons: dropped,
+        });
+      });
+      if (result.applied)
+        await changed(
+          normalizedTenantId,
+          originClientInstanceId,
+          result.repointed.pendingPlans.length ? ["plans"] : [],
+        );
       return result;
     },
 

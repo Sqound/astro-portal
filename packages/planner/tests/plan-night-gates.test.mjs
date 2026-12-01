@@ -49,11 +49,11 @@ test("the open core has neutral night and guard sentences in every language", as
   const { HELD_COPY } = await import("../dist/capability-gates.js");
   assert.equal(
     HELD_COPY.fr.planLimit,
-    "Ce service n’autorise qu’un plan par nuit. Un autre plan pour cette nuit ne peut pas être créé ici.",
+    "Ce service n’autorise qu’un seul plan à la fois par nuit. Terminez ou supprimez le plan en cours pour en créer un autre.",
   );
   assert.equal(
     HELD_COPY.fr.planLimitLocal,
-    "Plusieurs plans pour une même nuit ne sont pas disponibles avec ce service.",
+    "Plusieurs plans en même temps pour une même nuit ne sont pas disponibles avec ce service.",
   );
   assert.equal(
     HELD_COPY.fr.planGuard,

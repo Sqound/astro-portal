@@ -170,7 +170,7 @@ test("the card: one button with the score, the story's sentence and « Créneau 
     html,
     /class="tonight-verdict-hit"[^>]*aria-label="Verdict de la nuit, \d+\/100, Nuit [^"]+\. [^"]+"/u,
   );
-  assert.match(html, /aria-description="Ouvre le détail de la note"/u);
+  assert.match(html, /aria-description="Ouvrir le détail de la note"/u);
   assert.match(html, /data-testid="tonight-verdict-ideal"/u);
   // The link is a 20 px icon, named by the same words.
   assert.match(

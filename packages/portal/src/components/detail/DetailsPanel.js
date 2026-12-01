@@ -11,6 +11,8 @@ import {
   optionLabel,
 } from "portal/format.js";
 import { message } from "portal/i18n.js";
+import { capturesCopyFor } from "portal/components/manage/captures-copy.js";
+import { fileKind } from "portal/components/manage/captures-format.js";
 import { CaptureQuality } from "portal/components/quality/CaptureQuality.js";
 import { KnowledgeStory } from "./KnowledgeStory.js";
 import { ProgressionHistory } from "./ProgressionPlayer.js";
@@ -1002,7 +1004,12 @@ export function DetailsPanel({
             href={asset.downloadUrl}
             download
           >
-            {message(locale, "download")}
+            {/* The format of the file it downloads, never assumed: the same
+                words as the owner's « Fichier » zone. */}
+            {capturesCopyFor(locale).downloadOriginal(
+              fileKind(asset.downloadUrl),
+              "",
+            )}
           </a>
         </div>
       )}

@@ -15,6 +15,161 @@
         "longitude": -30,
         "elevation": "1240",
         "timeZone": "Atlantic/Azores",
+        "horizons": [
+          {
+            "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f:horizon",
+            "name": "Horizon",
+            "mask": {
+              "enabled": true,
+              "points": [
+                {
+                  "azimuth": 0,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 10,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 20,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 30,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 40,
+                  "altitude": 15
+                },
+                {
+                  "azimuth": 50,
+                  "altitude": 15
+                },
+                {
+                  "azimuth": 60,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 70,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 80,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 90,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 100,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 110,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 120,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 130,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 140,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 150,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 160,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 170,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 180,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 190,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 200,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 210,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 220,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 230,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 240,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 250,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 260,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 270,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 280,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 290,
+                  "altitude": 16
+                },
+                {
+                  "azimuth": 300,
+                  "altitude": 18
+                },
+                {
+                  "azimuth": 310,
+                  "altitude": 16
+                },
+                {
+                  "azimuth": 320,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 330,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 340,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 350,
+                  "altitude": 9
+                }
+              ]
+            }
+          }
+        ],
         "horizonMask": {
           "enabled": true,
           "points": [
@@ -210,6 +365,7 @@
         "name": "Jardin de la maison",
         "latitude": 45.1,
         "longitude": -30.1,
+        "horizons": [],
         "horizonMask": null,
         "editedAt": "2026-10-02T18:00:00.000Z",
         "createdAt": "2026-10-02T18:00:01.000Z",
@@ -217,6 +373,512 @@
         "usage": {
           "pendingPlans": [],
           "pastPlans": []
+        }
+      }
+    },
+    {
+      "id": "place-two-horizons",
+      "description": "A place with two observing posts: `horizonMask` is their combined mask, derived (at each 10° the lower of the two).",
+      "schema": "place.schema.json#/$defs/place",
+      "value": {
+        "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+        "name": "Col des Étoiles",
+        "locality": "Col des Étoiles, Massif imaginaire",
+        "latitude": 45,
+        "longitude": -30,
+        "elevation": "1240",
+        "timeZone": "Atlantic/Azores",
+        "horizons": [
+          {
+            "id": "6f1c2b9e-1d3a-4c55-9a0e-5b7d2c8e4f01",
+            "name": "Balcon",
+            "mask": {
+              "enabled": true,
+              "points": [
+                {
+                  "azimuth": 0,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 10,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 20,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 30,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 40,
+                  "altitude": 15
+                },
+                {
+                  "azimuth": 50,
+                  "altitude": 15
+                },
+                {
+                  "azimuth": 60,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 70,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 80,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 90,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 100,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 110,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 120,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 130,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 140,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 150,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 160,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 170,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 180,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 190,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 200,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 210,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 220,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 230,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 240,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 250,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 260,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 270,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 280,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 290,
+                  "altitude": 16
+                },
+                {
+                  "azimuth": 300,
+                  "altitude": 18
+                },
+                {
+                  "azimuth": 310,
+                  "altitude": 16
+                },
+                {
+                  "azimuth": 320,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 330,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 340,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 350,
+                  "altitude": 9
+                }
+              ]
+            }
+          },
+          {
+            "id": "6f1c2b9e-1d3a-4c55-9a0e-5b7d2c8e4f02",
+            "name": "Jardin",
+            "mask": {
+              "enabled": true,
+              "points": [
+                {
+                  "azimuth": 0,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 10,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 20,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 30,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 40,
+                  "altitude": 19,
+                  "surveyedAt": "2026-11-02T18:05:00.000Z"
+                },
+                {
+                  "azimuth": 50,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 60,
+                  "altitude": 16
+                },
+                {
+                  "azimuth": 70,
+                  "altitude": 7
+                },
+                {
+                  "azimuth": 80,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 90,
+                  "altitude": 3
+                },
+                {
+                  "azimuth": 100,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 110,
+                  "altitude": 2
+                },
+                {
+                  "azimuth": 120,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 130,
+                  "altitude": 3
+                },
+                {
+                  "azimuth": 140,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 150,
+                  "altitude": 7
+                },
+                {
+                  "azimuth": 160,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 170,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 180,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 190,
+                  "altitude": 2
+                },
+                {
+                  "azimuth": 200,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 210,
+                  "altitude": 2
+                },
+                {
+                  "azimuth": 220,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 230,
+                  "altitude": 2
+                },
+                {
+                  "azimuth": 240,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 250,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 260,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 270,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 280,
+                  "altitude": 18
+                },
+                {
+                  "azimuth": 290,
+                  "altitude": 13
+                },
+                {
+                  "azimuth": 300,
+                  "altitude": 22
+                },
+                {
+                  "azimuth": 310,
+                  "altitude": 13
+                },
+                {
+                  "azimuth": 320,
+                  "altitude": 18
+                },
+                {
+                  "azimuth": 330,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 340,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 350,
+                  "altitude": 6
+                }
+              ]
+            }
+          }
+        ],
+        "horizonMask": {
+          "enabled": true,
+          "points": [
+            {
+              "azimuth": 0,
+              "altitude": 8
+            },
+            {
+              "azimuth": 10,
+              "altitude": 5
+            },
+            {
+              "azimuth": 20,
+              "altitude": 10
+            },
+            {
+              "azimuth": 30,
+              "altitude": 9
+            },
+            {
+              "azimuth": 40,
+              "altitude": 15
+            },
+            {
+              "azimuth": 50,
+              "altitude": 12
+            },
+            {
+              "azimuth": 60,
+              "altitude": 12
+            },
+            {
+              "azimuth": 70,
+              "altitude": 7
+            },
+            {
+              "azimuth": 80,
+              "altitude": 8
+            },
+            {
+              "azimuth": 90,
+              "altitude": 3
+            },
+            {
+              "azimuth": 100,
+              "altitude": 5
+            },
+            {
+              "azimuth": 110,
+              "altitude": 2
+            },
+            {
+              "azimuth": 120,
+              "altitude": 5
+            },
+            {
+              "azimuth": 130,
+              "altitude": 3
+            },
+            {
+              "azimuth": 140,
+              "altitude": 8
+            },
+            {
+              "azimuth": 150,
+              "altitude": 7
+            },
+            {
+              "azimuth": 160,
+              "altitude": 10
+            },
+            {
+              "azimuth": 170,
+              "altitude": 5
+            },
+            {
+              "azimuth": 180,
+              "altitude": 6
+            },
+            {
+              "azimuth": 190,
+              "altitude": 2
+            },
+            {
+              "azimuth": 200,
+              "altitude": 5
+            },
+            {
+              "azimuth": 210,
+              "altitude": 2
+            },
+            {
+              "azimuth": 220,
+              "altitude": 5
+            },
+            {
+              "azimuth": 230,
+              "altitude": 2
+            },
+            {
+              "azimuth": 240,
+              "altitude": 6
+            },
+            {
+              "azimuth": 250,
+              "altitude": 5
+            },
+            {
+              "azimuth": 260,
+              "altitude": 10
+            },
+            {
+              "azimuth": 270,
+              "altitude": 9
+            },
+            {
+              "azimuth": 280,
+              "altitude": 14
+            },
+            {
+              "azimuth": 290,
+              "altitude": 13
+            },
+            {
+              "azimuth": 300,
+              "altitude": 18
+            },
+            {
+              "azimuth": 310,
+              "altitude": 13
+            },
+            {
+              "azimuth": 320,
+              "altitude": 14
+            },
+            {
+              "azimuth": 330,
+              "altitude": 9
+            },
+            {
+              "azimuth": 340,
+              "altitude": 10
+            },
+            {
+              "azimuth": 350,
+              "altitude": 6
+            }
+          ]
+        },
+        "horizonStatus": "verified",
+        "skyEntered": {
+          "sqm": 21.3,
+          "enteredAt": "2026-10-05T22:10:00.000Z"
+        },
+        "kind": "viewpoint",
+        "knownPlace": {
+          "source": "osm",
+          "id": "node/101",
+          "type": "viewpoint",
+          "linkedAt": "2026-10-01T20:15:00.000Z"
+        },
+        "note": "Parking au col, cinq minutes à pied jusqu'au replat.",
+        "editedAt": "2026-10-08T19:42:00.000Z",
+        "createdAt": "2026-10-01T20:15:03.000Z",
+        "updatedAt": "2026-10-08T19:42:01.000Z",
+        "usage": {
+          "pendingPlans": [
+            {
+              "planId": "0c9b8a7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d",
+              "name": "Nuit du 12 octobre",
+              "planDate": "2026-10-12",
+              "status": "active"
+            }
+          ],
+          "pastPlans": [
+            {
+              "planId": "1d2c3b4a-5f6e-4d7c-9b8a-7f6e5d4c3b2a",
+              "name": "Nuit du 5 octobre",
+              "planDate": "2026-10-05",
+              "status": "executed"
+            }
+          ]
         }
       }
     },
@@ -235,6 +897,161 @@
             "longitude": -30,
             "elevation": "1240",
             "timeZone": "Atlantic/Azores",
+            "horizons": [
+              {
+                "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f:horizon",
+                "name": "Horizon",
+                "mask": {
+                  "enabled": true,
+                  "points": [
+                    {
+                      "azimuth": 0,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 10,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 20,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 30,
+                      "altitude": 12
+                    },
+                    {
+                      "azimuth": 40,
+                      "altitude": 15
+                    },
+                    {
+                      "azimuth": 50,
+                      "altitude": 15
+                    },
+                    {
+                      "azimuth": 60,
+                      "altitude": 12
+                    },
+                    {
+                      "azimuth": 70,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 80,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 90,
+                      "altitude": 6
+                    },
+                    {
+                      "azimuth": 100,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 110,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 120,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 130,
+                      "altitude": 6
+                    },
+                    {
+                      "azimuth": 140,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 150,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 160,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 170,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 180,
+                      "altitude": 6
+                    },
+                    {
+                      "azimuth": 190,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 200,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 210,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 220,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 230,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 240,
+                      "altitude": 6
+                    },
+                    {
+                      "azimuth": 250,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 260,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 270,
+                      "altitude": 12
+                    },
+                    {
+                      "azimuth": 280,
+                      "altitude": 14
+                    },
+                    {
+                      "azimuth": 290,
+                      "altitude": 16
+                    },
+                    {
+                      "azimuth": 300,
+                      "altitude": 18
+                    },
+                    {
+                      "azimuth": 310,
+                      "altitude": 16
+                    },
+                    {
+                      "azimuth": 320,
+                      "altitude": 14
+                    },
+                    {
+                      "azimuth": 330,
+                      "altitude": 12
+                    },
+                    {
+                      "azimuth": 340,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 350,
+                      "altitude": 9
+                    }
+                  ]
+                }
+              }
+            ],
             "horizonMask": {
               "enabled": true,
               "points": [
@@ -424,6 +1241,7 @@
             "name": "Jardin de la maison",
             "latitude": 45.1,
             "longitude": -30.1,
+            "horizons": [],
             "horizonMask": null,
             "editedAt": "2026-10-02T18:00:00.000Z",
             "createdAt": "2026-10-02T18:00:01.000Z",
@@ -447,6 +1265,168 @@
         "places": [],
         "defaultPlaceId": null,
         "defaultPlaceEditedAt": null
+      }
+    },
+    {
+      "id": "place-list-merged",
+      "description": "A list after a merge: « Mélèzes (clic sur la carte) » was merged into the place listed; the Journal reads its nights under it.",
+      "request": "GET /v1/places",
+      "schema": "place.schema.json#/$defs/placeList",
+      "value": {
+        "places": [
+          {
+            "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+            "name": "Col des Étoiles",
+            "locality": "Col des Étoiles, Massif imaginaire",
+            "latitude": 45,
+            "longitude": -30,
+            "elevation": "1240",
+            "timeZone": "Atlantic/Azores",
+            "horizons": [
+              {
+                "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f:horizon",
+                "name": "Horizon",
+                "mask": {
+                  "enabled": true,
+                  "points": [
+                    { "azimuth": 0, "altitude": 8 },
+                    { "azimuth": 10, "altitude": 8 },
+                    { "azimuth": 20, "altitude": 10 },
+                    { "azimuth": 30, "altitude": 12 },
+                    { "azimuth": 40, "altitude": 15 },
+                    { "azimuth": 50, "altitude": 15 },
+                    { "azimuth": 60, "altitude": 12 },
+                    { "azimuth": 70, "altitude": 10 },
+                    { "azimuth": 80, "altitude": 8 },
+                    { "azimuth": 90, "altitude": 6 },
+                    { "azimuth": 100, "altitude": 5 },
+                    { "azimuth": 110, "altitude": 5 },
+                    { "azimuth": 120, "altitude": 5 },
+                    { "azimuth": 130, "altitude": 6 },
+                    { "azimuth": 140, "altitude": 8 },
+                    { "azimuth": 150, "altitude": 10 },
+                    { "azimuth": 160, "altitude": 10 },
+                    { "azimuth": 170, "altitude": 8 },
+                    { "azimuth": 180, "altitude": 6 },
+                    { "azimuth": 190, "altitude": 5 },
+                    { "azimuth": 200, "altitude": 5 },
+                    { "azimuth": 210, "altitude": 5 },
+                    { "azimuth": 220, "altitude": 5 },
+                    { "azimuth": 230, "altitude": 5 },
+                    { "azimuth": 240, "altitude": 6 },
+                    { "azimuth": 250, "altitude": 8 },
+                    { "azimuth": 260, "altitude": 10 },
+                    { "azimuth": 270, "altitude": 12 },
+                    { "azimuth": 280, "altitude": 14 },
+                    { "azimuth": 290, "altitude": 16 },
+                    { "azimuth": 300, "altitude": 18 },
+                    { "azimuth": 310, "altitude": 16 },
+                    { "azimuth": 320, "altitude": 14 },
+                    { "azimuth": 330, "altitude": 12 },
+                    { "azimuth": 340, "altitude": 10 },
+                    { "azimuth": 350, "altitude": 9 }
+                  ]
+                }
+              }
+            ],
+            "horizonMask": {
+              "enabled": true,
+              "points": [
+                { "azimuth": 0, "altitude": 8 },
+                { "azimuth": 10, "altitude": 8 },
+                { "azimuth": 20, "altitude": 10 },
+                { "azimuth": 30, "altitude": 12 },
+                { "azimuth": 40, "altitude": 15 },
+                { "azimuth": 50, "altitude": 15 },
+                { "azimuth": 60, "altitude": 12 },
+                { "azimuth": 70, "altitude": 10 },
+                { "azimuth": 80, "altitude": 8 },
+                { "azimuth": 90, "altitude": 6 },
+                { "azimuth": 100, "altitude": 5 },
+                { "azimuth": 110, "altitude": 5 },
+                { "azimuth": 120, "altitude": 5 },
+                { "azimuth": 130, "altitude": 6 },
+                { "azimuth": 140, "altitude": 8 },
+                { "azimuth": 150, "altitude": 10 },
+                { "azimuth": 160, "altitude": 10 },
+                { "azimuth": 170, "altitude": 8 },
+                { "azimuth": 180, "altitude": 6 },
+                { "azimuth": 190, "altitude": 5 },
+                { "azimuth": 200, "altitude": 5 },
+                { "azimuth": 210, "altitude": 5 },
+                { "azimuth": 220, "altitude": 5 },
+                { "azimuth": 230, "altitude": 5 },
+                { "azimuth": 240, "altitude": 6 },
+                { "azimuth": 250, "altitude": 8 },
+                { "azimuth": 260, "altitude": 10 },
+                { "azimuth": 270, "altitude": 12 },
+                { "azimuth": 280, "altitude": 14 },
+                { "azimuth": 290, "altitude": 16 },
+                { "azimuth": 300, "altitude": 18 },
+                { "azimuth": 310, "altitude": 16 },
+                { "azimuth": 320, "altitude": 14 },
+                { "azimuth": 330, "altitude": 12 },
+                { "azimuth": 340, "altitude": 10 },
+                { "azimuth": 350, "altitude": 9 }
+              ]
+            },
+            "horizonStatus": "verified",
+            "skyEntered": {
+              "sqm": 21.3,
+              "enteredAt": "2026-10-05T22:10:00.000Z"
+            },
+            "kind": "viewpoint",
+            "knownPlace": {
+              "source": "osm",
+              "id": "node/101",
+              "type": "viewpoint",
+              "linkedAt": "2026-10-01T20:15:00.000Z"
+            },
+            "note": "Parking au col, cinq minutes à pied jusqu'au replat.",
+            "editedAt": "2026-10-08T19:42:00.000Z",
+            "createdAt": "2026-10-01T20:15:03.000Z",
+            "updatedAt": "2026-10-08T19:42:01.000Z",
+            "usage": {
+              "pendingPlans": [
+                {
+                  "planId": "0c9b8a7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d",
+                  "name": "Nuit du 12 octobre",
+                  "planDate": "2026-10-12",
+                  "status": "active"
+                }
+              ],
+              "pastPlans": [
+                {
+                  "planId": "1d2c3b4a-5f6e-4d7c-9b8a-7f6e5d4c3b2a",
+                  "name": "Nuit du 5 octobre",
+                  "planDate": "2026-10-05",
+                  "status": "executed"
+                }
+              ]
+            }
+          },
+          {
+            "id": "b7e4c1a0-2d3f-4a5b-9c6d-1e2f3a4b5c6d",
+            "name": "Jardin de la maison",
+            "latitude": 45.1,
+            "longitude": -30.1,
+            "horizons": [],
+            "horizonMask": null,
+            "editedAt": "2026-10-02T18:00:00.000Z",
+            "createdAt": "2026-10-02T18:00:01.000Z",
+            "updatedAt": "2026-10-02T18:00:01.000Z",
+            "usage": { "pendingPlans": [], "pastPlans": [] }
+          }
+        ],
+        "defaultPlaceId": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+        "defaultPlaceEditedAt": "2026-10-03T08:00:00.000Z",
+        "merged": [
+          {
+            "placeId": "7b1d3c2e-5f4a-4e8b-9c6d-1a2b3c4d5e6f",
+            "mergedInto": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+            "mergedAt": "2026-11-07T21:04:00.000Z"
+          }
+        ]
       }
     },
     {
@@ -640,6 +1620,343 @@
       }
     },
     {
+      "id": "place-write-horizons",
+      "description": "A write that carries the horizons: `horizonMask` is left out, the service derives it.",
+      "schema": "place.schema.json#/$defs/placeWrite",
+      "value": {
+        "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+        "name": "Col des Étoiles",
+        "locality": "Col des Étoiles, Massif imaginaire",
+        "latitude": 45,
+        "longitude": -30,
+        "elevation": "1240",
+        "timeZone": "Atlantic/Azores",
+        "horizons": [
+          {
+            "id": "6f1c2b9e-1d3a-4c55-9a0e-5b7d2c8e4f01",
+            "name": "Balcon",
+            "mask": {
+              "enabled": true,
+              "points": [
+                {
+                  "azimuth": 0,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 10,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 20,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 30,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 40,
+                  "altitude": 15
+                },
+                {
+                  "azimuth": 50,
+                  "altitude": 15
+                },
+                {
+                  "azimuth": 60,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 70,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 80,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 90,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 100,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 110,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 120,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 130,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 140,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 150,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 160,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 170,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 180,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 190,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 200,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 210,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 220,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 230,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 240,
+                  "altitude": 6
+                },
+                {
+                  "azimuth": 250,
+                  "altitude": 8
+                },
+                {
+                  "azimuth": 260,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 270,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 280,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 290,
+                  "altitude": 16
+                },
+                {
+                  "azimuth": 300,
+                  "altitude": 18
+                },
+                {
+                  "azimuth": 310,
+                  "altitude": 16
+                },
+                {
+                  "azimuth": 320,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 330,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 340,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 350,
+                  "altitude": 9
+                }
+              ]
+            }
+          },
+          {
+            "id": "6f1c2b9e-1d3a-4c55-9a0e-5b7d2c8e4f02",
+            "name": "Jardin",
+            "mask": {
+              "enabled": true,
+              "points": [
+                {
+                  "azimuth": 0,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 10,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 20,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 30,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 40,
+                  "altitude": 19,
+                  "surveyedAt": "2026-11-02T18:05:00.000Z"
+                },
+                {
+                  "azimuth": 50,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 60,
+                  "altitude": 16
+                },
+                {
+                  "azimuth": 70,
+                  "altitude": 7
+                },
+                {
+                  "azimuth": 80,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 90,
+                  "altitude": 3
+                },
+                {
+                  "azimuth": 100,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 110,
+                  "altitude": 2
+                },
+                {
+                  "azimuth": 120,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 130,
+                  "altitude": 3
+                },
+                {
+                  "azimuth": 140,
+                  "altitude": 12
+                },
+                {
+                  "azimuth": 150,
+                  "altitude": 7
+                },
+                {
+                  "azimuth": 160,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 170,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 180,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 190,
+                  "altitude": 2
+                },
+                {
+                  "azimuth": 200,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 210,
+                  "altitude": 2
+                },
+                {
+                  "azimuth": 220,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 230,
+                  "altitude": 2
+                },
+                {
+                  "azimuth": 240,
+                  "altitude": 10
+                },
+                {
+                  "azimuth": 250,
+                  "altitude": 5
+                },
+                {
+                  "azimuth": 260,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 270,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 280,
+                  "altitude": 18
+                },
+                {
+                  "azimuth": 290,
+                  "altitude": 13
+                },
+                {
+                  "azimuth": 300,
+                  "altitude": 22
+                },
+                {
+                  "azimuth": 310,
+                  "altitude": 13
+                },
+                {
+                  "azimuth": 320,
+                  "altitude": 18
+                },
+                {
+                  "azimuth": 330,
+                  "altitude": 9
+                },
+                {
+                  "azimuth": 340,
+                  "altitude": 14
+                },
+                {
+                  "azimuth": 350,
+                  "altitude": 6
+                }
+              ]
+            }
+          }
+        ],
+        "horizonStatus": "verified",
+        "skyEntered": {
+          "sqm": 21.3,
+          "enteredAt": "2026-10-05T22:10:00.000Z"
+        },
+        "kind": "viewpoint",
+        "knownPlace": {
+          "source": "osm",
+          "id": "node/101",
+          "type": "viewpoint",
+          "linkedAt": "2026-10-01T20:15:00.000Z"
+        },
+        "note": "Parking au col, cinq minutes à pied jusqu'au replat.",
+        "editedAt": "2026-10-08T19:42:00.000Z"
+      }
+    },
+    {
       "id": "write-applied",
       "description": "The write was kept (201 when it created the place).",
       "request": "PUT /v1/places/{placeId} → 200 or 201",
@@ -653,6 +1970,161 @@
           "longitude": -30,
           "elevation": "1240",
           "timeZone": "Atlantic/Azores",
+          "horizons": [
+            {
+              "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f:horizon",
+              "name": "Horizon",
+              "mask": {
+                "enabled": true,
+                "points": [
+                  {
+                    "azimuth": 0,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 10,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 20,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 30,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 40,
+                    "altitude": 15
+                  },
+                  {
+                    "azimuth": 50,
+                    "altitude": 15
+                  },
+                  {
+                    "azimuth": 60,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 70,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 80,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 90,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 100,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 110,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 120,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 130,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 140,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 150,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 160,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 170,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 180,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 190,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 200,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 210,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 220,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 230,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 240,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 250,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 260,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 270,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 280,
+                    "altitude": 14
+                  },
+                  {
+                    "azimuth": 290,
+                    "altitude": 16
+                  },
+                  {
+                    "azimuth": 300,
+                    "altitude": 18
+                  },
+                  {
+                    "azimuth": 310,
+                    "altitude": 16
+                  },
+                  {
+                    "azimuth": 320,
+                    "altitude": 14
+                  },
+                  {
+                    "azimuth": 330,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 340,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 350,
+                    "altitude": 9
+                  }
+                ]
+              }
+            }
+          ],
           "horizonMask": {
             "enabled": true,
             "points": [
@@ -854,6 +2326,161 @@
           "longitude": -30,
           "elevation": "1240",
           "timeZone": "Atlantic/Azores",
+          "horizons": [
+            {
+              "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f:horizon",
+              "name": "Horizon",
+              "mask": {
+                "enabled": true,
+                "points": [
+                  {
+                    "azimuth": 0,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 10,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 20,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 30,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 40,
+                    "altitude": 15
+                  },
+                  {
+                    "azimuth": 50,
+                    "altitude": 15
+                  },
+                  {
+                    "azimuth": 60,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 70,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 80,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 90,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 100,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 110,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 120,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 130,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 140,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 150,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 160,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 170,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 180,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 190,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 200,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 210,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 220,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 230,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 240,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 250,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 260,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 270,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 280,
+                    "altitude": 14
+                  },
+                  {
+                    "azimuth": 290,
+                    "altitude": 16
+                  },
+                  {
+                    "azimuth": 300,
+                    "altitude": 18
+                  },
+                  {
+                    "azimuth": 310,
+                    "altitude": 16
+                  },
+                  {
+                    "azimuth": 320,
+                    "altitude": 14
+                  },
+                  {
+                    "azimuth": 330,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 340,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 350,
+                    "altitude": 9
+                  }
+                ]
+              }
+            }
+          ],
           "horizonMask": {
             "enabled": true,
             "points": [
@@ -1075,6 +2702,161 @@
           "longitude": -30,
           "elevation": "1240",
           "timeZone": "Atlantic/Azores",
+          "horizons": [
+            {
+              "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f:horizon",
+              "name": "Horizon",
+              "mask": {
+                "enabled": true,
+                "points": [
+                  {
+                    "azimuth": 0,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 10,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 20,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 30,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 40,
+                    "altitude": 15
+                  },
+                  {
+                    "azimuth": 50,
+                    "altitude": 15
+                  },
+                  {
+                    "azimuth": 60,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 70,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 80,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 90,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 100,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 110,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 120,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 130,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 140,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 150,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 160,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 170,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 180,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 190,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 200,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 210,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 220,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 230,
+                    "altitude": 5
+                  },
+                  {
+                    "azimuth": 240,
+                    "altitude": 6
+                  },
+                  {
+                    "azimuth": 250,
+                    "altitude": 8
+                  },
+                  {
+                    "azimuth": 260,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 270,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 280,
+                    "altitude": 14
+                  },
+                  {
+                    "azimuth": 290,
+                    "altitude": 16
+                  },
+                  {
+                    "azimuth": 300,
+                    "altitude": 18
+                  },
+                  {
+                    "azimuth": 310,
+                    "altitude": 16
+                  },
+                  {
+                    "azimuth": 320,
+                    "altitude": 14
+                  },
+                  {
+                    "azimuth": 330,
+                    "altitude": 12
+                  },
+                  {
+                    "azimuth": 340,
+                    "altitude": 10
+                  },
+                  {
+                    "azimuth": 350,
+                    "altitude": 9
+                  }
+                ]
+              }
+            }
+          ],
           "horizonMask": {
             "enabled": true,
             "points": [
@@ -1497,6 +3279,161 @@
             "longitude": -30,
             "elevation": "1240",
             "timeZone": "Atlantic/Azores",
+            "horizons": [
+              {
+                "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f:horizon",
+                "name": "Horizon",
+                "mask": {
+                  "enabled": true,
+                  "points": [
+                    {
+                      "azimuth": 0,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 10,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 20,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 30,
+                      "altitude": 12
+                    },
+                    {
+                      "azimuth": 40,
+                      "altitude": 15
+                    },
+                    {
+                      "azimuth": 50,
+                      "altitude": 15
+                    },
+                    {
+                      "azimuth": 60,
+                      "altitude": 12
+                    },
+                    {
+                      "azimuth": 70,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 80,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 90,
+                      "altitude": 6
+                    },
+                    {
+                      "azimuth": 100,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 110,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 120,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 130,
+                      "altitude": 6
+                    },
+                    {
+                      "azimuth": 140,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 150,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 160,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 170,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 180,
+                      "altitude": 6
+                    },
+                    {
+                      "azimuth": 190,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 200,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 210,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 220,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 230,
+                      "altitude": 5
+                    },
+                    {
+                      "azimuth": 240,
+                      "altitude": 6
+                    },
+                    {
+                      "azimuth": 250,
+                      "altitude": 8
+                    },
+                    {
+                      "azimuth": 260,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 270,
+                      "altitude": 12
+                    },
+                    {
+                      "azimuth": 280,
+                      "altitude": 14
+                    },
+                    {
+                      "azimuth": 290,
+                      "altitude": 16
+                    },
+                    {
+                      "azimuth": 300,
+                      "altitude": 18
+                    },
+                    {
+                      "azimuth": 310,
+                      "altitude": 16
+                    },
+                    {
+                      "azimuth": 320,
+                      "altitude": 14
+                    },
+                    {
+                      "azimuth": 330,
+                      "altitude": 12
+                    },
+                    {
+                      "azimuth": 340,
+                      "altitude": 10
+                    },
+                    {
+                      "azimuth": 350,
+                      "altitude": 9
+                    }
+                  ]
+                }
+              }
+            ],
             "horizonMask": {
               "enabled": true,
               "points": [
@@ -1686,6 +3623,7 @@
             "name": "Jardin de la maison",
             "latitude": 45.1,
             "longitude": -30.1,
+            "horizons": [],
             "horizonMask": null,
             "editedAt": "2026-10-02T18:00:00.000Z",
             "createdAt": "2026-10-02T18:00:01.000Z",
@@ -1706,6 +3644,315 @@
             "created": true
           }
         ]
+      }
+    },
+    {
+      "id": "merge-request",
+      "description": "Merge « Mélèzes (clic sur la carte) » into the place of the path, which keeps its id, name and settings.",
+      "request": "POST /v1/places/{placeId}/merge",
+      "schema": "place.schema.json#/$defs/mergeRequest",
+      "value": {
+        "absorbedPlaceId": "7b1d3c2e-5f4a-4e8b-9c6d-1a2b3c4d5e6f",
+        "editedAt": "2026-11-07T21:03:58.000Z"
+      }
+    },
+    {
+      "id": "merge-answer",
+      "description": "The kept place after the merge: the default place and one plan to execute were repointed, two sky measures moved, no horizon left out.",
+      "request": "POST /v1/places/{placeId}/merge → 200",
+      "schema": "place.schema.json#/$defs/mergeAnswer",
+      "value": {
+        "place": {
+          "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+          "name": "Col des Étoiles",
+          "locality": "Col des Étoiles, Massif imaginaire",
+          "latitude": 45,
+          "longitude": -30,
+          "elevation": "1240",
+          "timeZone": "Atlantic/Azores",
+          "horizons": [
+            {
+              "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f:horizon",
+              "name": "Horizon",
+              "mask": {
+                "enabled": true,
+                "points": [
+                  { "azimuth": 0, "altitude": 8 },
+                  { "azimuth": 10, "altitude": 8 },
+                  { "azimuth": 20, "altitude": 10 },
+                  { "azimuth": 30, "altitude": 12 },
+                  { "azimuth": 40, "altitude": 15 },
+                  { "azimuth": 50, "altitude": 15 },
+                  { "azimuth": 60, "altitude": 12 },
+                  { "azimuth": 70, "altitude": 10 },
+                  { "azimuth": 80, "altitude": 8 },
+                  { "azimuth": 90, "altitude": 6 },
+                  { "azimuth": 100, "altitude": 5 },
+                  { "azimuth": 110, "altitude": 5 },
+                  { "azimuth": 120, "altitude": 5 },
+                  { "azimuth": 130, "altitude": 6 },
+                  { "azimuth": 140, "altitude": 8 },
+                  { "azimuth": 150, "altitude": 10 },
+                  { "azimuth": 160, "altitude": 10 },
+                  { "azimuth": 170, "altitude": 8 },
+                  { "azimuth": 180, "altitude": 6 },
+                  { "azimuth": 190, "altitude": 5 },
+                  { "azimuth": 200, "altitude": 5 },
+                  { "azimuth": 210, "altitude": 5 },
+                  { "azimuth": 220, "altitude": 5 },
+                  { "azimuth": 230, "altitude": 5 },
+                  { "azimuth": 240, "altitude": 6 },
+                  { "azimuth": 250, "altitude": 8 },
+                  { "azimuth": 260, "altitude": 10 },
+                  { "azimuth": 270, "altitude": 12 },
+                  { "azimuth": 280, "altitude": 14 },
+                  { "azimuth": 290, "altitude": 16 },
+                  { "azimuth": 300, "altitude": 18 },
+                  { "azimuth": 310, "altitude": 16 },
+                  { "azimuth": 320, "altitude": 14 },
+                  { "azimuth": 330, "altitude": 12 },
+                  { "azimuth": 340, "altitude": 10 },
+                  { "azimuth": 350, "altitude": 9 }
+                ]
+              }
+            }
+          ],
+          "horizonMask": {
+            "enabled": true,
+            "points": [
+              { "azimuth": 0, "altitude": 8 },
+              { "azimuth": 10, "altitude": 8 },
+              { "azimuth": 20, "altitude": 10 },
+              { "azimuth": 30, "altitude": 12 },
+              { "azimuth": 40, "altitude": 15 },
+              { "azimuth": 50, "altitude": 15 },
+              { "azimuth": 60, "altitude": 12 },
+              { "azimuth": 70, "altitude": 10 },
+              { "azimuth": 80, "altitude": 8 },
+              { "azimuth": 90, "altitude": 6 },
+              { "azimuth": 100, "altitude": 5 },
+              { "azimuth": 110, "altitude": 5 },
+              { "azimuth": 120, "altitude": 5 },
+              { "azimuth": 130, "altitude": 6 },
+              { "azimuth": 140, "altitude": 8 },
+              { "azimuth": 150, "altitude": 10 },
+              { "azimuth": 160, "altitude": 10 },
+              { "azimuth": 170, "altitude": 8 },
+              { "azimuth": 180, "altitude": 6 },
+              { "azimuth": 190, "altitude": 5 },
+              { "azimuth": 200, "altitude": 5 },
+              { "azimuth": 210, "altitude": 5 },
+              { "azimuth": 220, "altitude": 5 },
+              { "azimuth": 230, "altitude": 5 },
+              { "azimuth": 240, "altitude": 6 },
+              { "azimuth": 250, "altitude": 8 },
+              { "azimuth": 260, "altitude": 10 },
+              { "azimuth": 270, "altitude": 12 },
+              { "azimuth": 280, "altitude": 14 },
+              { "azimuth": 290, "altitude": 16 },
+              { "azimuth": 300, "altitude": 18 },
+              { "azimuth": 310, "altitude": 16 },
+              { "azimuth": 320, "altitude": 14 },
+              { "azimuth": 330, "altitude": 12 },
+              { "azimuth": 340, "altitude": 10 },
+              { "azimuth": 350, "altitude": 9 }
+            ]
+          },
+          "horizonStatus": "verified",
+          "skyEntered": {
+            "sqm": 21.3,
+            "enteredAt": "2026-10-05T22:10:00.000Z"
+          },
+          "kind": "viewpoint",
+          "knownPlace": {
+            "source": "osm",
+            "id": "node/101",
+            "type": "viewpoint",
+            "linkedAt": "2026-10-01T20:15:00.000Z"
+          },
+          "note": "Parking au col, cinq minutes à pied jusqu'au replat.",
+          "editedAt": "2026-10-08T19:42:00.000Z",
+          "createdAt": "2026-10-01T20:15:03.000Z",
+          "updatedAt": "2026-10-08T19:42:01.000Z",
+          "usage": {
+            "pendingPlans": [
+              {
+                "planId": "0c9b8a7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d",
+                "name": "Nuit du 12 octobre",
+                "planDate": "2026-10-12",
+                "status": "active"
+              }
+            ],
+            "pastPlans": [
+              {
+                "planId": "1d2c3b4a-5f6e-4d7c-9b8a-7f6e5d4c3b2a",
+                "name": "Nuit du 5 octobre",
+                "planDate": "2026-10-05",
+                "status": "executed"
+              }
+            ]
+          }
+        },
+        "applied": true,
+        "repointed": {
+          "defaultPlace": true,
+          "pendingPlans": [
+            {
+              "planId": "plan-2026-11-12",
+              "name": "Nuit du 12",
+              "planDate": "2026-11-12",
+              "status": "active"
+            }
+          ],
+          "skyMeasures": 2
+        },
+        "droppedHorizons": []
+      }
+    },
+    {
+      "id": "merge-answer-replay",
+      "description": "The same merge sent again (the queue of a phone that lost the answer): nothing more is done.",
+      "request": "POST /v1/places/{placeId}/merge → 200",
+      "schema": "place.schema.json#/$defs/mergeAnswer",
+      "value": {
+        "place": {
+          "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+          "name": "Col des Étoiles",
+          "locality": "Col des Étoiles, Massif imaginaire",
+          "latitude": 45,
+          "longitude": -30,
+          "elevation": "1240",
+          "timeZone": "Atlantic/Azores",
+          "horizons": [
+            {
+              "id": "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f:horizon",
+              "name": "Horizon",
+              "mask": {
+                "enabled": true,
+                "points": [
+                  { "azimuth": 0, "altitude": 8 },
+                  { "azimuth": 10, "altitude": 8 },
+                  { "azimuth": 20, "altitude": 10 },
+                  { "azimuth": 30, "altitude": 12 },
+                  { "azimuth": 40, "altitude": 15 },
+                  { "azimuth": 50, "altitude": 15 },
+                  { "azimuth": 60, "altitude": 12 },
+                  { "azimuth": 70, "altitude": 10 },
+                  { "azimuth": 80, "altitude": 8 },
+                  { "azimuth": 90, "altitude": 6 },
+                  { "azimuth": 100, "altitude": 5 },
+                  { "azimuth": 110, "altitude": 5 },
+                  { "azimuth": 120, "altitude": 5 },
+                  { "azimuth": 130, "altitude": 6 },
+                  { "azimuth": 140, "altitude": 8 },
+                  { "azimuth": 150, "altitude": 10 },
+                  { "azimuth": 160, "altitude": 10 },
+                  { "azimuth": 170, "altitude": 8 },
+                  { "azimuth": 180, "altitude": 6 },
+                  { "azimuth": 190, "altitude": 5 },
+                  { "azimuth": 200, "altitude": 5 },
+                  { "azimuth": 210, "altitude": 5 },
+                  { "azimuth": 220, "altitude": 5 },
+                  { "azimuth": 230, "altitude": 5 },
+                  { "azimuth": 240, "altitude": 6 },
+                  { "azimuth": 250, "altitude": 8 },
+                  { "azimuth": 260, "altitude": 10 },
+                  { "azimuth": 270, "altitude": 12 },
+                  { "azimuth": 280, "altitude": 14 },
+                  { "azimuth": 290, "altitude": 16 },
+                  { "azimuth": 300, "altitude": 18 },
+                  { "azimuth": 310, "altitude": 16 },
+                  { "azimuth": 320, "altitude": 14 },
+                  { "azimuth": 330, "altitude": 12 },
+                  { "azimuth": 340, "altitude": 10 },
+                  { "azimuth": 350, "altitude": 9 }
+                ]
+              }
+            }
+          ],
+          "horizonMask": {
+            "enabled": true,
+            "points": [
+              { "azimuth": 0, "altitude": 8 },
+              { "azimuth": 10, "altitude": 8 },
+              { "azimuth": 20, "altitude": 10 },
+              { "azimuth": 30, "altitude": 12 },
+              { "azimuth": 40, "altitude": 15 },
+              { "azimuth": 50, "altitude": 15 },
+              { "azimuth": 60, "altitude": 12 },
+              { "azimuth": 70, "altitude": 10 },
+              { "azimuth": 80, "altitude": 8 },
+              { "azimuth": 90, "altitude": 6 },
+              { "azimuth": 100, "altitude": 5 },
+              { "azimuth": 110, "altitude": 5 },
+              { "azimuth": 120, "altitude": 5 },
+              { "azimuth": 130, "altitude": 6 },
+              { "azimuth": 140, "altitude": 8 },
+              { "azimuth": 150, "altitude": 10 },
+              { "azimuth": 160, "altitude": 10 },
+              { "azimuth": 170, "altitude": 8 },
+              { "azimuth": 180, "altitude": 6 },
+              { "azimuth": 190, "altitude": 5 },
+              { "azimuth": 200, "altitude": 5 },
+              { "azimuth": 210, "altitude": 5 },
+              { "azimuth": 220, "altitude": 5 },
+              { "azimuth": 230, "altitude": 5 },
+              { "azimuth": 240, "altitude": 6 },
+              { "azimuth": 250, "altitude": 8 },
+              { "azimuth": 260, "altitude": 10 },
+              { "azimuth": 270, "altitude": 12 },
+              { "azimuth": 280, "altitude": 14 },
+              { "azimuth": 290, "altitude": 16 },
+              { "azimuth": 300, "altitude": 18 },
+              { "azimuth": 310, "altitude": 16 },
+              { "azimuth": 320, "altitude": 14 },
+              { "azimuth": 330, "altitude": 12 },
+              { "azimuth": 340, "altitude": 10 },
+              { "azimuth": 350, "altitude": 9 }
+            ]
+          },
+          "horizonStatus": "verified",
+          "skyEntered": {
+            "sqm": 21.3,
+            "enteredAt": "2026-10-05T22:10:00.000Z"
+          },
+          "kind": "viewpoint",
+          "knownPlace": {
+            "source": "osm",
+            "id": "node/101",
+            "type": "viewpoint",
+            "linkedAt": "2026-10-01T20:15:00.000Z"
+          },
+          "note": "Parking au col, cinq minutes à pied jusqu'au replat.",
+          "editedAt": "2026-10-08T19:42:00.000Z",
+          "createdAt": "2026-10-01T20:15:03.000Z",
+          "updatedAt": "2026-10-08T19:42:01.000Z",
+          "usage": {
+            "pendingPlans": [
+              {
+                "planId": "0c9b8a7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d",
+                "name": "Nuit du 12 octobre",
+                "planDate": "2026-10-12",
+                "status": "active"
+              }
+            ],
+            "pastPlans": [
+              {
+                "planId": "1d2c3b4a-5f6e-4d7c-9b8a-7f6e5d4c3b2a",
+                "name": "Nuit du 5 octobre",
+                "planDate": "2026-10-05",
+                "status": "executed"
+              }
+            ]
+          }
+        },
+        "applied": false,
+        "repointed": {
+          "defaultPlace": false,
+          "pendingPlans": [],
+          "skyMeasures": 0
+        },
+        "droppedHorizons": []
       }
     },
     {
@@ -1739,6 +3986,19 @@
           "message": "A space holds at most 200 places."
         },
         "limit": 200
+      }
+    },
+    {
+      "id": "error-already-merged",
+      "description": "The absorbed place was already merged into another place.",
+      "request": "POST /v1/places/{placeId}/merge → 409",
+      "schema": "place.schema.json#/$defs/error",
+      "value": {
+        "error": {
+          "code": "place_already_merged",
+          "message": "This place was already merged into another one."
+        },
+        "mergedInto": "c0ffee00-0000-4000-8000-000000000001"
       }
     },
     {

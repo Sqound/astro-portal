@@ -21,6 +21,10 @@ import {
 import { placeResourceService } from "./v1/place-resource-service.js";
 import { targetKnowledgeFor } from "./target-library.server.js";
 import { nightFields, nightService } from "./v1/night-service.js";
+import {
+  digestIsEmpty,
+  nightDigestOfEvents,
+} from "portal/components/sessions/night-digest.js";
 import { requireOwnerCaptureService } from "./v1/owner-capture-service.js";
 import {
   sessionDebriefFields,
@@ -265,17 +269,61 @@ export async function debriefContextForCurrentUser(planId) {
 }
 
 /**
+ * JOURNAL-COMPLET-CODE-01 (A5): what each night of a Journal lived — its sky,
+ * its pauses, its incidents and its note — by session id, read where the page
+ * is made from the night's own events and note (`night-digest.js`); a night
+ * with nothing to say has no entry. Nothing is stored for it and no field of
+ * the contract is added. Sequential reads (one SQLite driver), the most
+ * recent `limit` nights; a night that cannot be read has no digest.
+ */
+export async function nightDigestsOf(tenantId, items, limit = 80) {
+  const digests = {};
+  let sessions;
+  try {
+    sessions = await observationSessionServiceForRead();
+  } catch {
+    return digests;
+  }
+  if (!sessions) return digests;
+  const wanted = items
+    .filter(
+      (item) =>
+        item.sessionId && item.state !== "to_debrief" && item.readOnly !== true,
+    )
+    .slice(0, limit);
+  for (const item of wanted) {
+    try {
+      const detail = await sessions.get({
+        tenantId,
+        sessionId: item.sessionId,
+      });
+      const fields = await nightFields({
+        tenantId,
+        sessionId: item.sessionId,
+      });
+      const digest = nightDigestOfEvents(detail.events?.events ?? [], {
+        note: fields?.night?.notes?.value ?? null,
+        windowEnd: detail.session?.finishedAt ?? null,
+      });
+      if (!digestIsEmpty(digest) || digest.words)
+        digests[item.sessionId] = digest;
+    } catch {
+      // A night that cannot be read draws no digest.
+    }
+  }
+  return digests;
+}
+
+/**
  * One observation session's detail, composed exactly like
  * GET /v1/sessions/{id} (the session, its supplements, its first page of
  * events, and the read-through plan projection for equipment/night
- * boundaries), plus a best-effort list of the tenant's captures already linked
- * to it. `GET /v1/captures` has neither a `sessionId` filter nor a newest-first
- * order of its own (api/v1.md's "Additive routes awaiting approval" names only
- * `targetId`; the repository orders by `created_at ASC`), so this reads the
- * tenant's oldest page of captures and keeps the ones that already name this
- * session — correct for a tenant that has not yet accumulated more than one
- * page, and a known gap otherwise (a proper session-scoped capture listing
- * would replace it). Captures are optional here ("if the API gives them").
+ * boundaries), plus the captures linked to it: the session's own page of
+ * `GET /v1/captures?sessionId=` (its first hundred, in the order of the
+ * list). It used to read the space's oldest hundred captures, whatever their
+ * night, and keep those of this session: as many readings as the space had
+ * captures, and none shown for a night whose captures came after the
+ * hundredth. Captures are optional here ("if the API gives them").
  *
  * `locale` drives the best-effort catalogue-id -> display-name resolution below
  * (a target shown by its bare id, openngc-ngc7331, in the journal and in notes
@@ -293,6 +341,9 @@ export async function sessionDetailForCurrentUser(sessionId, locale = "en") {
     detail = await sessionService.get({
       tenantId: session.tenant_id,
       sessionId,
+      // JOURNAL-COMPLET-CODE-04: the page asks for the weather frozen in the
+      // session (`?include=weather`), which the notebook of the night tells.
+      includeWeather: true,
     });
   } catch (error) {
     // A session that is not there is « not found »; storage that did not
@@ -354,6 +405,7 @@ export async function sessionDetailForCurrentUser(sessionId, locale = "en") {
       const page = await uploadService.listCaptures({
         tenantId: session.tenant_id,
         userId: session.user_id,
+        sessionId,
         limit: 100,
       });
       captures = (page?.captures || []).filter(
@@ -508,6 +560,18 @@ async function nightPageFields({ tenantId, userId, sessionId, locale, plan }) {
             state: capture.state?.teamLine
               ? { teamLine: capture.state.teamLine }
               : null,
+            // A capture of a series of poses (CAPTURES-SERIES-2): its
+            // series, its generated title, the owner's title and whether it
+            // is the main capture of its target — the card of the target
+            // lists every capture of the target.
+            ...(capture.series
+              ? {
+                  series: capture.series,
+                  generatedTitle: capture.generatedTitle ?? null,
+                  targetMain: capture.targetMain ?? null,
+                  title: capture.metadata?.title?.value ?? null,
+                }
+              : {}),
           };
         } catch {
           // A capture gone between the two reads draws no card.

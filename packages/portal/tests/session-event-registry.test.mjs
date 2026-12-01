@@ -316,8 +316,8 @@ test("payloadSchemaErrors throws for a type outside the registry", () => {
 
 // Automatic or manual move to the next target.
 
-test("the registry pins thirty-one types, the four kinds detected by Astro Sync, the fifteen pointing-device kinds, plan_edited, device_instrument, then guided_evening last", () => {
-  assert.equal(SESSION_EVENT_TYPES.length, 31);
+test("the registry pins thirty-two types, the four kinds detected by Astro Sync, the fifteen pointing-device kinds, plan_edited, device_instrument, guided_evening, then weather_snapshot last", () => {
+  assert.equal(SESSION_EVENT_TYPES.length, 32);
   assert.deepEqual(SESSION_EVENT_TYPES.slice(9, 13), [
     "exposure_change",
     "guiding_timeouts",
@@ -346,6 +346,8 @@ test("the registry pins thirty-one types, the four kinds detected by Astro Sync,
   assert.equal(SESSION_EVENT_TYPES[29], "device_instrument");
   // GUIDED-EVENING-04: the guided evening's summary, additive.
   assert.equal(SESSION_EVENT_TYPES[30], "guided_evening");
+  // METEO-SESSION-01: the weather frozen in the session, additive.
+  assert.equal(SESSION_EVENT_TYPES[31], "weather_snapshot");
   assert.equal(isKnownEventType("auto_time_confirmed"), true);
 });
 
@@ -725,4 +727,74 @@ test("guided_evening accepts the evening's summary and rejects what the contract
       [],
       JSON.stringify(payload),
     );
+});
+
+// METEO-SESSION-01: the night's weather frozen in the session.
+
+test("weather_snapshot accepts a forecast, a lived night and a launch with no forecast, and refuses a place or a stray field", () => {
+  const forecast = {
+    version: 1,
+    kind: "forecast",
+    source: "Open-Meteo",
+    readAt: "2026-11-21T12:04:00.000Z",
+    nightDate: "2026-11-21",
+    hourly: {
+      time: [1763740800, 1763744400],
+      cloud_cover: [12, 30],
+      precipitation_probability: [0, 5],
+      visibility: [24000, null],
+      wind_speed_10m: [8, 9],
+      relative_humidity_2m: [71, 74],
+      temperature_2m: [6.1, 5.8],
+      dew_point_2m: [1.2, 1.4],
+    },
+  };
+  assert.equal(isKnownEventType("weather_snapshot"), true);
+  assert.deepEqual(payloadSchemaErrors("weather_snapshot", forecast), []);
+  assert.deepEqual(
+    payloadSchemaErrors("weather_snapshot", {
+      ...forecast,
+      kind: "lived",
+      hourly: { time: [1763740800], cloud_cover: [null], precipitation: [0] },
+    }),
+    [],
+  );
+  assert.deepEqual(
+    payloadSchemaErrors("weather_snapshot", {
+      version: 1,
+      kind: "forecast",
+      unavailable: "offline",
+    }),
+    [],
+  );
+  // Neither hours nor a reason: nothing to keep.
+  assert.notDeepEqual(
+    payloadSchemaErrors("weather_snapshot", { version: 1, kind: "lived" }),
+    [],
+  );
+  // Hours without where and when they were read.
+  assert.notDeepEqual(
+    payloadSchemaErrors("weather_snapshot", {
+      version: 1,
+      kind: "forecast",
+      hourly: forecast.hourly,
+    }),
+    [],
+  );
+  // Never a coordinate, never a stray series.
+  assert.notDeepEqual(
+    payloadSchemaErrors("weather_snapshot", { ...forecast, latitude: 43.1 }),
+    [],
+  );
+  assert.notDeepEqual(
+    payloadSchemaErrors("weather_snapshot", {
+      ...forecast,
+      hourly: { ...forecast.hourly, latitude: [43.1] },
+    }),
+    [],
+  );
+  assert.notDeepEqual(
+    payloadSchemaErrors("weather_snapshot", { ...forecast, kind: "measured" }),
+    [],
+  );
 });

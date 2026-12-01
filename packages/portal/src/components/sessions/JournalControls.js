@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FilterBadges, FiltersButton } from "../filters/FilterControls.js";
 import { message } from "portal/i18n.js";
 import { JournalFiltersDialog } from "./JournalFiltersDialog.js";
@@ -31,6 +31,9 @@ export const journalFiltersCount = (filters) =>
     filters.instrument,
     filters.season,
     filters.multiNightOnly,
+    filters.q,
+    filters.target,
+    filters.place,
   ].filter(Boolean).length +
   (journalOutcomeSelection(filters) === "preselection"
     ? 0
@@ -54,6 +57,8 @@ export function JournalControls({
   filters,
   years = [],
   instruments = [],
+  targets = [],
+  places = [],
   stats = null,
   total = 0,
 }) {
@@ -70,6 +75,10 @@ export function JournalControls({
       }),
     );
   const count = journalFiltersCount(filters);
+  // The search of the words of the Journal (JOURNAL-COMPLET-CODE-01, A5): sent
+  // on Enter, kept in the address.
+  const [search, setSearch] = useState(filters.q ?? "");
+  useEffect(() => setSearch(filters.q ?? ""), [filters.q]);
   const badges = [
     filters.year && filters.view !== "calendar"
       ? {
@@ -85,6 +94,30 @@ export function JournalControls({
           category: message(locale, "instrument"),
           value: filters.instrument,
           onRemove: () => go({ instrument: null }),
+        }
+      : null,
+    filters.q
+      ? {
+          id: "search",
+          category: message(locale, "journalSearchBadge"),
+          value: filters.q,
+          onRemove: () => go({ q: "" }),
+        }
+      : null,
+    filters.target
+      ? {
+          id: "target",
+          category: message(locale, "journalFilterTarget"),
+          value: filters.target,
+          onRemove: () => go({ target: null }),
+        }
+      : null,
+    filters.place
+      ? {
+          id: "place",
+          category: message(locale, "journalFilterPlace"),
+          value: filters.place,
+          onRemove: () => go({ place: null }),
         }
       : null,
     filters.season
@@ -168,6 +201,26 @@ export function JournalControls({
             {message(locale, "journalViewStatistics")}
           </button>
         </div>
+        <form
+          className="journal-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            go({ q: search.trim() });
+          }}
+        >
+          <input
+            type="search"
+            name="q"
+            className="journal-search-input"
+            data-testid="journal-search"
+            value={search}
+            maxLength={120}
+            placeholder={message(locale, "journalSearchPlaceholder")}
+            aria-label={message(locale, "journalSearchPlaceholder")}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </form>
         <FiltersButton
           locale={locale}
           count={count}
@@ -185,6 +238,9 @@ export function JournalControls({
             season: null,
             outcomes: null,
             multiNightOnly: false,
+            q: "",
+            target: null,
+            place: null,
           })
         }
       />
@@ -205,6 +261,8 @@ export function JournalControls({
           filters={filters}
           years={years}
           instruments={instruments}
+          targets={targets}
+          places={places}
           total={total}
           onApply={(change) => {
             setOpen(false);

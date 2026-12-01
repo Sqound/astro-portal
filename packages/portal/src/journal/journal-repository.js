@@ -19,6 +19,7 @@ import {
   planRowsById,
 } from "../persistence/session-derived.js";
 import { guidingLossesFromReport } from "../guiding-losses.js";
+import { mainCaptureFirst } from "../captures/capture-series.js";
 import { sessionQualityOf } from "../sessions/night-summary.js";
 import {
   compareLines,
@@ -43,7 +44,10 @@ import {
   purgeAtOf,
 } from "../sessions/session-grace.js";
 import { captureSessionLiveSql } from "../persistence/capture-session-visibility.js";
-import { listLivePlaces } from "../persistence/place-repository.js";
+import {
+  listLivePlaces,
+  mergedPlaceAliases,
+} from "../persistence/place-repository.js";
 import { shownPlaceName } from "../places/shown-place-name.js";
 import {
   resolvePlaceTimeZone,
@@ -78,6 +82,30 @@ const isoOfEpoch = (value) => {
   const at = Number(value);
   return Number.isFinite(at) ? new Date(at).toISOString() : null;
 };
+
+/**
+ * How many photos and sketches each night holds (`session_images`, migration
+ * 153): `Map(sessionId -> count)`, a night with none absent. Read for the page
+ * only, for the small mark of the Journal's card (`imageCount`, additive).
+ */
+async function imageCountsOf(executor, tenantId, sessionIds) {
+  const counts = new Map();
+  const ids = [...new Set(sessionIds)].filter(Boolean);
+  for (let start = 0; start < ids.length; start += 200) {
+    const slice = ids.slice(start, start + 200);
+    const rows = (
+      await executor.query(
+        `SELECT session_id, COUNT(*) AS total FROM session_images
+         WHERE tenant_id = ? AND session_id IN (${slice.map(() => "?").join(", ")})
+         GROUP BY session_id`,
+        [tenantId, ...slice],
+      )
+    ).rows;
+    for (const row of rows)
+      counts.set(String(row.session_id), Number(row.total));
+  }
+  return counts;
+}
 
 /** `{ sql, params }` selecting a column among the sessions `rows` (or the whole space past 200). */
 function scopeOf(tenantId, rows, column) {
@@ -128,10 +156,15 @@ export function placeTimeZoneOf(row, plan, knownPlaces) {
   return place ? (resolvePlaceTimeZone(place).timeZone ?? null) : null;
 }
 
-/** The places the space keeps, as far as a zone is concerned; none when they cannot be read. */
+/**
+ * The places the space keeps, as far as a zone is concerned; none when they
+ * cannot be read. A place merged into another (PLACES-MERGE-01) is read as
+ * the place it now is, under its own id: the nights done there are written
+ * under the kept place's name (its frozen copies are not rewritten).
+ */
 export async function knownPlacesOf(executor, tenantId) {
   try {
-    return (await listLivePlaces(executor, tenantId)).map((place) => ({
+    const places = (await listLivePlaces(executor, tenantId)).map((place) => ({
       id: place.id,
       name: place.name,
       latitude: place.latitude,
@@ -139,6 +172,11 @@ export async function knownPlacesOf(executor, tenantId) {
       ...(place.timeZone ? { timeZone: place.timeZone } : {}),
       ...(place.timeZoneSource ? { timeZoneSource: place.timeZoneSource } : {}),
     }));
+    const byId = new Map(places.map((place) => [place.id, place]));
+    const aliases = (await mergedPlaceAliases(executor, tenantId))
+      .filter((alias) => byId.has(alias.mergedInto))
+      .map((alias) => ({ ...byId.get(alias.mergedInto), id: alias.placeId }));
+    return [...places, ...aliases];
   } catch {
     return [];
   }
@@ -163,6 +201,74 @@ function instrumentLabelOf(row, plan, equipmentNames) {
     .filter(Boolean)
     .join(" · ");
   return label || null;
+}
+
+/**
+ * Whether a plan row is the internal plan of a guided evening
+ * (`plans.guided_evening`): its session is shown as « Soirée guidée », never
+ * as a night to debrief, and it holds no planned figure.
+ */
+const guidedPlanRow = (plan) => Number(plan?.guided_evening) === 1;
+
+/** The figures and targets of one session row, from what was loaded. */
+function buildFor(skeleton, data, { labels, captures }) {
+  const { row } = skeleton;
+  // The internal plan of a guided evening promised nothing: the session is
+  // read as one without a plan.
+  const plan = guidedPlanRow(skeleton.plan) ? null : skeleton.plan;
+  return buildSessionTargets({
+    session: row,
+    plan,
+    debrief: debriefRecordForPlanRow(plan),
+    events: data.events,
+    steps: data.steps,
+    layer: data.layer,
+    guidingLosses: data.guidingLosses,
+    captureTargets: data.captureTargets ?? [],
+    labels,
+    captures,
+  });
+}
+
+/**
+ * What `targetsOfRow` answers for a session of a plan that holds nothing
+ * but its log of events (no acquisition step, no analysis, no capture),
+ * from the rows the caller already holds: the session `row`, its `plan` row
+ * and its `eventRows` (`session_events`). `labelsOf(keys)` gives the
+ * catalogue designations of target keys (`loadLabels`). An import's night
+ * (`imported-night.js`) reads it without reading its rows back.
+ */
+export function targetsOfHeldRows({ row, plan, eventRows, labelsOf }) {
+  const layer = parseLayer(row.rework_json);
+  const rawEvents = [...eventRows]
+    .sort((left, right) =>
+      left.received_at === right.received_at
+        ? left.event_id < right.event_id
+          ? -1
+          : left.event_id > right.event_id
+            ? 1
+            : 0
+        : left.received_at < right.received_at
+          ? -1
+          : 1,
+    )
+    .map(eventResourceForRow);
+  const data = {
+    layer,
+    rawEvents,
+    steps: [],
+    measured: false,
+    quality: null,
+    guidingLosses: null,
+    captureTargets: [],
+    events: effectiveEventResources(rawEvents, layer, row.id),
+  };
+  const skeleton = { row, plan };
+  const first = buildFor(skeleton, data, { labels: new Map(), captures: [] });
+  const labels = labelsOf(
+    new Set(first.targets.map((target) => target.targetId)),
+  );
+  return buildFor(skeleton, data, { labels, captures: [] });
 }
 
 export async function createJournalRepository({
@@ -191,10 +297,31 @@ export async function createJournalRepository({
           measured: false,
           quality: null,
           guidingLosses: null,
+          captureTargets: [],
         },
       ]),
     );
     if (!rows.length) return data;
+    // The target each capture of a night without a plan was filed under: a
+    // capture attached to an existing night names its target to the night
+    // too (a plan's night keeps its own list).
+    const planless = rows.filter((row) => !row.plan_id);
+    if (planless.length) {
+      const filed = scopeOf(tenantId, planless, "session_id");
+      const filedRows = (
+        await executor.query(
+          `SELECT session_id, target_id FROM captures
+           WHERE tenant_id = ? AND project_id IS NULL AND target_id IS NOT NULL
+             AND ${filed.sql}
+           ORDER BY created_at, id`,
+          [tenantId, ...filed.params],
+        )
+      ).rows;
+      for (const row of filedRows) {
+        const list = data.get(row.session_id)?.captureTargets;
+        if (list && !list.includes(row.target_id)) list.push(row.target_id);
+      }
+    }
     const events = scopeOf(tenantId, rows, "session_id");
     for (const row of (
       await executor.query(
@@ -250,15 +377,20 @@ export async function createJournalRepository({
     const bySession = new Map(rows.map((row) => [row.id, []]));
     if (!rows.length) return bySession;
     const scope = scopeOf(tenantId, rows, "c.session_id");
-    const captures = (
-      await executor.query(
-        `SELECT c.id, c.session_id, c.target_id, c.sha256, c.created_at
+    // The main capture of a target first among the captures of one night
+    // and target (one per series of poses), then the others by date.
+    const captures = mainCaptureFirst(
+      (
+        await executor.query(
+          `SELECT c.id, c.session_id, c.target_id, c.sha256, c.created_at,
+                c.series_json, c.target_main, c.project_id
          FROM captures c
          WHERE c.tenant_id = ? AND c.project_id IS NULL AND ${scope.sql}
          ORDER BY c.created_at, c.id`,
-        [tenantId, ...scope.params],
-      )
-    ).rows;
+          [tenantId, ...scope.params],
+        )
+      ).rows,
+    );
     if (!captures.length) return bySession;
     const targetsOf = new Map(captures.map((row) => [row.id, new Set()]));
     for (const part of chunks(captures.map((row) => row.id)))
@@ -331,13 +463,6 @@ export async function createJournalRepository({
     return projects;
   }
 
-  /**
-   * Whether a plan row is the internal plan of a guided evening
-   * (`plans.guided_evening`): its session is shown as « Soirée guidée », never
-   * as a night to debrief, and it holds no planned figure.
-   */
-  const guidedPlanRow = (plan) => Number(plan?.guided_evening) === 1;
-
   /** The Journal line of a session (or of a plan carried out without one). */
   function lineOf({ skeleton, built, data = null, projects }) {
     const { row, plan } = skeleton;
@@ -381,25 +506,6 @@ export async function createJournalRepository({
       // internal plan is no plan of the night (`state` is `no_plan`).
       ...(guidedPlanRow(plan) ? { guidedEvening: true } : {}),
     };
-  }
-
-  /** The figures and targets of one session row, from what was loaded. */
-  function buildFor(skeleton, data, { labels, captures }) {
-    const { row } = skeleton;
-    // The internal plan of a guided evening promised nothing: the session is
-    // read as one without a plan.
-    const plan = guidedPlanRow(skeleton.plan) ? null : skeleton.plan;
-    return buildSessionTargets({
-      session: row,
-      plan,
-      debrief: debriefRecordForPlanRow(plan),
-      events: data.events,
-      steps: data.steps,
-      layer: data.layer,
-      guidingLosses: data.guidingLosses,
-      labels,
-      captures,
-    });
   }
 
   /** The targets of a plan carried out without the application: the plan's items, planned. */
@@ -833,8 +939,19 @@ export async function createJournalRepository({
         }
         const groups = groupsOf(pageLines, selected, groupProjects, everything);
         const { years, instruments, stats } = figuresOf(everything, selected);
+        // The photos and sketches of each night of the page (NUIT-IMAGES-CODE-02):
+        // `imageCount` on the line of a night that exists, additive.
+        const imageCounts = await imageCountsOf(
+          db,
+          tenantId,
+          pageLines.map((line) => line.sessionId),
+        );
         return {
-          sessions: pageLines,
+          sessions: pageLines.map((line) =>
+            line.sessionId
+              ? { ...line, imageCount: imageCounts.get(line.sessionId) ?? 0 }
+              : line,
+          ),
           groups,
           years,
           instruments,

@@ -151,6 +151,51 @@ test("the README carries formatVersion: 1, the boxes present and the gallery lin
   );
 });
 
+test("the galleries' box is named on its own README line, after the first boxes", async () => {
+  const galleries = [
+    {
+      id: "default:space-1",
+      default: true,
+      name: null,
+      content: "all",
+      mode: "link",
+      createdAt: EXPORTED_AT,
+      updatedAt: EXPORTED_AT,
+      captures: [],
+    },
+  ];
+  const { files } = dataExportDocuments({
+    parts: ["galleries", "plans"],
+    exportedAt: EXPORTED_AT,
+    source: { ...source, galleries },
+  });
+  assert.deepEqual(
+    files.map((file) => file.name),
+    ["README.md", "plans.json", "galleries.json"],
+  );
+  assert.match(
+    files[0].text,
+    /^formatVersion: 1\nexportedAt: 2026-10-05T18:30:00\.000Z\nparts: plans\naddedParts: galleries\n\n/,
+  );
+  assert.ok(files[0].text.includes("- galleries.json — Galeries privées"));
+  const front = parseDataExportReadme(files[0].text);
+  assert.deepEqual(front.parts, ["plans", "galleries"]);
+  assertValid(
+    await json("schemas/export/data-export-readme.schema.json"),
+    front,
+  );
+  assert.deepEqual(files[2].document.galleries, galleries);
+  assertValid(await schemaOf("galleries"), files[2].document);
+  // Without the box, the README is the one of before: no line added.
+  const before = dataExportDocuments({
+    parts: DATA_EXPORT_PARTS.filter((part) => part !== "galleries"),
+    exportedAt: EXPORTED_AT,
+    source,
+  }).files[0].text;
+  assert.equal(before.includes("addedParts"), false);
+  assert.equal(before.includes("galleries.json"), false);
+});
+
 test("an unticked box is absent from the ZIP, the ticked ones in the order of the screen", () => {
   const names = readZip(
     archiveOf(["sky-measurements", "plans", "places", "equipment"]),
@@ -168,7 +213,7 @@ test("an unticked box is absent from the ZIP, the ticked ones in the order of th
 
 test("the ZIP reads back: local headers, central directory, CRC-32, the bytes written", () => {
   const entries = readZip(archiveOf(DATA_EXPORT_PARTS));
-  assert.equal(entries.length, 7);
+  assert.equal(entries.length, 8);
   const plans = JSON.parse(entries.find((e) => e.name === "plans.json").text);
   assert.equal(plans.formatVersion, 1);
   assert.equal(plans.part, "plans");
@@ -222,6 +267,7 @@ test("the counts, the boxes asked for and the file's name", () => {
     framings: { count: 1 },
     journal: { count: 1 },
     "sky-measurements": { count: 2 },
+    galleries: { count: 0 },
   });
   assert.deepEqual(dataExportParts("journal,plans, journal"), [
     "plans",
@@ -259,4 +305,30 @@ test("the fixture specs hold at least six cases, every generated result matching
       entry.result,
       entry.id,
     );
+});
+
+test("each recorded horizon of a place counts, a place written before the field counts its one mask (HORIZONS-04-WEB)", () => {
+  const raised = (altitude) => ({
+    enabled: true,
+    points: Array.from({ length: 36 }, (_, index) => ({
+      azimuth: index * 10,
+      altitude: index === 9 ? altitude : 0,
+    })),
+  });
+  const counts = dataExportCounts({
+    places: [
+      {
+        id: "col",
+        horizons: [
+          { id: "h-balcon", name: "Balcon", mask: raised(30) },
+          { id: "h-jardin", name: "Jardin", mask: raised(34) },
+          { id: "h-vide", name: "Rien", mask: raised(0) },
+        ],
+        horizonMask: raised(30),
+      },
+      { id: "lac", horizonMask: raised(12) },
+      { id: "plage", horizons: [] },
+    ],
+  });
+  assert.deepEqual(counts.places, { count: 3, horizons: 3 });
 });

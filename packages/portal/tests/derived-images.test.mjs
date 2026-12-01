@@ -178,3 +178,15 @@ test("a file that is neither an image nor a FITS file gets no thumbnail", async 
     assert.equal(await exists(derivedDirectoryFor(tenantId, digest)), false);
   }
 });
+
+test("sharp as the image work uses it: no cache, one thread per image", async () => {
+  const { loadSharp } = await import("../dist/uploads/derived-images.js");
+  const sharp = await loadSharp();
+  assert.equal(sharp.concurrency(), 1);
+  const cache = sharp.cache();
+  assert.equal(cache.memory.max, 0);
+  assert.equal(cache.files.max, 0);
+  assert.equal(cache.items.max, 0);
+  // Loaded again: the same module, still set.
+  assert.equal(await loadSharp(), sharp);
+});

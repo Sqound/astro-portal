@@ -57,6 +57,7 @@ export function useSpacePlaces({
     save: store.save,
     remove: store.remove,
     setDefault: store.setDefault,
+    merge: store.merge,
   };
 }
 

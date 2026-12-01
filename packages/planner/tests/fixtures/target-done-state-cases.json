@@ -1,0 +1,82 @@
+{
+  "description": "the cases both rules of a target's « déjà faite » state are tested against, the web's (packages/planner/src/target-done-state.js) and the app's (the phone's port). One file, read by both tests, so the two rules cannot drift apart.",
+  "target": {
+    "id": "ngc-224",
+    "designation": "M 31",
+    "title": "Andromeda Galaxy",
+    "aliases": ["NGC 224"]
+  },
+  "states": [
+    {
+      "name": "nothing done",
+      "capturedKeys": [],
+      "history": [],
+      "state": "none"
+    },
+    {
+      "name": "photographed: a capture names one of its designations",
+      "capturedKeys": ["NGC224"],
+      "history": [],
+      "state": "photo"
+    },
+    {
+      "name": "photographed: a photo plan debriefed as done",
+      "capturedKeys": [],
+      "history": [{ "id": "ngc-224", "outcome": "done", "mode": "photo" }],
+      "state": "photo"
+    },
+    {
+      "name": "observed: a visual night's passage",
+      "capturedKeys": [],
+      "history": [{ "id": "ngc-224", "outcome": "observed", "mode": "visual" }],
+      "state": "visual"
+    },
+    {
+      "name": "observed: a visual plan debriefed as done",
+      "capturedKeys": [],
+      "history": [{ "id": "ngc-224", "outcome": "done", "mode": "visual" }],
+      "state": "visual"
+    },
+    {
+      "name": "both: photographed once, observed once, years apart (for ever)",
+      "capturedKeys": ["M31"],
+      "history": [
+        {
+          "id": "ngc-224",
+          "outcome": "observed",
+          "mode": "visual",
+          "date": "2019-09-01"
+        }
+      ],
+      "state": "both"
+    },
+    {
+      "name": "partly done or another target: not done",
+      "capturedKeys": ["M 33"],
+      "history": [
+        { "id": "ngc-224", "outcome": "partial", "mode": "photo" },
+        { "id": "ngc-598", "outcome": "done", "mode": "photo" }
+      ],
+      "state": "none"
+    },
+    {
+      "name": "offline: no history read, the captures of the last synchronisation still count",
+      "capturedKeys": ["m 31"],
+      "history": null,
+      "state": "photo"
+    },
+    {
+      "name": "offline: nothing read at all",
+      "capturedKeys": null,
+      "history": null,
+      "state": "none"
+    }
+  ],
+  "filters": [
+    { "filter": "", "keeps": ["none", "photo", "visual", "both"] },
+    { "filter": "photo", "keeps": ["photo", "both"] },
+    { "filter": "visual", "keeps": ["visual", "both"] },
+    { "filter": "both", "keeps": ["both"] },
+    { "filter": "none", "keeps": ["none"] }
+  ]
+}

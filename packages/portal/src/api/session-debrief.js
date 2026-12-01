@@ -16,6 +16,10 @@ import {
   sessionRowById,
 } from "../persistence/observation-session-repository.js";
 
+// How many sessions one statement names (SQLite takes at most 999 bound
+// values in older builds).
+const IN_CHUNK = 200;
+
 // "Session" here is always an OBSERVATION session; see the naming note at
 // the top of persistence/observation-session-repository.js.
 
@@ -81,28 +85,36 @@ export async function createSessionDebriefService({
 
   /** The session, its plan's debriefing and the input of its summary. */
   async function inputFor({ tenantId, userId, sessionId }) {
+    void userId;
     const session = await sessionRowById(db, { tenantId, sessionId });
     if (!session) return null;
     const plan = session.plan_id
       ? await planRowFor(db, tenantId, session.plan_id)
       : null;
+    const rows = (
+      await db.query(
+        `SELECT * FROM session_events WHERE session_id = ?
+         ORDER BY recorded_at, event_id`,
+        [sessionId],
+      )
+    ).rows;
+    const guiding = await guidingFor({ tenantId, sessionId });
+    return inputOf({ session, plan, guiding, rows });
+  }
+
+  /** The input of one session's summary from its rows, already read. */
+  function inputOf({ session, plan, guiding, rows }) {
+    const sessionId = session.id;
     const debrief = debriefRecordForPlanRow(plan);
     // The journal read through the session's rework: the summary follows the
     // pauses and the notes a rework added.
     const events = effectiveEventResources(
-      (
-        await db.query(
-          `SELECT * FROM session_events WHERE session_id = ?
-           ORDER BY recorded_at, event_id`,
-          [sessionId],
-        )
-      ).rows.map(eventResourceForRow),
+      rows.map(eventResourceForRow),
       parseLayer(session.rework_json),
       sessionId,
     );
     const payload = plan ? parseJson(plan.payload_json, {}) : {};
     const finishedAt = session.finished_at || plan?.night_end_at || null;
-    const guiding = await guidingFor({ tenantId, sessionId });
     return {
       debrief,
       guiding,
@@ -132,9 +144,116 @@ export async function createSessionDebriefService({
     };
   }
 
+  /**
+   * The inputs of many sessions of one space, read in a few statements (the
+   * sessions, their plans, their events, their analyses) instead of four per
+   * session: `Map(sessionId -> what inputFor gives)`, a session that does not
+   * exist in this tenant left out. Each input is built exactly as
+   * `inputFor` builds it.
+   */
+  async function inputsFor({ tenantId, sessionIds }) {
+    const ids = [...new Set(sessionIds.filter(Boolean))];
+    const found = new Map();
+    for (let at = 0; at < ids.length; at += IN_CHUNK) {
+      const chunk = ids.slice(at, at + IN_CHUNK);
+      const marks = chunk.map(() => "?").join(", ");
+      const sessions = (
+        await db.query(
+          `SELECT * FROM observation_sessions
+           WHERE tenant_id = ? AND deleted_at IS NULL AND id IN (${marks})`,
+          [tenantId, ...chunk],
+        )
+      ).rows;
+      if (!sessions.length) continue;
+      const planIds = [
+        ...new Set(sessions.map((row) => row.plan_id).filter(Boolean)),
+      ];
+      const plans = new Map();
+      if (planIds.length)
+        for (const row of (
+          await db.query(
+            `SELECT * FROM plans WHERE tenant_id = ? AND deleted_at IS NULL
+             AND id IN (${planIds.map(() => "?").join(", ")})`,
+            [tenantId, ...planIds],
+          )
+        ).rows)
+          plans.set(row.id, row);
+      const liveIds = sessions.map((row) => row.id);
+      const liveMarks = liveIds.map(() => "?").join(", ");
+      // In each session the order of `inputFor`'s own reading.
+      const eventsOf = new Map(liveIds.map((id) => [id, []]));
+      for (const row of (
+        await db.query(
+          `SELECT * FROM session_events WHERE session_id IN (${liveMarks})
+           ORDER BY session_id, recorded_at, event_id`,
+          liveIds,
+        )
+      ).rows)
+        eventsOf.get(row.session_id)?.push(row);
+      const analysisOf = new Map();
+      for (const row of (
+        await db.query(
+          `SELECT session_id, report_json FROM session_analyses
+           WHERE tenant_id = ? AND session_id IN (${liveMarks})`,
+          [tenantId, ...liveIds],
+        )
+      ).rows)
+        if (!analysisOf.has(row.session_id))
+          analysisOf.set(row.session_id, row);
+      for (const session of sessions) {
+        const plan = session.plan_id
+          ? (plans.get(session.plan_id) ?? null)
+          : null;
+        const analysis = analysisOf.get(session.id);
+        const guiding = analysis
+          ? {
+              guidingLosses: guidingLossesFromReport(
+                parseJson(analysis.report_json, {}),
+              ),
+              guidingLossesReason: null,
+            }
+          : { guidingLosses: null, guidingLossesReason: "no_analysis" };
+        found.set(
+          session.id,
+          inputOf({
+            session,
+            plan,
+            guiding,
+            rows: eventsOf.get(session.id) ?? [],
+          }),
+        );
+      }
+    }
+    return found;
+  }
+
   return {
     async close() {
       if (ownsDriver) await db.close();
+    },
+
+    /**
+     * What `read` gives, for many sessions of one space at once:
+     * `Map(sessionId -> read's answer and the night's \`kind\`)`, a session
+     * that does not exist in this tenant left out. The summary of each is
+     * the one `read` computes.
+     */
+    async readMany({ tenantId, userId = null, sessionIds = [] }) {
+      void userId;
+      const answers = new Map();
+      for (const [sessionId, found] of await inputsFor({
+        tenantId,
+        sessionIds,
+      }))
+        answers.set(sessionId, {
+          debrief: found.debrief,
+          guidingLosses: found.guiding.guidingLosses,
+          guidingLossesReason: found.guiding.guidingLossesReason,
+          debriefSummary: debriefSummary(found.input),
+          // The kind of night the summary was computed for.
+          kind: found.input.kind,
+        });
+      return answers;
     },
 
     /**

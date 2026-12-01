@@ -1,0 +1,35 @@
+{
+  "version": "2026-11-open-cluster-sizes-v1",
+  "description": "The apparent size of open clusters, from a source other than OpenNGC's. OpenNGC's MajAx for an open cluster is the core radius of the MWSC survey (source code 5), not the size an observer sees; the importer withholds it and takes the size here when this table has one, otherwise the cluster has no size at all (CATALOGUE-DATA-02). Each size is Wikidata's P5348 (angular diameter). No other open cluster has a size in the repository: Wikidata's P2120 radii are physical (light-years) and are not turned into angles here.",
+  "source": "Wikidata P5348 (CC0 1.0), imported statements (reference P143 = English Wikipedia)",
+  "sizes": [
+    {
+      "id": "openngc-ngc2632",
+      "designation": "M44",
+      "sizeArcmin": 95,
+      "qid": "Q13760",
+      "statement": "Q13760$6048708f-43f2-a2aa-855b-212269cddeab"
+    },
+    {
+      "id": "openngc-mel022",
+      "designation": "M45",
+      "sizeArcmin": 110,
+      "qid": "Q13423",
+      "statement": "Q13423$da65d0a0-4096-a21e-a1f7-94f4af924160"
+    },
+    {
+      "id": "openngc-ngc2682",
+      "designation": "M67",
+      "sizeArcmin": 30,
+      "qid": "Q13997",
+      "statement": "Q13997$b22691d8-4250-d256-cb3d-1dc30dbbf09d"
+    },
+    {
+      "id": "openngc-ngc6475",
+      "designation": "M7",
+      "sizeArcmin": 80,
+      "qid": "Q11234",
+      "statement": "Q11234$c23798f0-4b94-1227-6d28-330b92bb2cde"
+    }
+  ]
+}

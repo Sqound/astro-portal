@@ -48,11 +48,11 @@
       ]
     },
     "piloting": {
-      "description": "Additive: how the plan of this observation session is piloted — `mount` (the application points a mount), `smart_telescope` (the plan runs in a smart telescope), `assisted` (manual pointing assisted by a phone's plate solving, possibly with a satellite phone), `free` (the person drives the equipment; the plan is a reference). Null when not told. Written at the creation and changed afterwards by `PATCH /v1/sessions/{id}` (the mode of a night changed in « Nuit en cours »).",
+      "description": "Additive: how the plan of this observation session is piloted — `mount` (the application points a mount), `smart_telescope` (the plan runs in a smart telescope), `assisted` (manual pointing assisted by a phone's plate solving, possibly with a satellite phone), `free` (« Monture manuelle » without « Pointage avancé »: the person moves the instrument, the app helps with no pointing), `free_run` (« Exécution libre »: the app helps with nothing, the person drives the equipment, possibly a mount run by another application; the plan is only a reference). Null when not told. Written at the creation and changed afterwards by `PATCH /v1/sessions/{id}` (the mode of a night changed in « Nuit en cours »).",
       "anyOf": [
         {
           "type": "string",
-          "enum": ["mount", "smart_telescope", "assisted", "free"]
+          "enum": ["mount", "smart_telescope", "assisted", "free", "free_run"]
         },
         {
           "type": "null"
@@ -119,12 +119,12 @@
     },
     "pilotingRequest": {
       "type": "object",
-      "description": "PATCH /v1/sessions/{id}: the mode of a night changed in « Nuit en cours ». `piloting` is one of the four values and is required; the answer is the session `resource` with the new value. The same value again changes nothing.",
+      "description": "PATCH /v1/sessions/{id}: the mode of a night changed in « Nuit en cours ». `piloting` is one of the five values and is required; the answer is the session `resource` with the new value. The same value again changes nothing.",
       "required": ["piloting"],
       "properties": {
         "piloting": {
           "type": "string",
-          "enum": ["mount", "smart_telescope", "assisted", "free"]
+          "enum": ["mount", "smart_telescope", "assisted", "free", "free_run"]
         }
       },
       "additionalProperties": false
@@ -184,6 +184,7 @@
           "$ref": "#/$defs/closedBy"
         },
         "eventCount": {
+          "description": "The events of the night's journal. The weather frozen in the session (`weather_snapshot` events, session-events.md) is not counted: it says nothing of the night having happened.",
           "type": "integer",
           "minimum": 0
         },
@@ -249,7 +250,7 @@
     },
     "list": {
       "type": "object",
-      "description": "GET /v1/sessions. `nextSince` is the `updatedAt` of the last returned session and is meant to be sent back verbatim; the `since` bound is inclusive, so a client may see a session twice and never misses one.",
+      "description": "GET /v1/sessions. `nextSince` is the `updatedAt` of the last returned session and is meant to be sent back verbatim; the `since` bound is inclusive, so a client may see a session twice and never misses one. Additive: `?include=targetSummary` adds `targetSummaries`, what was done target by target on each finished night of the page (see `targetSummary`); any other value of `include` answers `400 invalid_request`. Without the parameter the page is unchanged.",
       "required": ["sessions"],
       "properties": {
         "sessions": {
@@ -263,6 +264,81 @@
         },
         "hasMore": {
           "type": "boolean"
+        },
+        "targetSummaries": {
+          "type": "object",
+          "description": "Only with `?include=targetSummary`: one entry per finished session of `sessions`, by its id (`targetSummary`). A session not finished has none.",
+          "propertyNames": {
+            "$ref": "#/$defs/uuid"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/targetSummary"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "targetSummary": {
+      "type": "object",
+      "description": "What was done target by target on one finished night, as the history of the suggestions reads it: `perTarget` are the targets of `GET /v1/sessions/{id}`'s `debriefSummary.perTarget` (same order, same values, a target without `targetId` left out) reduced to the four fields the history reads; `observedMinutes`, for a night whose plan is a visual one (`equipment.mode: visual`), the minutes of each target's passages counted from the events `GET /v1/sessions/{id}/events` gives (time counted, pauses deducted, else the passage; rounded per passage; skipped and unfinished passages left out), in the order the targets are first met; `null` for any other night, a night without a plan included. Best-effort: a night whose summary cannot be read has `perTarget: []`.",
+      "required": ["perTarget", "observedMinutes"],
+      "properties": {
+        "perTarget": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["targetId", "outcome"],
+            "properties": {
+              "targetId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outcome": {
+                "type": ["string", "null"],
+                "description": "The summary's outcome of the target (`done`, `partial`, `abandoned`, …)."
+              },
+              "plannedMinutes": {
+                "type": "number"
+              },
+              "acquiredMinutes": {
+                "type": "number"
+              },
+              "redo": {
+                "description": "Additive: the person marked this target « À refaire » at the debriefing. Present only when true; an older reader ignores it.",
+                "type": "boolean"
+              },
+              "redoReason": {
+                "description": "Additive: the short reason given with `redo`, or null.",
+                "type": ["string", "null"],
+                "maxLength": 120
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "observedMinutes": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["targetId", "minutes"],
+                "properties": {
+                  "targetId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minutes": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          ]
         }
       },
       "additionalProperties": false

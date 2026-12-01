@@ -854,7 +854,7 @@ test("without a preference nor « Mon matériel »: the example, labelled, and �
   assert.match(markup, /Seestar S50/);
   assert.match(
     markup,
-    /Ciel au champ de votre capteur \(DSS2\).; le cadre rouge est votre capteur\./,
+    /Ciel au champ du capteur du matériel par défaut \(DSS2\).; le cadre rouge est ce capteur\./,
   );
   assert.match(markup, /<canvas class="planner-target-preview-photo"/);
 });
@@ -1141,20 +1141,21 @@ test("the visibility notice follows the sky retained, forced or not, and is sile
   assert.equal(unlikely.status, "unlikely");
   assert.equal(unlikely.title, "Cible probablement invisible avec ce matériel");
   assert.equal(unlikely.limit, "Magnitude limite 10,4 sous ce ciel forcé.");
-  // A bright target, an unknown sky, a planet, the photo mode: nothing.
-  assert.equal(
-    targetPreviewVisibility({
-      target: {
-        ...faint,
-        integratedMagnitude: 3.4,
-        apparentSizeArcmin: [178, 63],
-      },
-      resolved,
-      sky: { bortleClass: 4, sqm: null },
-      locale: "fr",
-    }),
-    null,
-  );
+  // A bright target: the tier « visible », without the notice's words
+  // (TARGET-VISIBILITY-02); an unknown sky, a planet, the photo mode: nothing.
+  const bright = targetPreviewVisibility({
+    target: {
+      ...faint,
+      integratedMagnitude: 3.4,
+      apparentSizeArcmin: [178, 63],
+    },
+    resolved,
+    sky: { bortleClass: 4, sqm: null },
+    locale: "fr",
+  });
+  assert.equal(bright.tier, "visible");
+  assert.equal(bright.title, null);
+  assert.equal(bright.limit, null);
   assert.equal(verdict(null), null);
   assert.equal(
     verdict({ bortleClass: 7, sqm: null }, { target: undefined }),

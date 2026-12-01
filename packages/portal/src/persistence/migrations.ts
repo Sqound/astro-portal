@@ -36,6 +36,115 @@ export type Migration = {
  * affected DDL blocks therefore spell out PostgreSQL DOUBLE PRECISION columns
  * rather than applying a broad SQL rewrite at runtime.
  */
+/**
+ * « Sans traitement » as Astro Sync names its linear render in the ten
+ * languages it writes an image's texts in (`astro-sync-core` `LINEAR_TEXTS`).
+ */
+export const LINEAR_RENDER_TITLES: readonly string[] = Object.freeze([
+  "Sans traitement",
+  "No processing",
+  "Ohne Bearbeitung",
+  "Sin procesar",
+  "Senza elaborazione",
+  "処理なし",
+  "Sem processamento",
+  "Без обработки",
+  "不作处理",
+  "不作處理",
+]);
+
+const sqlText = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
+/**
+ * Which rows of `capture_variants v` are a linear render Astro Sync sent as
+ * an image: of Astro Sync, without a role, a TIFF by its name, and named
+ * `*_linear.tif(f)` or titled « Sans traitement » (the owner's title, or the
+ * start of a generated one: the generated title may carry the finish after
+ * the name). `main: false` the variants migration 135 reclassifies; `main:
+ * true` the main images it leaves, which the service names in its log.
+ */
+export function linearRenderSql({ main }: { main: boolean }): string {
+  return `v.is_main = ${main ? 1 : 0} AND v.role IS NULL
+          AND v.source IN ('astro-sync', 'stacking')
+          AND (LOWER(v.original_name) LIKE '%.tif'
+            OR LOWER(v.original_name) LIKE '%.tiff')
+          AND (LOWER(v.original_name) LIKE '%\\_linear.tif' ESCAPE '\\'
+            OR LOWER(v.original_name) LIKE '%\\_linear.tiff' ESCAPE '\\'
+            OR v.title IN (${LINEAR_RENDER_TITLES.map(sqlText).join(", ")})
+            ${LINEAR_RENDER_TITLES.map(
+              (title) =>
+                `OR v.generated_title_json LIKE ${sqlText(`%"${title}%`)}`,
+            ).join("\n            ")})`;
+}
+
+/**
+ * The default gallery of every space that has an address, from the columns
+ * `portal_*` of `organizations` (migration 54): the same token, mode, name
+ * and refusal, `content = 'all'`, created when the space was; then every
+ * invitation of the space opens it. A space without an address yet gets its
+ * gallery at its first read (`gallery-repository.js`, `ensureDefault`), as
+ * its address was minted at its first read before. Written to be run again:
+ * a gallery already there is never rewritten, an invitation already
+ * attached is never moved. Two statements, no semicolon inside a value.
+ */
+export const DEFAULT_GALLERIES_BACKFILL = `
+        INSERT INTO galleries
+          (id, tenant_id, token, is_default, name, name_refused_at, mode,
+           content, position, created_at, updated_at)
+        SELECT 'default:' || o.id, o.id, o.portal_token, 1, o.portal_name,
+               o.portal_name_refused_at, o.portal_mode, 'all', 0,
+               o.created_at, o.created_at
+        FROM organizations o
+        WHERE o.portal_token IS NOT NULL
+        ON CONFLICT DO NOTHING;
+        UPDATE portal_access SET gallery_id = 'default:' || tenant_id
+        WHERE gallery_id IS NULL
+          AND EXISTS (
+            SELECT 1 FROM galleries g
+            WHERE g.id = 'default:' || portal_access.tenant_id
+          )`;
+
+/**
+ * The way back from migration 157, run by hand (never by the runner); the
+ * first two statements of `PRIVATE_GALLERIES_ROLLBACK` too: the invitations to the
+ * galleries other than the default one go with their table (a version
+ * before 157 never reads them: nobody gains an access, the people invited
+ * there lose theirs). The default gallery's list (`portal_access`) is not
+ * touched. Two statements.
+ */
+export const GALLERY_INVITATIONS_ROLLBACK = `
+        DROP TABLE IF EXISTS gallery_access;
+        DELETE FROM schema_migrations WHERE version = 157`;
+
+/**
+ * The way back from migration 156, run by hand (never by the runner) before
+ * an older version of the code is started again on the database: that
+ * version refuses a database that records 156. The default galleries lose
+ * nothing (their address, mode and name are written to `organizations`
+ * first, at every change; a gallery `open` reads `none` there), except that
+ * a default gallery that is a selection is closed (`none`): the older
+ * version knows no selection and would show every capture; the other
+ * galleries, their selections and the gallery of each invitation are
+ * dropped, and so are the invitations to another gallery than the default
+ * one (the older version reads an invitation as one to the default
+ * gallery: it would open it to a person invited elsewhere). It starts with
+ * the way back from migration 157 (`GALLERY_INVITATIONS_ROLLBACK`, a no-op
+ * without it). Nine statements, in this order.
+ */
+export const PRIVATE_GALLERIES_ROLLBACK = `${GALLERY_INVITATIONS_ROLLBACK};
+        DELETE FROM portal_access
+          WHERE gallery_id IS NOT NULL AND gallery_id <> 'default:' || tenant_id;
+        UPDATE organizations SET portal_mode = 'none'
+          WHERE id IN (
+            SELECT tenant_id FROM galleries
+            WHERE is_default = 1 AND content = 'selection'
+          );
+        DROP TABLE IF EXISTS gallery_items;
+        DROP TABLE IF EXISTS galleries;
+        DROP INDEX IF EXISTS portal_access_gallery_email_idx;
+        ALTER TABLE portal_access DROP COLUMN gallery_id;
+        DELETE FROM schema_migrations WHERE version = 156`;
+
 export const migrations: readonly Migration[] = [
   {
     version: 1,
@@ -1220,12 +1329,12 @@ export const migrations: readonly Migration[] = [
     name: "device-installations",
     // The devices of a space. A device signing in by e-mail code describes
     // itself: its application (`planner`
-    // for PlanAstro, `sync` for Astro Sync), its platform, its model, and an
+    // for OmnAstro, `sync` for Astro Sync), its platform, its model, and an
     // identifier its application generated once and keeps
     // (`installation_hash`: its SHA-256, never the identifier itself). A
     // device paired on a private server has none of them (NULL).
     //
-    // A PlanAstro installation is attached to one
+    // An OmnAstro installation is attached to one
     // space at a time: at most one live row (`revoked_at IS NULL`) per
     // installation. Astro Sync may be signed in to several spaces, once per
     // space. The two partial unique indexes are the rule's last guard when
@@ -3426,7 +3535,501 @@ export const migrations: readonly Migration[] = [
       common: equipmentCatalogue5SeedSql(),
     },
   },
+  {
+    version: 134,
+    name: "capture-attachments",
+    // The files attached to a capture (`capture-attachment.schema.json`): a
+    // file to download, never an image — no thumbnail, no sky solution, no
+    // automatic check, never a variant nor the main image, never public. One
+    // role today, `linear` (the linear master of Astro Sync's « Sans
+    // traitement »); the CHECK grows with the roles. The bytes are stored like
+    // an original, named by the space and the digest, and a digest is held
+    // once per space, as an image or as a file (the service checks both
+    // tables): `(tenant_id, sha256)` is unique here as in `capture_variants`.
+    // `content_type` is read from the bytes; `width`, `height` and
+    // `bit_depth` from a TIFF's header, NULL when unknown. A capture may hold
+    // several files of one role (a file never replaces anything). No foreign
+    // key, as for the later tables of a capture (`capture_equipment`,
+    // `capture_field_revisions`): the deletion of a capture deletes its files
+    // (`owner-captures.js`), the erasure of a space every row of it.
+    statements: {
+      common: `
+        CREATE TABLE IF NOT EXISTS capture_attachments (
+          id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL,
+          capture_id TEXT NOT NULL,
+          role TEXT NOT NULL CHECK (role IN ('linear')),
+          original_name TEXT NOT NULL,
+          content_type TEXT NOT NULL,
+          byte_size INTEGER NOT NULL,
+          sha256 TEXT NOT NULL,
+          width INTEGER,
+          height INTEGER,
+          bit_depth INTEGER,
+          created_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS capture_attachments_tenant_sha256_idx
+          ON capture_attachments(tenant_id, sha256);
+        CREATE INDEX IF NOT EXISTS capture_attachments_capture_idx
+          ON capture_attachments(capture_id, created_at)
+      `,
+    },
+  },
+  {
+    version: 135,
+    name: "linear-variants-reclassified",
+    // Before the files attached to a capture, Astro Sync sent its linear
+    // render (« Sans traitement ») as a variant: a black image in the
+    // galleries. Once, here, every image that is not the main one of its
+    // capture, of Astro Sync (`astro-sync`, `stacking`), without a role, named
+    // `.tif`/`.tiff`, and that is the linear render — named `*_linear.tif(f)`,
+    // or titled « Sans traitement » in one of the ten languages Astro Sync
+    // writes (the owner's title, or the generated one) — becomes a file
+    // `linear` of the same capture under the same identifier. The bytes do
+    // not move (same digest: the next sending finds them online); its sky
+    // solution goes; its derived files (thumbnail, shared copy) are left to a
+    // `derived` deletion task, which the hourly maintenance does. A linear
+    // render that is the main image of its capture is not touched (a capture
+    // keeps a main image); the service names those captures in its log at
+    // each start. Data only; idempotent (a reclassified image is no longer a
+    // variant).
+    statements: {
+      common: `
+        INSERT INTO capture_attachments
+          (id, tenant_id, capture_id, role, original_name, content_type,
+           byte_size, sha256, width, height, bit_depth, created_at)
+        SELECT v.id, v.tenant_id, v.capture_id, 'linear', v.original_name,
+               'image/tiff', v.byte_size, v.sha256, v.width, v.height, NULL,
+               v.created_at
+        FROM capture_variants v
+        WHERE ${linearRenderSql({ main: false })}
+        ON CONFLICT DO NOTHING;
+        DELETE FROM capture_sky_solutions
+          WHERE image_id IN (SELECT id FROM capture_attachments);
+        INSERT INTO capture_file_deletions
+          (id, tenant_id, sha256, scope, created_at, attempts, next_attempt_at)
+        SELECT 'derived:' || a.tenant_id || ':' || a.sha256, a.tenant_id,
+               a.sha256, 'derived', '2026-11-07T00:00:00.000Z', 0,
+               '2026-11-07T00:00:00.000Z'
+        FROM capture_attachments a
+        JOIN capture_variants v ON v.id = a.id
+        WHERE v.tenant_id = a.tenant_id
+        ON CONFLICT DO NOTHING;
+        DELETE FROM capture_variants
+          WHERE id IN (SELECT id FROM capture_attachments)
+      `,
+    },
+  },
+  {
+    version: 137,
+    name: "capture-orientation",
+    // `captures.orientation`: how the owner wants the whole capture turned —
+    // 0, 90, 180 or 270 degrees clockwise (a quarter turn per step). A display
+    // instruction only: the original file is never rewritten (same bytes,
+    // same SHA-256); the main image, the variants, the thumbnails, the shared
+    // copy and the sky annotations are drawn turned. 0 for every capture
+    // stored before, and until its owner turns it.
+    statements: {
+      common: `
+        ALTER TABLE captures ADD COLUMN orientation INTEGER NOT NULL
+          DEFAULT 0
+      `,
+    },
+  },
+  {
+    version: 138,
+    name: "capture-series",
+    // CAPTURES-SERIES-1: one capture per session, target and series of poses
+    // (filter, exposure, gain, binning; `captures/capture-series.js`).
+    // `captures.series_json` the series a capture holds (`NULL`: a capture
+    // sent before, or by a phone or the web: the rule of before), its key
+    // `series_key` (the lookup of an upload), the title the service generates
+    // from it in the ten languages (`generated_title_json`, apart from the
+    // owner's title), `target_main` the owner's choice of the main capture of
+    // the target in the session (`NULL`: the longest series), `split_from_id`
+    // the capture a « Séparer par série » took it from (« Regrouper » undoes
+    // it). `capture_variants.series_json` the series an image was sent with,
+    // and `split_from_capture_id` the capture it left at a separation. No
+    // row is rewritten: every capture stored before keeps `NULL` and the
+    // rule of before.
+    statements: {
+      common: `
+        ALTER TABLE captures ADD COLUMN series_json TEXT;
+        ALTER TABLE captures ADD COLUMN series_key TEXT;
+        ALTER TABLE captures ADD COLUMN generated_title_json TEXT;
+        ALTER TABLE captures ADD COLUMN target_main INTEGER;
+        ALTER TABLE captures ADD COLUMN split_from_id TEXT;
+        ALTER TABLE capture_variants ADD COLUMN series_json TEXT;
+        ALTER TABLE capture_variants ADD COLUMN split_from_capture_id TEXT;
+        CREATE INDEX IF NOT EXISTS captures_session_series_idx
+          ON captures(tenant_id, session_id, series_key)
+      `,
+    },
+  },
+  {
+    version: 146,
+    name: "capture-processing-claims",
+    // The processing of the captures shared by several processes
+    // (`heavy-work/kinds-captures.js`, role `worker` under PostgreSQL): one
+    // claim per image of a space (its digest), taken by one atomic upsert
+    // while nobody holds it (`available_at` passed) and its attempts are not
+    // spent. `state` `running` (held until `available_at`, its lease),
+    // `done`, `failed` (taken again after `available_at` while the image
+    // stays without a result), `given_up` (its attempts spent: left, the
+    // last error kept). A digest, two ids, a count and an error, no name and
+    // no content; it goes with the space. Unused in role `all` (the default,
+    // and SQLite). The two partial indexes keep the count of the work left
+    // cheap: the alternative images without a check, the images without
+    // their size.
+    statements: {
+      common: `
+        CREATE TABLE IF NOT EXISTS capture_processing_claims (
+          tenant_id TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          capture_id TEXT NOT NULL,
+          variant_id TEXT,
+          state TEXT NOT NULL
+            CHECK (state IN ('running', 'done', 'failed', 'given_up')),
+          attempts INTEGER NOT NULL DEFAULT 0,
+          claimed_by TEXT,
+          available_at TEXT NOT NULL,
+          last_error TEXT,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (tenant_id, sha256)
+        );
+        CREATE INDEX IF NOT EXISTS capture_variants_pending_check_idx
+          ON capture_variants(tenant_id, sha256)
+          WHERE is_main = 0 AND auto_check IS NULL;
+        CREATE INDEX IF NOT EXISTS capture_variants_pending_size_idx
+          ON capture_variants(tenant_id, sha256)
+          WHERE width IS NULL
+      `,
+    },
+  },
+  {
+    version: 152,
+    name: "mail-outbox",
+    // The queue of the outgoing e-mail (`mail/queue.js`): a request writes
+    // its message here and answers; the process hands it to the e-mail
+    // service right after, and every API process sweeps what is due.
+    // `state` `pending` (due at `available_at`), `sending` (held by one
+    // process until `available_at`, its lease), `sent`, `abandoned` (its
+    // attempts spent, or its code expired at `expires_at`). `payload` the
+    // message, encrypted with a key derived from the sign-in key, and only
+    // until it leaves or is given up; the row then keeps a kind, a count and
+    // an error, no address and no content, and goes after seven days. Not a
+    // space's: no column names a space or a person.
+    // Way down: `DROP TABLE mail_outbox` once no revision that queues runs;
+    // the messages still pending then are lost (an older revision never
+    // reads the table).
+    statements: {
+      common: `
+        CREATE TABLE IF NOT EXISTS mail_outbox (
+          id TEXT PRIMARY KEY,
+          kind TEXT NOT NULL,
+          payload TEXT,
+          state TEXT NOT NULL
+            CHECK (state IN ('pending', 'sending', 'sent', 'abandoned')),
+          attempts INTEGER NOT NULL DEFAULT 0,
+          available_at TEXT NOT NULL,
+          expires_at TEXT,
+          claimed_by TEXT,
+          last_error TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS mail_outbox_due_idx
+          ON mail_outbox(state, available_at)
+      `,
+    },
+  },
+  {
+    version: 153,
+    name: "session-images",
+    // The photos and sketches of a night (`session-image.schema.json`,
+    // NUIT-IMAGES-01): an image that is NOT an astro capture — the mount of
+    // the evening, the sky seen by the phone, the place, a sketch made at the
+    // eyepiece. It belongs to a session (a night = a local date and a place)
+    // and to nothing else: never a capture, never a variant, never in the
+    // galleries, never in a shared copy. `kind` is `photo` or `sketch`;
+    // `caption` is short and optional; `taken_at` is the moment the image was
+    // taken when the client knows it; `position` orders the images of the
+    // night (0, 1, 2…). `client_id` is chosen by the device when it writes
+    // the image, so that the same image sent twice by the offline queue is
+    // one row: `(tenant_id, session_id, client_id)` is unique.
+    //
+    // The bytes are the capture store's (`capture-store.js`), named by the
+    // space and the digest like an original, and they are the bytes the
+    // service wrote after removing every metadata (EXIF, GPS included), never
+    // the bytes it received: `content_type`, `byte_size`, `width`, `height`
+    // and `sha256` describe the stored file. The same digest may be held by
+    // two nights of a space (the same photo kept twice): the files go when the
+    // last row, of any image table, lets go of the digest
+    // (`capture-file-deletions.js`). No foreign key, as for the other tables
+    // of a session's content: the erasure of a session deletes its images
+    // (`session-trash-repository.js`), the erasure of a space every row of it.
+    //
+    // Way down (the runner only goes up; this is for a restore by hand and is
+    // tested): DROP INDEX IF EXISTS session_images_session_idx;
+    // DROP TABLE IF EXISTS session_images — see `SESSION_IMAGES_DOWN_SQL`.
+    statements: {
+      common: `
+        CREATE TABLE IF NOT EXISTS session_images (
+          id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL,
+          session_id TEXT NOT NULL,
+          client_id TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('photo', 'sketch')),
+          caption TEXT,
+          taken_at TEXT,
+          position INTEGER NOT NULL DEFAULT 0,
+          content_type TEXT NOT NULL,
+          byte_size INTEGER NOT NULL,
+          width INTEGER,
+          height INTEGER,
+          sha256 TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS session_images_client_idx
+          ON session_images(tenant_id, session_id, client_id);
+        CREATE INDEX IF NOT EXISTS session_images_session_idx
+          ON session_images(tenant_id, session_id, position, created_at);
+        CREATE INDEX IF NOT EXISTS session_images_sha256_idx
+          ON session_images(tenant_id, sha256)
+      `,
+    },
+  },
+  {
+    version: 154,
+    name: "mount-limits",
+    // POSITIONS-LIMITES-RESTE-02: the limits measured on a mount (where the
+    // tube, the camera, a cable or the counterweights touch,
+    // PLANCHE-POSITIONS-LIMITES-03), shared by the phones of a space and
+    // listed on the web. Only angles of the two axes, never a position of a
+    // place. A relevé, never an offer: free, as all the safety.
+    //
+    // - `mount_limit_sets`: the named sets of limits of a set-up (David,
+    //   21/11/2026: « pour une même configuration on peut installer les
+    //   choses différemment »). `mount_equipment_id` is the mount of the
+    //   space's inventory, `assembly_key` the set-up (`<telescope id or ->|
+    //   <camera id or ->`, `-|-` for the mount alone: « seule celle mesuree
+    //   avec ce montage compte »), `name` its name (`NULL`: the default name
+    //   the app translates), `activated_at` when it was made the active set
+    //   of its set-up (the active one is the latest activated, so that two
+    //   phones never leave two), `settings_json` the stop distances its
+    //   trials measured.
+    // - `mount_limit_zones`: one row per zone, in a set (`set_id`),
+    //   `zone_json` the zone itself (its bounds in the axes of the mount, its
+    //   reason, when it was measured).
+    // - `mount_limit_settings`: the two speeds of the automatic trial of a
+    //   mount.
+    //
+    // `updated_at` is the time of the write the client made, offline or not:
+    // the latest wins, set by set then zone by zone. `deleted_at` keeps a
+    // deleted set's or zone's id (a tombstone): it never comes back, whatever
+    // a late write says; deleting a set deletes its zones. No foreign key, as
+    // for the other tables of a space's content: the erasure of a space
+    // deletes them.
+    //
+    // Way down (the runner only goes up; this is for a restore by hand and is
+    // tested): see `MOUNT_LIMITS_DOWN_SQL`.
+    statements: {
+      common: `
+        CREATE TABLE IF NOT EXISTS mount_limit_sets (
+          tenant_id TEXT NOT NULL,
+          id TEXT NOT NULL,
+          mount_equipment_id TEXT NOT NULL,
+          assembly_key TEXT NOT NULL,
+          name TEXT,
+          activated_at TEXT,
+          settings_json TEXT,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT,
+          created_at TEXT NOT NULL,
+          PRIMARY KEY (tenant_id, id)
+        );
+        CREATE INDEX IF NOT EXISTS mount_limit_sets_mount_idx
+          ON mount_limit_sets(tenant_id, mount_equipment_id);
+        CREATE TABLE IF NOT EXISTS mount_limit_zones (
+          tenant_id TEXT NOT NULL,
+          id TEXT NOT NULL,
+          mount_equipment_id TEXT NOT NULL,
+          set_id TEXT NOT NULL,
+          zone_json TEXT,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT,
+          created_at TEXT NOT NULL,
+          PRIMARY KEY (tenant_id, id)
+        );
+        CREATE INDEX IF NOT EXISTS mount_limit_zones_mount_idx
+          ON mount_limit_zones(tenant_id, mount_equipment_id);
+        CREATE INDEX IF NOT EXISTS mount_limit_zones_set_idx
+          ON mount_limit_zones(tenant_id, set_id);
+        CREATE TABLE IF NOT EXISTS mount_limit_settings (
+          tenant_id TEXT NOT NULL,
+          mount_equipment_id TEXT NOT NULL,
+          settings_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (tenant_id, mount_equipment_id)
+        )
+      `,
+    },
+  },
+  {
+    version: 156,
+    name: "private-galleries",
+    // Several private galleries per space (`gallery-repository.js`).
+    //
+    // `galleries`: each with its random address (`token`, minted by the
+    // repository, never chosen, unique across every gallery), its name (≤ 80
+    // characters) and when the team refused it, who may see it (`mode`:
+    // `none` at creation, `link`, `open` — reached from the owner's page,
+    // public captures only — and `invited`, the mode a composition adds),
+    // what it shows (`content`: `all`, every capture as the gallery of before,
+    // or `selection`, the rows of `gallery_items`), an order among the space's
+    // galleries (`position`). One gallery per space is its default one
+    // (`is_default = 1`, « Toutes mes captures »): it is the gallery of
+    // before, `all` when the migration writes it and until its owner chooses a
+    // selection for it, never deleted, and it keeps the address, the mode
+    // and the name the space had, so that every address already shared opens
+    // it as before. Its id is `default:` and the space's id.
+    //
+    // `gallery_items`: the captures a gallery in `selection` shows, one row
+    // per gallery and capture (a capture may be in several galleries).
+    //
+    // `portal_access.gallery_id`: the gallery an invitation opens; every row
+    // written before opens the default gallery (`NULL` reads so too, for a
+    // row an older version of the code writes while both run).
+    //
+    // Expand only: the columns `portal_*` of `organizations` stay, written
+    // with the default gallery (an older version of the code reads them while
+    // a deployment runs, or after a rollback); their removal is a later
+    // migration. The data part (`DEFAULT_GALLERIES_BACKFILL`) may be run again
+    // at any time: it changes nothing a second time.
+    statements: {
+      common: `
+        CREATE TABLE IF NOT EXISTS galleries (
+          id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL REFERENCES organizations(id),
+          token TEXT NOT NULL,
+          is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+          name TEXT CHECK (name IS NULL OR length(name) <= 80),
+          name_refused_at TEXT,
+          mode TEXT NOT NULL DEFAULT 'none'
+            CHECK (mode IN ('none','link','open','invited')),
+          content TEXT NOT NULL DEFAULT 'selection'
+            CHECK (content IN ('all','selection')),
+          position INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS galleries_token_idx
+          ON galleries(token);
+        CREATE UNIQUE INDEX IF NOT EXISTS galleries_default_idx
+          ON galleries(tenant_id) WHERE is_default = 1;
+        CREATE INDEX IF NOT EXISTS galleries_tenant_order_idx
+          ON galleries(tenant_id, is_default, created_at, id);
+
+        CREATE TABLE IF NOT EXISTS gallery_items (
+          gallery_id TEXT NOT NULL REFERENCES galleries(id),
+          capture_id TEXT NOT NULL REFERENCES captures(id),
+          tenant_id TEXT NOT NULL REFERENCES organizations(id),
+          position INTEGER NOT NULL DEFAULT 0,
+          added_at TEXT NOT NULL,
+          PRIMARY KEY (gallery_id, capture_id)
+        );
+        CREATE INDEX IF NOT EXISTS gallery_items_capture_idx
+          ON gallery_items(capture_id);
+        CREATE INDEX IF NOT EXISTS gallery_items_tenant_idx
+          ON gallery_items(tenant_id);
+
+        ALTER TABLE portal_access ADD COLUMN gallery_id TEXT;
+        CREATE INDEX IF NOT EXISTS portal_access_gallery_email_idx
+          ON portal_access(gallery_id, email);
+
+        ${DEFAULT_GALLERIES_BACKFILL}
+      `,
+    },
+  },
+  {
+    version: 157,
+    name: "gallery-invitations",
+    // The invitations to a gallery other than the default one, apart from
+    // `portal_access`. `portal_access` stays the list of the default
+    // gallery (« Toutes mes captures »): every version of the code reads a
+    // row of it as an invitation to the space's whole gallery, the versions
+    // before migration 156 without looking at `gallery_id`. An invitation to
+    // another gallery is therefore never written there: it is a row of
+    // `gallery_access`, which no older version reads, so that whatever
+    // version answers, a person invited to one gallery never opens « Toutes
+    // mes captures » nor another gallery (an older version simply does not
+    // let them in). Same columns as `portal_access`, the gallery named and
+    // unique per address (`UNIQUE (gallery_id, email)`), the table's own
+    // constraint, which no older version writes against. Written by a
+    // composition that invites (the core creates it and never writes it).
+    // Additive: the way back is `GALLERY_INVITATIONS_ROLLBACK`.
+    statements: {
+      common: `
+        CREATE TABLE IF NOT EXISTS gallery_access (
+          id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL REFERENCES organizations(id),
+          gallery_id TEXT NOT NULL REFERENCES galleries(id),
+          email TEXT NOT NULL,
+          state TEXT NOT NULL CHECK (state IN ('invited','granted','opened')),
+          token TEXT NOT NULL UNIQUE,
+          invited_at TEXT NOT NULL,
+          last_sent_at TEXT,
+          opened_at TEXT,
+          language TEXT,
+          owner_notified_at TEXT,
+          UNIQUE (gallery_id, email)
+        );
+        CREATE INDEX IF NOT EXISTS gallery_access_email_idx
+          ON gallery_access(email);
+        CREATE INDEX IF NOT EXISTS gallery_access_tenant_idx
+          ON gallery_access(tenant_id);
+      `,
+    },
+  },
+  {
+    version: 160,
+    name: "platform-organization-name",
+    // The platform organisation of the
+    // default equipment (migration 55) was seeded as « Astro Portal — matériel
+    // par défaut », a name the administration shows. The product is called
+    // OmnAstro and a name carries no em dash. One row, found by its stable
+    // identifier and only while it still bears the old name (a name an
+    // operator chose is never touched); a new database is seeded with the
+    // new name and this changes nothing there. Data only, idempotent.
+    statements: {
+      common: `
+        UPDATE organizations
+        SET name = 'PlanAstro, matériel par défaut'
+        WHERE id = 'platform'
+          AND name = 'Astro Portal — matériel par défaut'
+      `,
+    },
+  },
 ];
+
+/** The way down of migration 154, by hand (the runner never goes down). */
+export const MOUNT_LIMITS_DOWN_SQL = `
+  DROP TABLE IF EXISTS mount_limit_settings;
+  DROP INDEX IF EXISTS mount_limit_zones_set_idx;
+  DROP INDEX IF EXISTS mount_limit_zones_mount_idx;
+  DROP TABLE IF EXISTS mount_limit_zones;
+  DROP INDEX IF EXISTS mount_limit_sets_mount_idx;
+  DROP TABLE IF EXISTS mount_limit_sets
+`;
+
+/** The way down of migration 153, by hand (the runner never goes down). */
+export const SESSION_IMAGES_DOWN_SQL = `
+  DROP INDEX IF EXISTS session_images_sha256_idx;
+  DROP INDEX IF EXISTS session_images_session_idx;
+  DROP INDEX IF EXISTS session_images_client_idx;
+  DROP TABLE IF EXISTS session_images
+`;
 
 export function statementsFor(
   migration: Migration,

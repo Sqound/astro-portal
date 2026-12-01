@@ -46,7 +46,7 @@ const withStars = (stars) => ({
 });
 
 test("the rule's version says the tolerance", () => {
-  assert.equal(SKY_CHECK_RULE_VERSION, "sky-check-3");
+  assert.equal(SKY_CHECK_RULE_VERSION, "sky-check-4");
   assert.equal(SKY_CHECK_THRESHOLDS.crowdedStarFieldDensityFactor, 4);
   assert.equal(SKY_CHECK_THRESHOLDS.crowdedStarFieldMaxMeanLuma, 0.4);
   assert.equal(

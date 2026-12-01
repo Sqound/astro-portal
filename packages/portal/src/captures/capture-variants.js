@@ -82,6 +82,11 @@ export function variantResource(row) {
     // The quality of the stacked image as Astro Sync measured it
     // (`imageQuality`), `null` when none was; read without a capability.
     quality: storedImageQuality(row.quality_json),
+    // The series of poses the image was sent with (CAPTURES-SERIES-1); only
+    // on an image that carries one.
+    ...(storedImageQuality(row.series_json)
+      ? { series: storedImageQuality(row.series_json) }
+      : {}),
   };
 }
 

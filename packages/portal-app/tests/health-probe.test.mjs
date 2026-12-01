@@ -6,6 +6,8 @@ import {
   answerReadinessProbe,
   healthProbePath,
   heapPressure,
+  memoryLogIntervalMs,
+  memoryUsageLine,
   readinessProbePath,
   refuseUntilReady,
   startingRetryAfterSeconds,
@@ -142,4 +144,46 @@ test("the heap's watch speaks once going up and once coming down", () => {
   assert.equal(at(320, true), null, "not yet back under 60 %");
   assert.equal(at(250, true), "recovered");
   assert.equal(at(250, false), null);
+});
+
+// The periodic line of a replica: its memory and its gate of heavy work, in
+// counts and megabytes only, the gate's starts and refusals since the
+// previous line.
+test("the periodic memory line says the memory and the gate, nothing else", () => {
+  const MB = 1048576;
+  const usage = {
+    rss: 612 * MB,
+    heapUsed: 140 * MB,
+    heapTotal: 160 * MB,
+    external: 12 * MB,
+    arrayBuffers: 3 * MB,
+  };
+  assert.equal(
+    memoryUsageLine({ usage }).line,
+    "rssMB=612 heapMB=140 externalMB=12",
+  );
+  const heavy = {
+    slots: 2,
+    maxWaiting: 16,
+    running: 2,
+    waiting: 5,
+    started: 40,
+    refused: 3,
+    peakWaiting: 9,
+    kinds: { "sky-cutout": { started: 40 } },
+  };
+  const first = memoryUsageLine({ usage, heavy });
+  assert.equal(
+    first.line,
+    "rssMB=612 heapMB=140 externalMB=12 heavyRunning=2/2 heavyWaiting=5/16 heavyStarted=40 heavyRefused=3 heavyPeakWaiting=9",
+  );
+  const second = memoryUsageLine({
+    usage,
+    heavy: { ...heavy, started: 52, refused: 3, running: 0, waiting: 0 },
+    previous: first.totals,
+  });
+  assert.match(second.line, /heavyStarted=12 heavyRefused=0/);
+  assert.equal(memoryLogIntervalMs({}), 60000);
+  assert.equal(memoryLogIntervalMs({ ASTRO_PORTAL_MEMORY_LOG_MS: "0" }), 0);
+  assert.equal(memoryLogIntervalMs({ ASTRO_PORTAL_MEMORY_LOG_MS: "x" }), 60000);
 });

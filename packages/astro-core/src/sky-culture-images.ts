@@ -129,7 +129,7 @@ export function skyCultureImageFor(id: string): {
   if (!kind) return null;
   return {
     file: `${id}.jpg`,
-    source: "PlanAstro sky map (Stellarium data)",
+    source: "OmnAstro sky map (Stellarium data)",
     credit: kind === "constellation" ? skyCultureDrawingCredit : null,
     license:
       kind === "constellation"

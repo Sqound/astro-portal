@@ -260,7 +260,10 @@ export const spreadCardsByTarget = (cards = []) =>
  *
  * `card` is the newcomer's card (through `withHorizonMask`), `item` the plan
  * item built for it (before its slot), `items` the plan's items, `cards` the
- * cards of the plan's targets by target id. Returns `{ items, item, reason,
+ * cards of the plan's targets by target id. `span` is the plan's chosen span
+ * of the night; `placementSpan`, when given, the span the newcomer itself is
+ * placed in (PLANIFIER-NUIT-EN-COURS-01: from now on the night in progress,
+ * `plannerProposalSpan`), the spread of the others keeping `span`. Returns `{ items, item, reason,
  * placement, spreadCount }`: the plan's next items, the newcomer as written,
  * the reason (`ideal`, `free-slot`, `shortened`, `overlap-fallback`, and
  * `no-time` when it found no room), the cascade's own placement and how many
@@ -273,10 +276,11 @@ export function placeAddedItem({
   cards = {},
   night,
   span = null,
+  placementSpan = span,
 }) {
   const own = card?.integration?.minimumMinutes;
   const placement = plannedItemPlacement({
-    card: cardWithinNightSpan(card, span),
+    card: cardWithinNightSpan(card, placementSpan),
     night,
     items,
     ...(isNumber(own) && own > placementMinimumMinutes

@@ -212,7 +212,7 @@ test("formatVersion 2 is refused with its number, before any JSON is read", () =
     `exportedAt: ${EXPORTED_AT}`,
     "parts: plans",
     "",
-    "# PlanAstro",
+    "# OmnAstro",
   ].join("\n");
   const bytes = zipArchive(
     [
@@ -393,14 +393,15 @@ test("the plan splits « à importer » and « déjà présent » by identifier,
   assert.equal(alone.parts.plans.toImport, 2);
 });
 
-test("the offer's limits: a pending plan the offer would not let the space create is planned ARCHIVED, a plan that was run takes its night first, the space's own plans count, nothing is dropped", () => {
-  const plan = (id, date, status = "pending") => ({
+test("the offer's limits: a pending plan the offer would not let the space create is planned ARCHIVED, a plan that is over frees its night, the space's own plans count, nothing is dropped", () => {
+  const plan = (id, date, status = "pending", closedAs) => ({
     id: `plan-${id}`,
     date,
     name: `Plan ${id}`,
     items: [{ id: "m45" }],
     resourceId: `00000000-0000-4000-8000-${String(id.charCodeAt(0)).padStart(12, "0")}`,
     status,
+    ...(closedAs ? { closedAs } : {}),
   });
   const plans = [
     plan("a", "2026-11-01"),
@@ -408,6 +409,8 @@ test("the offer's limits: a pending plan the offer would not let the space creat
     plan("c", "2026-11-02"),
     plan("d", "2026-11-02", "executed"),
     plan("e", "2026-11-03"),
+    plan("f", "2026-11-04", "pending", "partial"),
+    plan("g", "2026-11-04"),
   ];
   const file = readDataExport(exportOf({ plans }, ["plans"]));
   const free = {
@@ -421,7 +424,9 @@ test("the offer's limits: a pending plan the offer would not let the space creat
       ]),
     );
 
-  // The free offer: b shares a's night, c shares the night of d (run).
+  // The free offer (NIGHT-SEQ-1, one plan at a time for a night): b shares
+  // a's night; c follows d, which is over (run); g follows f, closed on a
+  // phone (pending for the service, `closedAs`).
   const result = dataImportPlan({
     file,
     existing: emptyExisting(),
@@ -430,13 +435,15 @@ test("the offer's limits: a pending plan the offer would not let the space creat
   assert.deepEqual(archived(result), {
     "plan-a": false,
     "plan-b": true,
-    "plan-c": true,
+    "plan-c": false,
     "plan-d": false,
     "plan-e": false,
+    "plan-f": false,
+    "plan-g": false,
   });
-  assert.equal(result.notes.archivedForNight, 2);
+  assert.equal(result.notes.archivedForNight, 1);
   assert.equal(result.notes.archivedForPlanLimit, 0);
-  assert.equal(result.parts.plans.toImport, 5, "every plan still enters");
+  assert.equal(result.parts.plans.toImport, 7, "every plan still enters");
   assert.equal(dataImportReport(result).writes, undefined);
 
   // The space already holds a plan of the night of e: e is archived too.
@@ -446,8 +453,18 @@ test("the offer's limits: a pending plan the offer would not let the space creat
     archived(dataImportPlan({ file, existing: held, offer: free }))["plan-e"],
     true,
   );
+  // A plan of the space closed on a phone does not hold its night.
+  const closed = emptyExisting();
+  closed.nightPlans = [
+    { id: "held", date: "2026-11-03", status: "pending", closedAs: "partial" },
+  ];
+  assert.equal(
+    archived(dataImportPlan({ file, existing: closed, offer: free }))["plan-e"],
+    false,
+  );
 
-  // The numeric guard: the pending plans beyond the guard of two (the executed one is history).
+  // The numeric guard: the pending plans beyond the guard of two (the
+  // executed one is history; a closed pending one is still a slot).
   const guarded = dataImportPlan({
     file,
     existing: emptyExisting(),
@@ -459,8 +476,10 @@ test("the offer's limits: a pending plan the offer would not let the space creat
     "plan-c": true,
     "plan-d": false,
     "plan-e": true,
+    "plan-f": true,
+    "plan-g": true,
   });
-  assert.equal(guarded.notes.archivedForPlanLimit, 2);
+  assert.equal(guarded.notes.archivedForPlanLimit, 4);
 
   // Several plans a night open, no guard: nothing archived. Without an
   // offer (a bare plan), no limit is applied either.

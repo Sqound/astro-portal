@@ -24,6 +24,7 @@ import {
 import { dayMonth, fileSize, longDay } from "./captures-format.js";
 import { useTargetsPicker } from "./TargetsPickerContext.js";
 import { nameFromFile, photoExif } from "./photo-exif.js";
+import { AstroSyncInvite } from "./AstroSyncInvite.js";
 
 /**
  * « Ajouter une capture » (a capture always has its session): a
@@ -46,6 +47,11 @@ import { nameFromFile, photoExif } from "./photo-exif.js";
  * place and targets), or joins the existing one, then sends. Several files
  * are gathered by night and place — « Créer {n} sessions et envoyer » — and
  * the files of one night each carry their own target line, one session.
+ *
+ * `astroSyncInvite` (the tab's own box only, step « Image »): draws the
+ * Astro Sync invitation between the draft phrase and the buttons
+ * (`AstroSyncInvite`); the tab says it only when the space has no Astro Sync
+ * yet.
  *
  * The page of a session opens the box with the night and the target already
  * known (`initial`: `SessionPhotoSender`): then the box has only the image
@@ -252,6 +258,7 @@ export function CaptureAddDialog({
   leaves = () => false,
   refusalWords: wordsOf,
   offersHref = null,
+  astroSyncInvite = false,
   onClose,
   onAdded,
   initial = null,
@@ -463,6 +470,7 @@ export function CaptureAddDialog({
     nights,
     places,
     initial,
+    astroSyncInvite,
     fileInput,
     dragging,
     setDragging,
@@ -931,6 +939,7 @@ export function addStepParts({
   nights = [],
   places = [],
   initial = null,
+  astroSyncInvite = false,
   fileInput = null,
   dragging = false,
   setDragging = () => {},
@@ -981,6 +990,9 @@ export function addStepParts({
           <p>{state.busy ? copy.checking : copy.dropHere}</p>
         </div>
         <p className="account-muted capture-add-draft">{copy.addedAsDraft}</p>
+        {astroSyncInvite && !legacy ? (
+          <AstroSyncInvite copy={copy} locale={locale} />
+        ) : null}
         <input
           ref={fileInput}
           type="file"
@@ -1020,6 +1032,7 @@ export function addStepParts({
         <button
           type="button"
           className="btn-primary"
+          data-autofocus
           disabled={state.busy}
           aria-busy={state.busy || undefined}
           onClick={() => fileInput?.current?.click()}

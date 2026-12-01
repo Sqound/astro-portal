@@ -74,6 +74,7 @@ test("event-envelope.schema.json registers the types, the four kinds detected by
     "plan_edited",
     "device_instrument",
     "guided_evening",
+    "weather_snapshot",
   ]);
   assertValid(envelope, {
     eventId: "01J8Z3K9QZ6N3S6R3E6G8H1234",
@@ -1086,5 +1087,45 @@ test("guided_evening goes through the envelope and the ingest dispatch, to its o
     type: "guided_evening",
     payload: guidedEvening,
     recordedAt: at("20:45:00.000"),
+  });
+});
+
+test("weather_snapshot: a forecast, a lived night and a launch without forecast; no coordinate, no stray series", async () => {
+  const snapshot = await schema("weather-snapshot");
+  const hourly = {
+    time: [1763740800, 1763744400],
+    cloud_cover: [12, null],
+    wind_speed_10m: [8, 9],
+  };
+  const forecast = {
+    version: 1,
+    kind: "forecast",
+    source: "Open-Meteo",
+    readAt: "2026-11-21T12:04:00.000Z",
+    nightDate: "2026-11-21",
+    hourly,
+  };
+  assertValid(snapshot, forecast);
+  assertValid(snapshot, { ...forecast, kind: "lived" });
+  assertValid(snapshot, {
+    version: 1,
+    kind: "forecast",
+    unavailable: "offline",
+  });
+  assertInvalid(snapshot, { version: 1, kind: "lived" });
+  assertInvalid(snapshot, { version: 1, kind: "forecast", hourly });
+  assertInvalid(snapshot, { ...forecast, latitude: 43.1 });
+  assertInvalid(snapshot, {
+    ...forecast,
+    hourly: { ...hourly, latitude: [1] },
+  });
+  assertInvalid(snapshot, { ...forecast, hourly: { cloud_cover: [1] } });
+  assertInvalid(snapshot, { ...forecast, kind: "measured" });
+  const envelope = await schema("event-envelope");
+  assertValid(envelope, {
+    eventId: "01J8Z3K9QZ6N3S6R3E6G8H1234",
+    type: "weather_snapshot",
+    payload: forecast,
+    recordedAt: "2026-11-21T12:05:00.000Z",
   });
 });

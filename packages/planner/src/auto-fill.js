@@ -78,6 +78,7 @@ import {
 } from "./item-placement.js";
 import { cardWithinNightSpan, nightSpanMoonIntervals } from "./night-span.js";
 import { nightMinutes, recommendationTypeFor } from "./recommendations.js";
+import { sortSuggestedCards } from "./planner.js";
 import { meridianTransit } from "./schedule.js";
 import { cardWithinSpans } from "./suggest-filters.js";
 import { targetSlotScore, targetWindowsScore } from "./target-score.js";
@@ -105,6 +106,15 @@ export const autoFillRule = Object.freeze({
   chainedGapMinimumMinutes: 1,
   // "Rapproché": the longest wait between a target and the next.
   chainedWaitMaximumMinutes: 10,
+  // CIBLES-PROPOSEES-CODE-01 (the bench of 22/11/2026: a Seestar plan held in
+  // 38° of sky): "Idéal" passes over a target while this many targets of the
+  // proposal (the kept ones included) stand within `skyNearDegrees` of it on
+  // the sky; the night's free time is then filled again without that rule.
+  skyNearDegrees: 30,
+  skyNearMaximum: 2,
+  // CIBLES-PROPOSEES-CODE-01: how many of the best-ranked targets the start
+  // of the window is filled from.
+  openingCandidates: 20,
 });
 
 const minuteMs = 60000;
@@ -427,6 +437,12 @@ export function autoFillNight(options = {}) {
     placement,
     comfort = null,
     spans,
+    sortBy = "score",
+    doneTargets = "show",
+    diversify = true,
+    otherPlans = "hide",
+    visualDifficult = "after",
+    takenByPlan = {},
   } = options;
   const enhanced = [
     "count",
@@ -439,6 +455,11 @@ export function autoFillNight(options = {}) {
     "seed",
     "only",
     "layout",
+    "sortBy",
+    "doneTargets",
+    "diversify",
+    "otherPlans",
+    "visualDifficult",
   ].some((key) => Object.hasOwn(options, key));
   const requested =
     count === "all" ? "all" : Number.isInteger(count) && count > 0 ? count : 6;
@@ -572,6 +593,13 @@ export function autoFillNight(options = {}) {
         penalise: !Array.isArray(only),
         tier,
         seed,
+        doneTargets,
+        diversify: diversify !== false && layout !== "list",
+        layout,
+        sortBy,
+        otherPlans,
+        visualDifficult,
+        takenByPlan,
       })
     : null;
   if (ranking) pool = ranking.pool;
@@ -683,10 +711,54 @@ export function autoFillNight(options = {}) {
         : placeIn(cardWithinNightSpan(candidate.card, span));
     return refused(placement) ? null : placement;
   };
+  // 1.4 (`diversify: false`): neither the cap of three per type in ten nor the
+  // sky's diversity below.
+  // "Varier les types" only builds a plan: a list is ranked by the note alone.
   const overCap = (candidate, counts) =>
+    diversify !== false &&
+    !(enhanced && layout === "list") &&
     enhanced &&
     candidate.type &&
     (counts.get(candidate.type) || 0) >= suggestionRule.maximumPerType;
+  // CIBLES-PROPOSEES-CODE-01: the sky's diversity of "Idéal" (never the list,
+  // never "Rapproché", never the ticked targets of `only`): a target is
+  // passed over while `skyNearMaximum` targets already chosen (`others`, the
+  // kept ones counted) stand within `skyNearDegrees` of it.
+  const spread =
+    diversify !== false &&
+    enhanced &&
+    layout === "night" &&
+    !chained &&
+    !onlyIds;
+  const keptPositions = spread
+    ? keptItems.flatMap((item) => {
+        const entry = (candidates ?? []).find(
+          (entry) =>
+            String(entry?.card?.target?.id) ===
+            String(item.id ?? item.target?.id),
+        );
+        const position = skyPositionOf(entry?.card?.target);
+        return position ? [position] : [];
+      })
+    : [];
+  let spreadSkipped = false;
+  const crowded = (candidate, others) => {
+    if (!spread) return false;
+    const position = skyPositionOf(candidate.card.target);
+    if (!position) return false;
+    let near = 0;
+    for (const other of [
+      ...keptPositions,
+      ...others.map((entry) => skyPositionOf(entry.card.target)),
+    ])
+      if (
+        other &&
+        skySeparation(position, other) < autoFillRule.skyNearDegrees &&
+        (near += 1) >= autoFillRule.skyNearMaximum
+      )
+        return true;
+    return false;
+  };
   // "Idéal": one at a time through the cascade ("Rapproché" chains below).
   for (const candidate of chained ? [] : applyPool) {
     if (placed.length + keptItems.length >= maximum) break;
@@ -702,6 +774,18 @@ export function autoFillNight(options = {}) {
     }
     const placement = tryPlace(candidate, placedBusy);
     if (!placement) continue;
+    // A target that opens the window is never passed over for the sky.
+    if (
+      placement.startMinute - window.start >
+        autoFillRule.duskToleranceMinutes &&
+      crowded(
+        candidate,
+        placed.map((entry) => entry.candidate),
+      )
+    ) {
+      spreadSkipped = true;
+      continue;
+    }
     placedBusy.push({ start: placement.startMinute, end: placement.endMinute });
     placed.push({ candidate, placement });
     if (enhanced && candidate.type)
@@ -715,6 +799,9 @@ export function autoFillNight(options = {}) {
   // wins only when it holds more targets. The independent list (`list`)
   // and « Rapproché » keep their own rules.
   const wanted = Math.min(maximum - keptItems.length, applyPool.length);
+  // Whether the set above replaced the cascade's: the night is then filled
+  // again below (CIBLES-PROPOSEES-CODE-01).
+  let refill = false;
   if (
     enhanced &&
     layout !== "list" &&
@@ -781,6 +868,7 @@ export function autoFillNight(options = {}) {
     for (const candidate of applyPool.slice(0, wanted + 8)) {
       if (chosen.length >= wanted) break;
       if (overCap(candidate, counts)) continue;
+      if (crowded(candidate, chosen)) continue;
       const tried = placeAll([...chosen, candidate]);
       if (!tried) continue;
       chosen = [...chosen, candidate];
@@ -789,6 +877,7 @@ export function autoFillNight(options = {}) {
         counts.set(candidate.type, (counts.get(candidate.type) || 0) + 1);
     }
     if (best && best.length > placed.length) {
+      refill = true;
       // Kept in ranking order, as the cascade gives them.
       const rank = new Map(
         applyPool.map((candidate, index) => [candidate, index]),
@@ -805,6 +894,110 @@ export function autoFillNight(options = {}) {
           end: placement.endMinute,
         })),
       );
+    }
+  }
+  // CIBLES-PROPOSEES-CODE-01 (the bench of 22/11/2026: a plan of « Toute la
+  // nuit » empty from 17:58 to 19:50 while targets stood high): when the set
+  // above replaced the cascade's, or when the sky's diversity passed over a
+  // target, the free time left is filled again, one target at a time in
+  // ranking order through the same cascade, the cap of each type kept, until
+  // the proposal holds what was asked. What is already placed never moves.
+  if (enhanced && layout !== "list" && !chained && (refill || spreadSkipped)) {
+    const taken = new Set(placed.map(({ candidate }) => candidate.id));
+    for (const candidate of applyPool) {
+      if (placed.length + keptItems.length >= maximum) break;
+      if (taken.has(candidate.id)) continue;
+      const next = Math.floor(
+        (placed.length + keptItems.length) / suggestionRule.tierSize,
+      );
+      const counts = keptTypeCounts(next);
+      placed.forEach((entry, index) => {
+        const type = entry.candidate.type;
+        if (
+          type &&
+          Math.floor((keptItems.length + index) / suggestionRule.tierSize) ===
+            next
+        )
+          counts.set(type, (counts.get(type) || 0) + 1);
+      });
+      if (overCap(candidate, counts)) continue;
+      const placement = tryPlace(candidate, placedBusy);
+      if (!placement) continue;
+      placedBusy.push({
+        start: placement.startMinute,
+        end: placement.endMinute,
+      });
+      placed.push({ candidate, placement });
+      taken.add(candidate.id);
+    }
+  }
+  // CIBLES-PROPOSEES-CODE-01 (defect 8 of the bench of 22/11/2026): the
+  // start of the window is never left empty while the proposal can still
+  // take a target and one of the `openingCandidates` (20) best-ranked targets
+  // can be taken there. When nothing is placed in the first `minimum`
+  // minutes of the window, the best-ranked of them whose quality window
+  // holds that start for the shortest slot or more is placed there, from the
+  // start of the window to the first thing already placed (its recommended
+  // time at most), the cap of each type kept. A proposal that already holds
+  // the number of targets asked keeps them: they are the best-ranked.
+  if (
+    enhanced &&
+    layout === "night" &&
+    !chained &&
+    !onlyIds &&
+    placed.length &&
+    placed.length + keptItems.length < maximum
+  ) {
+    const occupied = mergeIntervals([...planBusy, ...placedBusy]);
+    const next = occupied.find((busy) => busy.end > window.start);
+    const openingEnd = next ? Math.min(next.start, window.end) : window.end;
+    if (openingEnd - window.start >= minimum) {
+      const counts = keptTypeCounts(
+        Math.floor(
+          (placed.length + keptItems.length) / suggestionRule.tierSize,
+        ),
+      );
+      placed.forEach((entry, index) => {
+        const type = entry.candidate.type;
+        if (
+          type &&
+          Math.floor((keptItems.length + index) / suggestionRule.tierSize) ===
+            Math.floor(
+              (placed.length + keptItems.length) / suggestionRule.tierSize,
+            )
+        )
+          counts.set(type, (counts.get(type) || 0) + 1);
+      });
+      const taken = new Set(placed.map(({ candidate }) => candidate.id));
+      for (const candidate of applyPool.slice(
+        0,
+        autoFillRule.openingCandidates,
+      )) {
+        if (taken.has(candidate.id) || overCap(candidate, counts)) continue;
+        const room = qualityMinutes(
+          cardWithinNightSpan(candidate.card, span),
+          window,
+        ).find(
+          (entry) =>
+            entry.start <= window.start &&
+            Math.min(entry.end, openingEnd) - window.start >= minimum,
+        );
+        if (!room) continue;
+        const recommended = recommendedFor(candidate);
+        const end = Math.min(room.end, openingEnd, window.start + recommended);
+        placed.push({
+          candidate,
+          placement: {
+            startMinute: window.start,
+            endMinute: end,
+            durationMinutes: end - window.start,
+            reason:
+              end - window.start >= recommended ? "free-slot" : "shortened",
+          },
+        });
+        placedBusy.push({ start: window.start, end });
+        break;
+      }
     }
   }
   // "Rapproché": a greedy chain over the ranked pool. From the start
@@ -946,8 +1139,40 @@ export function autoFillNight(options = {}) {
     placed.forEach((entry, index) => {
       entry.rank = (ranking?.position?.from ?? 1) + index;
     });
+  // VISUAL-SUGGEST-VERDICT-01: laid out by its start, the list would mix
+  // the difficult targets back among the suitable ones; they keep the end of
+  // the list, laid out by start among themselves.
+  // 1.4 (`sortBy`): the order a list shows, by the keys of step 4's list
+  // (`sortSuggestedCards`); `score`, the default, keeps the order of the
+  // start. A plan's construction never reads it.
+  const listSort =
+    enhanced &&
+    layout === "list" &&
+    ["altitude", "margin", "window", "early"].includes(sortBy)
+      ? sortBy
+      : "score";
+  const shownAt = new Map();
+  if (listSort !== "score") {
+    const byStart = [...placed].sort(
+      (left, right) => left.placement.startMinute - right.placement.startMinute,
+    );
+    sortSuggestedCards(
+      byStart.map((entry, index) => ({
+        ...entry.candidate.card,
+        _shown: index,
+      })),
+      listSort,
+    ).forEach((card, index) => shownAt.set(byStart[card._shown], index));
+  }
   placed.sort(
-    (left, right) => left.placement.startMinute - right.placement.startMinute,
+    (left, right) =>
+      (enhanced && layout === "list"
+        ? (left.candidate.difficultAfter ? 1 : 0) -
+          (right.candidate.difficultAfter ? 1 : 0)
+        : 0) ||
+      (listSort !== "score"
+        ? shownAt.get(left) - shownAt.get(right)
+        : left.placement.startMinute - right.placement.startMinute),
   );
 
   // 4a. Why each target is where it is.
@@ -1014,6 +1239,15 @@ export function autoFillNight(options = {}) {
           lowered: candidate.lowered ?? false,
           // The last time of a target already done, when there is one.
           ...(candidate.previous ? { previous: candidate.previous } : {}),
+          // « À refaire »: the person's mark on the last night of the target.
+          ...(candidate.redo ? { redo: candidate.redo } : {}),
+          // VISUAL-SUGGEST-VERDICT-01: the visual malus the line's note
+          // takes off, and a « difficult » verdict, when there is one.
+          ...(candidate.visualMalus
+            ? { visualMalus: candidate.visualMalus }
+            : {}),
+          ...(candidate.visualDifficult ? { visualDifficult: true } : {}),
+          ...(candidate.takenBy ? { takenBy: candidate.takenBy } : {}),
           kept: false,
           // « Observation confortable »: whether the slot is in the range.
           ...(comfortable
@@ -1277,6 +1511,25 @@ export function autoFillNight(options = {}) {
         }
       : {}),
   };
+}
+
+// CIBLES-PROPOSEES-CODE-01: a target's fixed place on the sky (`coordinate`,
+// right ascension and declination in degrees), `null` without one (a planet).
+function skyPositionOf(target) {
+  const ra = target?.coordinate?.ra;
+  const dec = target?.coordinate?.dec;
+  return finite(ra) && finite(dec) ? { ra, dec } : null;
+}
+
+// The angle between two places on the sky, in degrees.
+function skySeparation(left, right) {
+  const radian = Math.PI / 180;
+  const cosine =
+    Math.sin(left.dec * radian) * Math.sin(right.dec * radian) +
+    Math.cos(left.dec * radian) *
+      Math.cos(right.dec * radian) *
+      Math.cos((left.ra - right.ra) * radian);
+  return Math.acos(clamp(cosine, -1, 1)) / radian;
 }
 
 // SUGGEST-FILTERS-01: `spans` in whole minutes after the start of the night

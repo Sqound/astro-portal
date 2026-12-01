@@ -813,6 +813,7 @@ export function PublicCapturePage({
                 target={annotationTarget(capture, title)}
                 locale={locale}
                 canvasRef={zoom.canvasRef}
+                orientation={capture.orientation ?? 0}
               >
                 {(imageRef) => (
                   <>

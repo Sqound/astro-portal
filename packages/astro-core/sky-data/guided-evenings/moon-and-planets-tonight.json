@@ -75,7 +75,81 @@
       { "id": "body-jupiter", "slot": "body", "when": { "body": "jupiter" } },
       { "id": "body-saturn", "slot": "body", "when": { "body": "saturn" } },
       { "id": "body-uranus", "slot": "body", "when": { "body": "uranus" } },
-      { "id": "body-neptune", "slot": "body", "when": { "body": "neptune" } }
+      { "id": "body-neptune", "slot": "body", "when": { "body": "neptune" } },
+      {
+        "id": "smart-moon-crescent",
+        "slot": "smartTelescope",
+        "when": { "body": "moon", "illuminatedBelow": 0.35 }
+      },
+      {
+        "id": "smart-moon-quarter",
+        "slot": "smartTelescope",
+        "when": {
+          "body": "moon",
+          "illuminatedFrom": 0.35,
+          "illuminatedBelow": 0.65
+        }
+      },
+      {
+        "id": "smart-moon-gibbous",
+        "slot": "smartTelescope",
+        "when": {
+          "body": "moon",
+          "waxing": true,
+          "illuminatedFrom": 0.65,
+          "illuminatedBelow": 0.97
+        }
+      },
+      {
+        "id": "smart-moon-full",
+        "slot": "smartTelescope",
+        "when": { "body": "moon", "illuminatedFrom": 0.97 }
+      },
+      {
+        "id": "smart-moon-waning",
+        "slot": "smartTelescope",
+        "when": {
+          "body": "moon",
+          "waxing": false,
+          "illuminatedFrom": 0.65,
+          "illuminatedBelow": 0.97
+        }
+      },
+      {
+        "id": "smart-mercury",
+        "slot": "smartTelescope",
+        "when": { "body": "mercury" }
+      },
+      {
+        "id": "smart-venus",
+        "slot": "smartTelescope",
+        "when": { "body": "venus" }
+      },
+      {
+        "id": "smart-mars",
+        "slot": "smartTelescope",
+        "when": { "body": "mars" }
+      },
+      {
+        "id": "smart-jupiter",
+        "slot": "smartTelescope",
+        "when": { "body": "jupiter" }
+      },
+      {
+        "id": "smart-saturn",
+        "slot": "smartTelescope",
+        "when": { "body": "saturn" }
+      },
+      {
+        "id": "smart-uranus",
+        "slot": "smartTelescope",
+        "when": { "body": "uranus" }
+      },
+      {
+        "id": "smart-neptune",
+        "slot": "smartTelescope",
+        "when": { "body": "neptune" }
+      }
     ]
   }
 }

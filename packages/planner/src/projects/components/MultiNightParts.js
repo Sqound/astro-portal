@@ -123,10 +123,11 @@ export function useMultiNightData(host) {
           project,
           plans: host.plans,
           summaries: store.summaries,
+          unread: store.unreadNights,
           today: todayAt(project.place),
         }),
       ),
-    [projects, host.plans, store.summaries, now],
+    [projects, host.plans, store.summaries, store.unreadNights, now],
   );
   const targetOf = (project) =>
     multiNightPlannerTarget({

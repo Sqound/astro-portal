@@ -265,7 +265,7 @@ export async function createPublicGalleryService({
       const quality = await galleryQualityOf(driver, row.id, "public");
       const variants = (await store.shownVariants(row.id)).map((image) => {
         const shown = {
-          ...publicVariant(row.id, image),
+          ...publicVariant(row.id, image, row.orientation),
           ...(quality.byImage.has(image.id)
             ? { quality: quality.byImage.get(image.id) }
             : {}),
@@ -308,7 +308,7 @@ export async function createPublicGalleryService({
           return {
             plan: found.plan,
             steps: found.steps.map((step) =>
-              publicProgressionStep(row.id, step),
+              publicProgressionStep(row.id, step, row.orientation),
             ),
           };
         })(),
@@ -370,6 +370,7 @@ export async function createPublicGalleryService({
             tenantId: row.tenantId,
             sha256: row.sha256,
             variant: "thumbnail",
+            orientation: shown.orientation ?? 0,
           };
       }
       try {
@@ -384,6 +385,7 @@ export async function createPublicGalleryService({
           tenantId: row.tenantId,
           sha256: row.sha256,
           variant: "image",
+          orientation: shown.orientation ?? 0,
         };
       } catch {
         return null;

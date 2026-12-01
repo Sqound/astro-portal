@@ -1,17 +1,29 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 
 import { readUstarEntries } from "portal/sky-tiles/tar.js";
 import {
   createSkyTileMirror,
+  partPathOf,
   resetSkyTileMirror,
   skyTileMirrorConcurrency,
   skyTileMirrorDirectory,
   skyTileMirrorEnabled,
+  skyTileExtraRoot,
+  skyTileExtraRootMaxOrder,
   skyTileMirrorMaxBytes,
   skyTileUpstreamUserAgent,
 } from "portal/sky-tiles/mirror.js";
@@ -393,7 +405,32 @@ test("a durably failing archive build answers unavailable with a cooldown, and d
   }
 });
 
-test("an orphaned .part file from a previous crash is ignored and cleaned up, not served", async () => {
+/** A crashed writer's leftover: a `.part` of another process, last touched
+ * [ageMs] ago (`partPathOf` names every write after its process). */
+async function leftoverPart(path, bytes, ageMs = 2 * 60 * 60 * 1000) {
+  const part = `${path}.4242-7.part`;
+  await writeFile(part, bytes);
+  const then = new Date(Date.now() - ageMs);
+  await utimes(part, then, then);
+  return part;
+}
+
+async function gone(path, { timeoutMs = 5000 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await readFile(path);
+    } catch {
+      return true;
+    }
+    if (Date.now() > deadline) return false;
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 10));
+  }
+}
+
+test("an orphaned .part file from a previous crash is ignored, not served, and removed by the inventory", async () => {
   const upstream = await createFakeHipsUpstream({ tileBytes: 128 });
   const directory = await tempDirectory("astro-mirror-orphan-part-");
   try {
@@ -410,8 +447,8 @@ test("an orphaned .part file from a previous crash is ignored and cleaned up, no
     await mkdir(join(directory, "tiles", survey.id, "Norder3", "Dir0"), {
       recursive: true,
     });
-    await writeFile(
-      `${finalPath}.part`,
+    const part = await leftoverPart(
+      finalPath,
       Buffer.from("stale half-written garbage"),
     );
 
@@ -424,8 +461,11 @@ test("an orphaned .part file from a previous crash is ignored and cleaned up, no
     assert.equal(result.status, "ready");
     const bytes = await readFile(result.path);
     assert.equal(bytes.length, 128);
-    await assert.rejects(readFile(`${finalPath}.part`));
+    assert.ok(await gone(part), "the leftover is removed");
     assert.equal(upstream.requestCount, 1);
+    // No `.part` of this write survives it either.
+    const names = await readdir(dirname(finalPath));
+    assert.deepEqual(names, ["Npix9.jpg"]);
   } finally {
     await upstream.close();
     await removeTempDirectory(directory);
@@ -517,11 +557,19 @@ test("evicting an archive from disk also drops it from the archive index, so a s
     // config change — never mid-build by the instance that just finished),
     // with a byte budget far below what the archive and its component
     // tiles already occupy on disk.
+    //
+    // `inventoryWaitMs`: a first write waits for the inventory of the cache
+    // (1 365 tiles and an archive here) only 250 ms by default, then goes on
+    // without evicting — the inventory evicts later, in the background, after
+    // this test has looked. Under load the walk took longer than that and
+    // the test failed; waiting for the inventory itself (it settles the race
+    // as soon as it is done) makes the eviction happen before the assertions.
     const tightMirror = createSkyTileMirror({
       directory,
       maxBytes: 2000,
       evictionTargetRatio: 0.5,
       sleepImpl: fastSleep,
+      inventoryWaitMs: 120_000,
     });
     await tightMirror.ensureTile({
       survey: testSurvey,
@@ -958,18 +1006,33 @@ test("properties falls over to a secondary root exactly like a tile does", async
 });
 
 test("after the configured number of consecutive connection failures, the primary is skipped outright — no further attempt reaches it", async () => {
-  // A host that *accepts* every connection but never answers, so its own
-  // `requestCount` proves whether it was contacted at all — a refused
-  // connection never reaches this file's request handler, so it cannot
-  // tell "skipped by the breaker" apart from "attempted and refused".
+  // A host that *accepts* every connection but never answers. Whether the
+  // mirror tried it is counted where the attempt starts, on the mirror's own
+  // `fetchImpl` (the real `fetch`, counted by origin): the host's own
+  // `requestCount` is not that proof. When the event loop is held past the
+  // connect timeout right after a request leaves (the gate's load, w110),
+  // the timer aborts it before the connection is even made: the mirror
+  // rightly counts a failure, the host never sees the request.
   const primary = await createFakeHipsUpstream({ latencyMs: 60000 });
   const secondary = await createFakeHipsUpstream({ tileBytes: 111 });
   const directory = await tempDirectory("astro-mirror-breaker-opens-");
+  const attempts = new Map();
+  const fetchImpl = (url, init) => {
+    const origin = new URL(url).origin;
+    attempts.set(origin, (attempts.get(origin) ?? 0) + 1);
+    return fetch(url, init);
+  };
+  const primaryOrigin = new URL(primary.url).origin;
+  const secondaryOrigin = new URL(secondary.url).origin;
+  // Long enough that skipping the primary is told from paying for it even
+  // on a loaded machine (a skip costs a few milliseconds, the timeout this).
+  const connectTimeoutMs = 1000;
   try {
     const mirror = createSkyTileMirror({
       directory,
       sleepImpl: fastSleep,
-      upstreamConnectTimeoutMs: 20,
+      fetchImpl,
+      upstreamConnectTimeoutMs: connectTimeoutMs,
       upstreamTimeoutMs: 60000,
       hostBreakerFailureThreshold: 2,
       hostBreakerBaseCooldownSeconds: 60,
@@ -994,7 +1057,12 @@ test("after the configured number of consecutive connection failures, the primar
       pix: 11,
       extension: "jpg",
     });
-    assert.equal(primary.requestCount, 2, "both failures reached the host");
+    assert.equal(
+      attempts.get(primaryOrigin),
+      2,
+      "both failures were attempts against the host",
+    );
+    assert.equal(attempts.get(secondaryOrigin), 2);
     assert.equal(secondary.requestCount, 2);
 
     // The third, distinct tile must not pay the primary's connect timeout
@@ -1010,14 +1078,15 @@ test("after the configured number of consecutive connection failures, the primar
     const elapsedMs = Date.now() - started;
     assert.equal(third.status, "ready");
     assert.equal(
-      primary.requestCount,
+      attempts.get(primaryOrigin),
       2,
       "the breaker must skip the primary outright once open",
     );
+    assert.equal(attempts.get(secondaryOrigin), 3);
     assert.equal(secondary.requestCount, 3);
     assert.ok(
-      elapsedMs < 20,
-      `skipping an open breaker should cost no time, took ${elapsedMs}ms`,
+      elapsedMs < connectTimeoutMs,
+      `skipping an open breaker must not pay the connect timeout, took ${elapsedMs}ms`,
     );
   } finally {
     await primary.close();
@@ -1150,12 +1219,16 @@ test("when every configured root is down, the mirror answers unavailable in a bo
   }
 });
 
-test("dss-colour walks CDS, then CDS-bis, then the ESASky root last, the breakers skipping the two dead hosts once open", async () => {
-  // The real table's order first: both CDS hosts, then ESASky, last.
+test("dss-colour walks CDS, then CDS-bis, then the IRSA, STScI and CASDA roots, then the ESASky root last, the breakers skipping the two dead hosts once open", async () => {
+  // The real table's order first: both CDS hosts, the IRSA, the STScI,
+  // CASDA, then ESASky, last.
   const { skyBackdropSurveys } = await import("portal/sky-tiles/surveys.js");
   assert.deepEqual(skyBackdropSurveys["dss-colour"].upstreamRoots, [
     "https://alasky.cds.unistra.fr/DSS/DSSColor/",
     "https://alaskybis.cds.unistra.fr/DSS/DSSColor/",
+    "https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/color/",
+    "https://stpubdata.s3.us-east-1.amazonaws.com/mast/skybackgrounds/DSSColor/",
+    "https://casda.csiro.au/hips/DSS2/color/",
     "https://skies.esac.esa.int/DSSColor/",
   ]);
   // Two hosts that accept and never answer (their `requestCount` tells
@@ -1210,9 +1283,9 @@ test("dss-colour walks CDS, then CDS-bis, then the ESASky root last, the breaker
   }
 });
 
-test("dss2-red is mirrored from the two CDS hosts only, and never named by the offline pack", async () => {
+test("dss2-red is mirrored from the two CDS hosts, then the IRSA, and never named by the offline pack", async () => {
   const { defaultSkyBackdropSurveyId, skyBackdropSurveys } =
-    await import("portal/sky-tiles/surveys.js");
+    await import("../src/sky-tiles/surveys.js");
   const red = skyBackdropSurveys["dss2-red"];
   assert.equal(red.id, "dss2-red");
   assert.equal(red.hipsId, "CDS/P/DSS2/red");
@@ -1223,19 +1296,144 @@ test("dss2-red is mirrored from the two CDS hosts only, and never named by the o
   assert.deepEqual(red.upstreamRoots, [
     "https://alasky.cds.unistra.fr/DSS/DSS2Merged/",
     "https://alaskybis.cds.unistra.fr/DSS/DSS2Merged/",
+    "https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/red/",
   ]);
   assert.ok(!red.upstreamRoots.some((root) => root.includes("esac")));
-  assert.equal(red.license, skyBackdropSurveys["dss-colour"].license);
+  for (const survey of [red, skyBackdropSurveys["dss-colour"]]) {
+    assert.equal(survey.tilingLicense, "ODbL-1.0");
+    assert.equal(survey.imageryLicense, "STScI DSS terms: CC BY-NC-SA 4.0");
+    assert.match(survey.imageryCopyright, /STFC/);
+    assert.match(survey.imageryCopyright, /Anglo-Australian Observatory Board/);
+  }
   assert.equal(
     red.imageryCopyright,
     skyBackdropSurveys["dss-colour"].imageryCopyright,
   );
   assert.equal(defaultSkyBackdropSurveyId, "dss-colour");
-  // No wide-field survey in the mirror.
+  // The wide survey is mirrored too, never named by the pack.
   assert.deepEqual(Object.keys(skyBackdropSurveys).sort(), [
+    "cta-fram-colour",
     "dss-colour",
     "dss2-red",
   ]);
+});
+
+test("cta-fram-colour is relayed from the CDS's two hosts alone, PNG to order 5, credited to its institute", async () => {
+  const { defaultSkyBackdropSurveyId, skyBackdropSurveys } =
+    await import("portal/sky-tiles/surveys.js");
+  const wide = skyBackdropSurveys["cta-fram-colour"];
+  assert.equal(wide.hipsId, "fzu.cz/P/CTA-FRAM/survey/color");
+  assert.equal(wide.format, "png");
+  assert.equal(wide.maxOrder, 5);
+  assert.equal(wide.tileWidth, 512);
+  assert.deepEqual(wide.upstreamRoots, [
+    "https://alasky.cds.unistra.fr/fzu.cz/fzu.cz_P_CTA-FRAM_survey_color/",
+    "https://alaskybis.cds.unistra.fr/fzu.cz/fzu.cz_P_CTA-FRAM_survey_color/",
+  ]);
+  assert.equal(wide.upstreamRoot, wide.upstreamRoots[0]);
+  assert.match(
+    wide.imageryCopyright,
+    /Institute of Physics, Czech Academy of Sciences/,
+  );
+  assert.notEqual(defaultSkyBackdropSurveyId, "cta-fram-colour");
+});
+
+test("a CTA-FRAM tile deposited in the cache is served without asking anyone; one missing asks the CDS alone and is absent", async () => {
+  const { skyBackdropSurveys } = await import("portal/sky-tiles/surveys.js");
+  const wide = skyBackdropSurveys["cta-fram-colour"];
+  const asked = [];
+  const fetchImpl = async (url) => {
+    asked.push(String(url));
+    return new Response("page unavailable", { status: 404 });
+  };
+  const directory = await tempDirectory("astro-mirror-cta-");
+  try {
+    const deposited = join(
+      directory,
+      "tiles",
+      "cta-fram-colour",
+      "Norder1",
+      "Dir0",
+      "Npix17.png",
+    );
+    await mkdir(dirname(deposited), { recursive: true });
+    await writeFile(deposited, Buffer.alloc(64, 3));
+    const mirror = createSkyTileMirror({
+      directory,
+      fetchImpl,
+      sleepImpl: fastSleep,
+    });
+    const served = await mirror.ensureTile({
+      survey: wide,
+      order: 1,
+      pix: 17,
+      extension: "png",
+    });
+    assert.equal(served.status, "ready");
+    assert.equal(served.size, 64);
+    assert.deepEqual(asked, []);
+    const missing = await mirror.ensureTile({
+      survey: wide,
+      order: 1,
+      pix: 18,
+      extension: "png",
+    });
+    assert.equal(missing.status, "absent");
+    assert.ok(asked.length > 0);
+    assert.ok(
+      asked.every((url) =>
+        /^https:\/\/alasky(bis)?\.cds\.unistra\.fr\/fzu\.cz\//.test(url),
+      ),
+      asked.join(" "),
+    );
+  } finally {
+    await removeTempDirectory(directory);
+  }
+});
+
+test("with both CDS hosts and ESASky down, the IRSA serves the colour and the red tiles, at their own path", async () => {
+  const { skyBackdropSurveys } = await import("portal/sky-tiles/surveys.js");
+  const asked = [];
+  const fetchImpl = async (url) => {
+    asked.push(String(url));
+    if (String(url).includes("cds.unistra.fr"))
+      return new Response("page unavailable", { status: 404 });
+    if (String(url).includes("esac.esa.int"))
+      throw Object.assign(new Error("connect timeout"), {
+        name: "TimeoutError",
+      });
+    return new Response(Buffer.alloc(321, 7));
+  };
+  const directory = await tempDirectory("astro-mirror-irsa-");
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      fetchImpl,
+      sleepImpl: fastSleep,
+    });
+    for (const [id, irsa] of [
+      ["dss-colour", "color"],
+      ["dss2-red", "red"],
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      const result = await mirror.ensureTile({
+        survey: skyBackdropSurveys[id],
+        order: 9,
+        pix: 1000123,
+        extension: "jpg",
+      });
+      assert.equal(result.status, "ready", id);
+      assert.equal(result.size, 321, id);
+      assert.ok(
+        asked.includes(
+          `https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/${irsa}/Norder9/Dir1000000/Npix1000123.jpg`,
+        ),
+        id,
+      );
+    }
+  } finally {
+    await removeTempDirectory(directory);
+  }
 });
 
 test("a survey without upstreamRoots keeps working from its single upstreamRoot alone (backward compatibility)", async () => {
@@ -1356,6 +1554,46 @@ function order5Archive(testSurvey) {
   };
 }
 
+test("two writers of one file never share a .part, and the .part of a write still running is left alone", async () => {
+  const upstream = await createFakeHipsUpstream({ tileBytes: 128 });
+  const directory = await tempDirectory("astro-mirror-live-part-");
+  try {
+    const first = partPathOf("/share/tiles/Npix9.jpg");
+    const second = partPathOf("/share/tiles/Npix9.jpg");
+    assert.notEqual(first, second);
+    assert.ok(first.startsWith(`/share/tiles/Npix9.jpg.${process.pid}-`));
+    assert.ok(first.endsWith(".part"));
+
+    // Another replica is writing this tile right now (a minute old).
+    const tileDirectory = join(
+      directory,
+      "tiles",
+      survey.id,
+      "Norder3",
+      "Dir0",
+    );
+    await mkdir(tileDirectory, { recursive: true });
+    const live = await leftoverPart(
+      join(tileDirectory, "Npix9.jpg"),
+      Buffer.from("half"),
+      60 * 1000,
+    );
+    const mirror = createSkyTileMirror({ directory, sleepImpl: fastSleep });
+    const result = await mirror.ensureTile({
+      survey: { ...survey, upstreamRoot: upstream.url },
+      order: 3,
+      pix: 9,
+      extension: "jpg",
+    });
+    assert.equal(result.status, "ready");
+    assert.equal((await readFile(result.path)).length, 128);
+    assert.equal(await gone(live, { timeoutMs: 300 }), false);
+  } finally {
+    await upstream.close();
+    await removeTempDirectory(directory);
+  }
+});
+
 test("a build interrupted by a restart resumes from the tiles already fetched, past an empty leftover .part", async () => {
   const upstream = await createFakeHipsUpstream({ tileBytes: 200 });
   const directory = await tempDirectory("astro-mirror-resume-");
@@ -1381,7 +1619,10 @@ test("a build interrupted by a restart resumes from the tiles already fetched, p
       "Chunk1",
     );
     await mkdir(archiveDirectory, { recursive: true });
-    await writeFile(join(archiveDirectory, "0.tar.part"), Buffer.alloc(0));
+    const archivePart = await leftoverPart(
+      join(archiveDirectory, "0.tar"),
+      Buffer.alloc(0),
+    );
     const tileDirectory = join(
       directory,
       "tiles",
@@ -1389,7 +1630,10 @@ test("a build interrupted by a restart resumes from the tiles already fetched, p
       "Norder5",
       "Dir0",
     );
-    await writeFile(join(tileDirectory, "Npix150.jpg.part"), Buffer.alloc(0));
+    const tilePart = await leftoverPart(
+      join(tileDirectory, "Npix150.jpg"),
+      Buffer.alloc(0),
+    );
 
     // The restarted process.
     const after = createSkyTileMirror({ directory, sleepImpl: fastSleep });
@@ -1402,8 +1646,8 @@ test("a build interrupted by a restart resumes from the tiles already fetched, p
     const entries = readUstarEntries(await readFile(ready.path));
     assert.equal(entries.length, 256);
     assert.ok(entries.every((entry) => entry.size === 200));
-    await assert.rejects(readFile(join(archiveDirectory, "0.tar.part")));
-    await assert.rejects(readFile(join(tileDirectory, "Npix150.jpg.part")));
+    assert.ok(await gone(archivePart));
+    assert.ok(await gone(tilePart));
   } finally {
     await upstream.close();
     await removeTempDirectory(directory);
@@ -1454,7 +1698,13 @@ test("the Retry-After of a cold archive follows the pace the upstream really has
     // A deterministic upstream: each tile "takes" three seconds on the
     // mirror's own clock.
     let clock = 1_000_000;
+    // Once the pace is observed, the archive's tiles wait for the test to
+    // have read its first answer: tiles that answer at once would otherwise
+    // be fetched before the build has even checked the disk.
+    let gate = null;
+    let release = () => {};
     const fetchImpl = async () => {
+      if (gate) await gate;
       clock += 3000;
       return new Response(Buffer.alloc(100, 1));
     };
@@ -1478,7 +1728,11 @@ test("the Retry-After of a cold archive follows the pace the upstream really has
         pix,
         extension: "jpg",
       });
+    gate = new Promise((resolveGate) => {
+      release = resolveGate;
+    });
     const first = await mirror.ensureArchive(order5Archive(testSurvey));
+    release();
     await waitForArchive(mirror, order5Archive(testSurvey));
     assert.equal(first.status, "building");
     // 256 tiles to fetch, one at a time, three seconds each: about 768 s,
@@ -1572,6 +1826,914 @@ test("a tier is ready as soon as every archive it needs exists, whoever built th
       else assert.deepEqual(state, { state: "ready", exactBytes: total });
     }
   } finally {
+    await removeTempDirectory(directory);
+  }
+});
+
+test("a root answering a 404 page for every path (an outage) is passed over: the next root serves the tile", async () => {
+  // What the CDS's primary host answered on 2026-11-15 for both DSS surveys.
+  const outage = await createFakeHipsUpstream({
+    failuresBeforeSuccess: 1000,
+    failureStatus: 404,
+  });
+  const healthy = await createFakeHipsUpstream({ tileBytes: 333 });
+  const directory = await tempDirectory("astro-mirror-outage-404-");
+  let time = 1_000_000;
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      sleepImpl: fastSleep,
+      now: () => time,
+    });
+    const testSurvey = {
+      ...survey,
+      upstreamRoot: outage.url,
+      upstreamRoots: [outage.url, healthy.url],
+    };
+    const result = await mirror.ensureTile({
+      survey: testSurvey,
+      order: 3,
+      pix: 7,
+      extension: "jpg",
+    });
+    assert.equal(result.status, "ready");
+    assert.equal(result.size, 333);
+    // A 404 is never retried on the same host, nor counted by its breaker.
+    assert.equal(outage.requestCount, 1);
+    assert.equal(healthy.requestCount, 1);
+    // Proven in an outage (the next root had the tile): passed over for a
+    // while, the next tiles go straight to the root that serves them.
+    const second = await mirror.ensureTile({
+      survey: testSurvey,
+      order: 3,
+      pix: 8,
+      extension: "jpg",
+    });
+    assert.equal(second.status, "ready");
+    assert.equal(outage.requestCount, 1, "the outage root is passed over");
+    assert.equal(healthy.requestCount, 2);
+    time += 121_000;
+    await mirror.ensureTile({
+      survey: testSurvey,
+      order: 3,
+      pix: 9,
+      extension: "jpg",
+    });
+    assert.equal(outage.requestCount, 2, "asked again once the pause ran out");
+  } finally {
+    await outage.close();
+    await healthy.close();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("a tile every root says it does not have is absent, not unavailable", async () => {
+  const first = await createFakeHipsUpstream({ tileBody: () => null });
+  const second = await createFakeHipsUpstream({ tileBody: () => null });
+  const directory = await tempDirectory("astro-mirror-absent-");
+  try {
+    const mirror = createSkyTileMirror({ directory, sleepImpl: fastSleep });
+    const result = await mirror.ensureTile({
+      survey: {
+        ...survey,
+        upstreamRoot: first.url,
+        upstreamRoots: [first.url, second.url],
+      },
+      order: 3,
+      pix: 9,
+      extension: "jpg",
+    });
+    assert.equal(result.status, "absent");
+    assert.equal(result.code, "sky_tiles_tile_absent");
+    assert.equal(first.requestCount, 1);
+    assert.equal(second.requestCount, 1);
+  } finally {
+    await first.close();
+    await second.close();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("a 404 from one root and no answer from the other is unavailable, never absent", async () => {
+  const outage = await createFakeHipsUpstream({ tileBody: () => null });
+  const dead = await unreachableUpstreamUrl();
+  const directory = await tempDirectory("astro-mirror-404-and-dead-");
+  try {
+    const mirror = createSkyTileMirror({ directory, sleepImpl: fastSleep });
+    for (const roots of [
+      [outage.url, dead],
+      [dead, outage.url],
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      const result = await mirror.ensureTile({
+        survey: { ...survey, upstreamRoot: roots[0], upstreamRoots: roots },
+        order: 3,
+        pix: 10,
+        extension: "jpg",
+      });
+      assert.equal(result.status, "unavailable", roots.join(" then "));
+      assert.equal(result.code, "sky_tiles_upstream_unavailable");
+      assert.ok(result.retryAfterSeconds > 0);
+    }
+  } finally {
+    await outage.close();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("a tile request answers within its deadline, and the tile its fetch brings is served next time", async () => {
+  const slow = await createFakeHipsUpstream({ latencyMs: 400, tileBytes: 55 });
+  const directory = await tempDirectory("astro-mirror-tile-deadline-");
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      sleepImpl: fastSleep,
+      tileRequestDeadlineMs: 50,
+      upstreamConnectTimeoutMs: 5000,
+      upstreamTimeoutMs: 5000,
+    });
+    const testSurvey = { ...survey, upstreamRoot: slow.url };
+    const request = { survey: testSurvey, order: 3, pix: 11, extension: "jpg" };
+    const started = Date.now();
+    const first = await mirror.ensureTile(request);
+    const elapsedMs = Date.now() - started;
+    assert.equal(first.status, "unavailable");
+    assert.equal(first.code, "sky_tiles_upstream_unavailable");
+    assert.equal(first.retryAfterSeconds, 30);
+    assert.ok(elapsedMs < 400, `answered after ${elapsedMs} ms`);
+    // The fetch went on: a later request with time to wait joins it rather
+    // than asking the upstream again.
+    mirror.tileRequestDeadlineMs = 10_000;
+    const second = await mirror.ensureTile(request);
+    assert.equal(second.status, "ready");
+    assert.equal(second.size, 55);
+    assert.equal(slow.requestCount, 1, "the tile was fetched once");
+  } finally {
+    await slow.close();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("a root passed over after an outage page never makes a tile absent: the other roots' refusal is unavailable", async () => {
+  const outage = await createFakeHipsUpstream({
+    failuresBeforeSuccess: 1000,
+    failureStatus: 404,
+  });
+  const second = await createFakeHipsUpstream({
+    tileBody: (path) =>
+      path.includes("Npix11.") ? null : Buffer.alloc(222, 1),
+  });
+  const directory = await tempDirectory("astro-mirror-outage-absent-");
+  try {
+    const mirror = createSkyTileMirror({ directory, sleepImpl: fastSleep });
+    const testSurvey = {
+      ...survey,
+      upstreamRoot: outage.url,
+      upstreamRoots: [outage.url, second.url],
+    };
+    const tile = (pix) =>
+      mirror.ensureTile({
+        survey: testSurvey,
+        order: 3,
+        pix,
+        extension: "jpg",
+      });
+    assert.equal((await tile(10)).status, "ready");
+    const result = await tile(11);
+    assert.equal(result.status, "unavailable");
+    assert.equal(outage.requestCount, 1);
+  } finally {
+    await outage.close();
+    await second.close();
+    await removeTempDirectory(directory);
+  }
+});
+
+/** A download host in front of the service: answers the tiles it holds
+ * (`paths`), `404` otherwise, and records each request's path and headers. */
+async function fakeDownloadHost(held = new Set()) {
+  const requests = [];
+  const server = createServer((request, response) => {
+    requests.push({ path: request.url, headers: request.headers });
+    if (held.has(request.url))
+      response.writeHead(200).end(Buffer.alloc(222, 7));
+    else response.writeHead(404).end("Not in the bucket\n");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    requests,
+    root: `http://127.0.0.1:${server.address().port}/api/v1/sky-tiles/`,
+    close: () => new Promise((resolve) => server.close(resolve)),
+  };
+}
+
+test("the extra root (a download host's object store) is asked first, with the header that keeps it from asking the service back", async () => {
+  const host = await fakeDownloadHost(
+    new Set(["/api/v1/sky-tiles/dss-colour/Norder3/Dir0/Npix7.jpg"]),
+  );
+  const upstream = await createFakeHipsUpstream({ tileBytes: 333 });
+  const directory = await tempDirectory("astro-mirror-extra-root-");
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      sleepImpl: fastSleep,
+      extraRoot: host.root,
+    });
+    const testSurvey = {
+      ...survey,
+      upstreamRoot: upstream.url,
+      upstreamRoots: [upstream.url],
+    };
+    const held = await mirror.ensureTile({
+      survey: testSurvey,
+      order: 3,
+      pix: 7,
+      extension: "jpg",
+    });
+    assert.equal(held.status, "ready");
+    assert.equal(held.size, 222);
+    assert.equal(upstream.requestCount, 0);
+    assert.equal(host.requests[0].headers["x-astro-sky-r2-only"], "1");
+
+    // Not held: one request to the host, never retried, then the survey's
+    // root; the host is asked again for the next tile (a 404 there is not
+    // an outage).
+    for (const pix of [8, 9]) {
+      // eslint-disable-next-line no-await-in-loop
+      const result = await mirror.ensureTile({
+        survey: testSurvey,
+        order: 3,
+        pix,
+        extension: "jpg",
+      });
+      assert.equal(result.status, "ready");
+      assert.equal(result.size, 333);
+    }
+    assert.deepEqual(
+      host.requests.map((request) => request.path),
+      [
+        "/api/v1/sky-tiles/dss-colour/Norder3/Dir0/Npix7.jpg",
+        "/api/v1/sky-tiles/dss-colour/Norder3/Dir0/Npix8.jpg",
+        "/api/v1/sky-tiles/dss-colour/Norder3/Dir0/Npix9.jpg",
+      ],
+    );
+    assert.equal(upstream.requestCount, 2);
+    // The upstream roots never receive the header.
+    assert.ok(
+      upstream.requests.every(
+        (request) => !request.headers["x-astro-sky-r2-only"],
+      ),
+    );
+  } finally {
+    await host.close();
+    await upstream.close();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("the extra root never decides that a tile is absent: only the survey's roots do", async () => {
+  const host = await fakeDownloadHost();
+  const dead = await unreachableUpstreamUrl();
+  const nowhere = await createFakeHipsUpstream({ tileBody: () => null });
+  const directory = await tempDirectory("astro-mirror-extra-absent-");
+  try {
+    for (const extraRoot of [host.root, `${dead}api/v1/sky-tiles/`]) {
+      const mirror = createSkyTileMirror({
+        directory,
+        sleepImpl: fastSleep,
+        extraRoot,
+      });
+      // eslint-disable-next-line no-await-in-loop
+      const result = await mirror.ensureTile({
+        survey: {
+          ...survey,
+          upstreamRoot: nowhere.url,
+          upstreamRoots: [nowhere.url],
+        },
+        order: 3,
+        pix: 11,
+        extension: "jpg",
+      });
+      assert.equal(result.status, "absent", extraRoot);
+      mirror.dispose();
+    }
+  } finally {
+    await host.close();
+    await nowhere.close();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT: unset by default, https only (http on loopback), always ending in a slash", () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(skyTileExtraRoot({}), null);
+    assert.equal(
+      skyTileExtraRoot({ ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT: " " }),
+      null,
+    );
+    assert.equal(
+      skyTileExtraRoot({
+        ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT:
+          "https://downloads.example/api/v1/sky-tiles",
+      }),
+      "https://downloads.example/api/v1/sky-tiles/",
+    );
+    assert.equal(
+      skyTileExtraRoot({
+        ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT:
+          "http://127.0.0.1:9/api/v1/sky-tiles/",
+      }),
+      "http://127.0.0.1:9/api/v1/sky-tiles/",
+    );
+    for (const bad of [
+      "http://downloads.example/api/v1/sky-tiles/",
+      "https://downloads.example/api/v1/sky-tiles/?x=1",
+      "not an address",
+    ])
+      assert.equal(
+        skyTileExtraRoot({ ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT: bad }),
+        null,
+        bad,
+      );
+  } finally {
+    console.warn = warn;
+  }
+});
+
+/**
+ * A `fetchImpl` with no network: `doomed` origins hold every request until
+ * the test lets them go (a host that takes the connection and stalls); the
+ * others answer at once. It counts the requests in flight to the surveys'
+ * own hosts (the extra root excluded), to check the total stays polite.
+ */
+function laneFetch({ doomed, extraOrigin = null, absent = () => false }) {
+  let releaseAll;
+  const held = new Promise((resolveHeld) => {
+    releaseAll = resolveHeld;
+  });
+  const stats = { publicActive: 0, publicMax: 0, doomedAsked: 0 };
+  const fetchImpl = async (url, { signal } = {}) => {
+    const origin = new URL(url).origin;
+    const counted = origin !== extraOrigin;
+    if (counted) {
+      stats.publicActive += 1;
+      stats.publicMax = Math.max(stats.publicMax, stats.publicActive);
+    }
+    try {
+      if (doomed.has(origin)) {
+        stats.doomedAsked += 1;
+        await new Promise((resolveWait, reject) => {
+          held.then(resolveWait);
+          signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        });
+        return new Response("synthetic outage", { status: 503 });
+      }
+      if (absent(url)) return new Response("not here", { status: 404 });
+      return new Response(Buffer.alloc(64, 7));
+    } finally {
+      if (counted) stats.publicActive -= 1;
+    }
+  };
+  return { fetchImpl, stats, release: () => releaseAll() };
+}
+
+/** Whether `promise` settles within `ms` of real time (a wide bound). */
+async function settlesWithin(promise, ms) {
+  let timer;
+  const late = new Promise((resolveLate) => {
+    timer = setTimeout(() => resolveLate("late"), ms);
+  });
+  try {
+    return (await Promise.race([promise.then(() => "settled"), late])) ===
+      "settled"
+      ? true
+      : false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+test("a cutout's tiles never wait behind tile routes stuck on a failing host, and the hosts never see more than the slots", async () => {
+  const directory = await tempDirectory("astro-mirror-lanes-");
+  const lanes = laneFetch({ doomed: new Set(["https://doomed.invalid"]) });
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      concurrency: 4,
+      fetchImpl: lanes.fetchImpl,
+      sleepImpl: fastSleep,
+      // Far longer than the test: only the release ends the stall.
+      upstreamConnectTimeoutMs: 120_000,
+      upstreamTimeoutMs: 120_000,
+      tileRequestDeadlineMs: 120_000,
+      retry: { attempts: 1, baseDelayMs: 1, maxDelayMs: 1 },
+    });
+    const failing = {
+      ...survey,
+      id: "cta-fram-colour",
+      upstreamRoot: "https://doomed.invalid/",
+      upstreamRoots: ["https://doomed.invalid/"],
+    };
+    const healthy = {
+      ...survey,
+      upstreamRoot: "https://healthy.invalid/",
+      upstreamRoots: ["https://healthy.invalid/"],
+    };
+    // A map asking eight tiles of the failing survey: all stuck.
+    const stuck = [];
+    for (let pix = 0; pix < 8; pix += 1)
+      stuck.push(
+        mirror.ensureTile({
+          survey: failing,
+          order: 3,
+          pix,
+          extension: "png",
+        }),
+      );
+    await new Promise((resolveTick) => setImmediate(resolveTick));
+    const cutoutTiles = [];
+    for (let pix = 100; pix < 106; pix += 1)
+      cutoutTiles.push(
+        mirror.ensureTile({
+          survey: healthy,
+          order: 6,
+          pix,
+          extension: "jpg",
+          lane: "cutout",
+          waitForDisk: false,
+        }),
+      );
+    assert.equal(
+      await settlesWithin(Promise.all(cutoutTiles), 10_000),
+      true,
+      "the cutout's tiles waited behind the stuck ones",
+    );
+    for (const result of await Promise.all(cutoutTiles))
+      assert.equal(result.status, "ready");
+    // The stuck requests hold at most the slots left to them.
+    assert.ok(lanes.stats.doomedAsked <= 2, `${lanes.stats.doomedAsked}`);
+    lanes.release();
+    await Promise.all(stuck);
+    await mirror.idle();
+    assert.ok(lanes.stats.publicMax <= 4, `${lanes.stats.publicMax} at once`);
+  } finally {
+    lanes.release();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("the extra root has slots of its own: never behind the surveys' hosts", async () => {
+  const directory = await tempDirectory("astro-mirror-extra-lane-");
+  const extraOrigin = "https://downloads.invalid";
+  // The download host has the colour tiles, not the red ones: those go on
+  // to the survey's host, which stalls.
+  const lanes = laneFetch({
+    doomed: new Set(["https://doomed.invalid"]),
+    extraOrigin,
+    absent: (url) => url.includes("/dss2-red/"),
+  });
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      concurrency: 4,
+      fetchImpl: lanes.fetchImpl,
+      sleepImpl: fastSleep,
+      upstreamConnectTimeoutMs: 120_000,
+      upstreamTimeoutMs: 120_000,
+      tileRequestDeadlineMs: 120_000,
+      retry: { attempts: 1, baseDelayMs: 1, maxDelayMs: 1 },
+      extraRoot: `${extraOrigin}/api/v1/sky-tiles/`,
+    });
+    const doomedRoots = {
+      upstreamRoot: "https://doomed.invalid/",
+      upstreamRoots: ["https://doomed.invalid/"],
+    };
+    const stuck = [];
+    for (let pix = 0; pix < 8; pix += 1)
+      stuck.push(
+        mirror.ensureTile({
+          survey: { ...survey, ...doomedRoots, id: "dss2-red" },
+          order: 3,
+          pix,
+          extension: "jpg",
+          lane: "cutout",
+        }),
+      );
+    // Let every stuck tile reach the stalled host and take its slot.
+    for (let turn = 0; turn < 20; turn += 1)
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolveTick) => setImmediate(resolveTick));
+    assert.equal(lanes.stats.doomedAsked, 4);
+    const served = mirror.ensureTile({
+      survey: { ...survey, ...doomedRoots },
+      order: 4,
+      pix: 9,
+      extension: "jpg",
+      lane: "cutout",
+    });
+    assert.equal(await settlesWithin(served, 10_000), true);
+    assert.equal((await served).status, "ready");
+    lanes.release();
+    await Promise.all(stuck);
+    await mirror.idle();
+  } finally {
+    lanes.release();
+    await removeTempDirectory(directory);
+  }
+});
+
+/**
+ * A `fetchImpl` with no network and a simulated clock for the breakers:
+ * `dead` origins fail to connect (the error `fetch` throws for a refused or
+ * timed-out connection), or answer once `alive` says so; the others answer.
+ */
+function deadHostFetch(deadOrigin) {
+  const asked = { dead: 0, healthy: 0 };
+  let alive = false;
+  const fetchImpl = async (url) => {
+    await Promise.resolve();
+    if (new URL(url).origin === deadOrigin) {
+      asked.dead += 1;
+      if (!alive) throw new TypeError("fetch failed");
+      return new Response(Buffer.alloc(32, 3));
+    }
+    asked.healthy += 1;
+    return new Response(Buffer.alloc(48, 5));
+  };
+  return {
+    fetchImpl,
+    asked,
+    revive: () => {
+      alive = true;
+    },
+  };
+}
+
+function captureWarnings() {
+  const lines = [];
+  const warn = console.warn;
+  console.warn = (line) => lines.push(String(line));
+  return { lines, restore: () => (console.warn = warn) };
+}
+
+test("a dead host makes a burst of tiles wait once, not once per tile that already passed the breaker", async () => {
+  const directory = await tempDirectory("astro-mirror-dead-burst-");
+  const host = deadHostFetch("https://dead.invalid");
+  const warnings = captureWarnings();
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      concurrency: 4,
+      fetchImpl: host.fetchImpl,
+      sleepImpl: fastSleep,
+      now: () => 1_000_000,
+    });
+    const testSurvey = {
+      ...survey,
+      upstreamRoot: "https://dead.invalid/",
+      upstreamRoots: ["https://dead.invalid/", "https://healthy.invalid/"],
+    };
+    const results = await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        mirror.ensureTile({
+          survey: testSurvey,
+          order: 6,
+          pix: 460 + index,
+          extension: "jpg",
+          waitForDisk: false,
+        }),
+      ),
+    );
+    assert.ok(results.every((result) => result.status === "ready"));
+    // The first slots' worth of tiles found it dead; every tile that was
+    // still waiting for a slot passed it over without asking.
+    assert.ok(host.asked.dead <= 4, `${host.asked.dead} requests to it`);
+    assert.equal(host.asked.healthy, 12);
+    const [health] = mirror.upstreamHealth();
+    assert.equal(health.origin, "https://dead.invalid");
+    assert.equal(health.down, true);
+    assert.equal(
+      warnings.lines.filter((line) => /dead\.invalid is down/.test(line))
+        .length,
+      1,
+    );
+    await mirror.idle();
+  } finally {
+    warnings.restore();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("a host down is asked by no tile for its period, then by one probe alone: still down starts a longer period, an answer brings it back", async () => {
+  const directory = await tempDirectory("astro-mirror-dead-period-");
+  const host = deadHostFetch("https://dead.invalid");
+  const warnings = captureWarnings();
+  let clock = 1_000_000;
+  let pix = 1000;
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      concurrency: 4,
+      fetchImpl: host.fetchImpl,
+      sleepImpl: fastSleep,
+      now: () => clock,
+    });
+    const testSurvey = {
+      ...survey,
+      upstreamRoot: "https://dead.invalid/",
+      upstreamRoots: ["https://dead.invalid/", "https://healthy.invalid/"],
+    };
+    const burst = (count) =>
+      Promise.all(
+        Array.from({ length: count }, () => {
+          pix += 1;
+          return mirror.ensureTile({
+            survey: testSurvey,
+            order: 7,
+            pix,
+            extension: "jpg",
+            waitForDisk: false,
+          });
+        }),
+      );
+    // Two failures in a row: down.
+    await burst(1);
+    await burst(1);
+    assert.equal(host.asked.dead, 2);
+    assert.equal(mirror.upstreamHealth()[0].down, true);
+    // Its first period (one minute): nobody asks it.
+    clock += 30_000;
+    await burst(8);
+    clock += 29_000;
+    await burst(8);
+    assert.equal(host.asked.dead, 2, "asked during its period");
+    // The period over: one probe among eight tiles, the others pass it over.
+    clock += 2_000;
+    await burst(8);
+    assert.equal(host.asked.dead, 3, "one probe");
+    // Still down: the next period is two minutes, from now.
+    clock += 119_000;
+    await burst(8);
+    assert.equal(host.asked.dead, 3);
+    clock += 2_000;
+    await burst(8);
+    assert.equal(host.asked.dead, 4, "the second probe");
+    // Each probe that finds it down doubles the period, never past an hour.
+    for (let probe = 0; probe < 8; probe += 1) {
+      clock += 3_600_000 + 1_000;
+      // eslint-disable-next-line no-await-in-loop
+      await burst(4);
+    }
+    assert.equal(host.asked.dead, 12);
+    const longest = mirror.upstreamHealth()[0].until - clock;
+    assert.ok(longest <= 3_600_000, `${longest} ms`);
+    assert.ok(longest > 1_800_000, `${longest} ms`);
+    // It answers again: the probe brings it back, and every tile asks it.
+    host.revive();
+    clock += 3_600_000 + 1_000;
+    await burst(1);
+    assert.equal(host.asked.dead, 13);
+    assert.deepEqual(mirror.upstreamHealth(), []);
+    await burst(4);
+    assert.equal(host.asked.dead, 17);
+    assert.ok(
+      warnings.lines.some((line) => /dead\.invalid answers again/.test(line)),
+      warnings.lines.join("\n"),
+    );
+    await mirror.idle();
+  } finally {
+    warnings.restore();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("one lost connection never benches a healthy host", async () => {
+  const directory = await tempDirectory("astro-mirror-one-loss-");
+  let lost = 1;
+  let asked = 0;
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      fetchImpl: async () => {
+        asked += 1;
+        if (lost-- > 0) throw new TypeError("fetch failed");
+        return new Response(Buffer.alloc(16, 1));
+      },
+      sleepImpl: fastSleep,
+    });
+    const testSurvey = {
+      ...survey,
+      upstreamRoot: "https://flaky.invalid/",
+      upstreamRoots: ["https://flaky.invalid/"],
+    };
+    const tile = (pix) =>
+      mirror.ensureTile({
+        survey: testSurvey,
+        order: 3,
+        pix,
+        extension: "jpg",
+      });
+    assert.equal((await tile(1)).status, "unavailable");
+    assert.equal((await tile(2)).status, "ready");
+    assert.equal((await tile(3)).status, "ready");
+    assert.equal(asked, 3);
+    assert.deepEqual(mirror.upstreamHealth(), []);
+  } finally {
+    await removeTempDirectory(directory);
+  }
+});
+
+test("the extra root is not asked for an order deeper than ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER", async () => {
+  const host = await fakeDownloadHost(new Set());
+  const upstream = await createFakeHipsUpstream({ tileBytes: 333 });
+  const directory = await tempDirectory("astro-mirror-extra-max-order-");
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      sleepImpl: fastSleep,
+      extraRoot: host.root,
+      extraRootMaxOrder: skyTileExtraRootMaxOrder({
+        ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER: "7",
+      }),
+    });
+    const testSurvey = {
+      ...survey,
+      upstreamRoot: upstream.url,
+      upstreamRoots: [upstream.url],
+    };
+    for (const [order, pix] of [
+      [7, 1000],
+      [8, 4000],
+      [9, 16000],
+    ])
+      // eslint-disable-next-line no-await-in-loop
+      assert.equal(
+        (
+          await mirror.ensureTile({
+            survey: testSurvey,
+            order,
+            pix,
+            extension: "jpg",
+          })
+        ).status,
+        "ready",
+      );
+    // Order 7 asked of the download host (a 404 there), 8 and 9 not.
+    assert.deepEqual(
+      host.requests.map((request) => request.path),
+      ["/api/v1/sky-tiles/dss-colour/Norder7/Dir0/Npix1000.jpg"],
+    );
+    assert.equal(upstream.requestCount, 3);
+  } finally {
+    await host.close();
+    await upstream.close();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER: unset is no bound, a whole number from 0 otherwise", () => {
+  const warnings = captureWarnings();
+  try {
+    assert.equal(skyTileExtraRootMaxOrder({}), null);
+    assert.equal(
+      skyTileExtraRootMaxOrder({
+        ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER: " ",
+      }),
+      null,
+    );
+    assert.equal(
+      skyTileExtraRootMaxOrder({
+        ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER: "0",
+      }),
+      0,
+    );
+    assert.equal(
+      skyTileExtraRootMaxOrder({
+        ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER: "8",
+      }),
+      8,
+    );
+    for (const wrong of ["-1", "7.5", "seven"])
+      assert.equal(
+        skyTileExtraRootMaxOrder({
+          ASTRO_PORTAL_SKY_TILE_EXTRA_ROOT_MAX_ORDER: wrong,
+        }),
+        null,
+      );
+    assert.equal(warnings.lines.length, 3);
+  } finally {
+    warnings.restore();
+  }
+});
+
+test("an archive is built only once its tiles are written to the cache: nothing it fetched is still being written when it says it is built", async () => {
+  const directory = await tempDirectory("astro-mirror-archive-stores-");
+  let release;
+  const gate = new Promise((resolveGate) => {
+    release = resolveGate;
+  });
+  let writesWaiting = 0;
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      fetchImpl: async () => new Response(Buffer.alloc(40, 2)),
+      sleepImpl: fastSleep,
+      writeTileFile: async (path, bytes) => {
+        writesWaiting += 1;
+        await gate;
+        await mkdir(dirname(path), { recursive: true });
+        await writeFile(path, bytes);
+      },
+    });
+    const testSurvey = {
+      ...survey,
+      upstreamRoot: "https://healthy.invalid/",
+      upstreamRoots: ["https://healthy.invalid/"],
+    };
+    const request = order5Archive(testSurvey);
+    assert.equal((await mirror.ensureArchive(request)).status, "building");
+    // Every tile is fetched and appended; their writes are held.
+    for (let turn = 0; turn < 200 && writesWaiting < 256; turn += 1)
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolveTurn) => setImmediate(resolveTurn));
+    assert.equal(writesWaiting, 256);
+    for (let turn = 0; turn < 50; turn += 1)
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolveTurn) => setImmediate(resolveTurn));
+    assert.notEqual(
+      (await mirror.ensureArchive(request)).status,
+      "ready",
+      "built while its tiles were still being written",
+    );
+    release();
+    assert.equal((await waitForArchive(mirror, request)).status, "ready");
+    await mirror.idle();
+  } finally {
+    release();
+    await removeTempDirectory(directory);
+  }
+});
+
+test("a request never waits for its own probe, nor for long for another's", async () => {
+  const directory = await tempDirectory("astro-mirror-own-probe-");
+  let clock = 1_000_000;
+  let mode = "dead";
+  const warnings = captureWarnings();
+  try {
+    const mirror = createSkyTileMirror({
+      directory,
+      fetchImpl: async (url, { signal } = {}) => {
+        if (mode === "dead") throw new TypeError("fetch failed");
+        if (mode === "absent") return new Response("no", { status: 404 });
+        // A probe that never answers, whatever its signal says.
+        return new Promise(() => {});
+      },
+      sleepImpl: fastSleep,
+      now: () => clock,
+      upstreamConnectTimeoutMs: 200,
+      upstreamTimeoutMs: 400,
+    });
+    const twice = {
+      ...survey,
+      // The same host listed twice.
+      upstreamRoot: "https://twice.invalid/a/",
+      upstreamRoots: ["https://twice.invalid/a/", "https://twice.invalid/b/"],
+    };
+    const tile = (pix) =>
+      mirror.ensureTile({ survey: twice, order: 3, pix, extension: "jpg" });
+    await tile(1);
+    await tile(2);
+    assert.equal(mirror.upstreamHealth()[0].down, true);
+    // The period over, the host answers a 404: this request holds the probe
+    // when it reaches the host's second root, and must not wait for itself.
+    clock += 61_000;
+    mode = "absent";
+    const own = tile(3);
+    assert.equal(await settlesWithin(own, 10_000), true, "waited for itself");
+    assert.equal((await own).status, "unavailable");
+
+    // Another request's probe that never answers: one with no other root
+    // waits a bounded time, then passes the host over.
+    const single = {
+      ...survey,
+      upstreamRoot: "https://single.invalid/",
+      upstreamRoots: ["https://single.invalid/"],
+    };
+    mode = "dead";
+    const lone = (pix) =>
+      mirror.ensureTile({ survey: single, order: 3, pix, extension: "jpg" });
+    await lone(10);
+    await lone(11);
+    clock += 61_000;
+    mode = "silent";
+    lone(12); // the probe, never answered
+    const waiting = lone(13);
+    assert.equal(await settlesWithin(waiting, 10_000), true, "waited forever");
+    assert.equal((await waiting).status, "unavailable");
+  } finally {
+    warnings.restore();
     await removeTempDirectory(directory);
   }
 });

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
@@ -9,6 +10,7 @@ import type {
   SqlValue,
 } from "./driver.js";
 import { attachTextsDatabase } from "./reimported-data.js";
+import { ambientTransactionOf } from "./ambient-transaction.js";
 
 type SQLiteRunResult = { changes?: number | bigint };
 
@@ -45,7 +47,14 @@ export class SqliteDriver implements DatabaseDriver {
   readonly dialect = "sqlite" as const;
   readonly #database: DatabaseSync;
   readonly #lockWaitMs: number;
-  #inTransaction = false;
+  // The driver has one connection, so one transaction at a time. A request
+  // that opens a transaction while another request's is open waits its turn
+  // here (the waiters are served in the order they came); a call made from
+  // inside the running transaction itself is the re-entrancy bug the guard
+  // below refuses. PostgresDriver gives each transaction its own client.
+  #transactionOpen = false;
+  readonly #transactionWaiters: Array<() => void> = [];
+  readonly #insideTransaction = new AsyncLocalStorage<true>();
   // The prepared statements of the most recent SQL texts: a repository runs
   // the same few statements thousands of times (an import, a page of the
   // catalogue), and preparing each again cost more than running it.
@@ -141,22 +150,58 @@ export class SqliteDriver implements DatabaseDriver {
     return { rowCount: Number(result.changes || 0) };
   }
 
+  /** Waits for the transaction slot; gives up after the lock wait, which
+   * only a transaction waiting on a later one (a deadlock) can reach. */
+  async #acquireTransaction(): Promise<void> {
+    if (!this.#transactionOpen) {
+      this.#transactionOpen = true;
+      return;
+    }
+    await new Promise<void>((resolvePromise, rejectPromise) => {
+      const waiter = () => {
+        clearTimeout(timer);
+        resolvePromise();
+      };
+      const timer = setTimeout(() => {
+        const index = this.#transactionWaiters.indexOf(waiter);
+        if (index >= 0) this.#transactionWaiters.splice(index, 1);
+        rejectPromise(
+          new Error("Timed out waiting for the open database transaction."),
+        );
+      }, this.#lockWaitMs);
+      this.#transactionWaiters.push(waiter);
+    });
+  }
+
+  #releaseTransaction(): void {
+    const next = this.#transactionWaiters.shift();
+    if (next) next();
+    else this.#transactionOpen = false;
+  }
+
   async transaction<T>(
     fn: (transaction: DatabaseDriver) => Promise<T>,
   ): Promise<T> {
-    if (this.#inTransaction)
+    // Inside `inOneTransaction` (ambient-transaction.js): the inner gesture
+    // runs in the transaction already open on this connection.
+    if (ambientTransactionOf(this)) return await fn(this);
+    if (this.#insideTransaction.getStore())
       throw new Error("Nested database transactions are not supported.");
-    this.#inTransaction = true;
-    this.#database.exec("BEGIN");
+    await this.#acquireTransaction();
     try {
-      const result = await fn(this);
-      await this.#waitingForLocks(() => this.#database.exec("COMMIT"));
-      return result;
-    } catch (error) {
-      this.#database.exec("ROLLBACK");
-      throw error;
+      return await this.#insideTransaction.run(true, async () => {
+        this.#database.exec("BEGIN");
+        try {
+          const result = await fn(this);
+          await this.#waitingForLocks(() => this.#database.exec("COMMIT"));
+          return result;
+        } catch (error) {
+          this.#database.exec("ROLLBACK");
+          throw error;
+        }
+      });
     } finally {
-      this.#inTransaction = false;
+      this.#releaseTransaction();
     }
   }
 

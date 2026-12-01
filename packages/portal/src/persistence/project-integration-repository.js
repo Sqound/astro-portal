@@ -404,6 +404,30 @@ export function declaredFiguresOfEffectiveTarget(entries) {
   };
 }
 
+// What `writeDeclaredIntegrationsForSession` opens once for each driver: the
+// check of the migrations, and the two readers it asks (the debriefing's
+// summary, the Journal's reading of a reworked night), which check the
+// migrations again each time they are created. Every debriefing decision and
+// every rework ends here, and an import writes both for each of its nights:
+// on PostgreSQL each check is a transaction, the migrations' advisory lock
+// (shared by the whole service) and two statements, for a schema that does
+// not change while the process runs. The readers keep nothing but the
+// driver. What fails is asked again by the next call.
+const migratedDrivers = new WeakMap();
+const debriefReaders = new WeakMap();
+const journalReaders = new WeakMap();
+function oncePerDriver(kept, driver, open) {
+  let opened = kept.get(driver);
+  if (!opened) {
+    opened = open();
+    kept.set(driver, opened);
+    opened.catch(() => {
+      if (kept.get(driver) === opened) kept.delete(driver);
+    });
+  }
+  return opened;
+}
+
 /**
  * The declared integration lines of a night: for a **finished** night attached
  * to a multi-night plan — through the plan item of its target or through the
@@ -433,7 +457,9 @@ export async function writeDeclaredIntegrationsForSession(
   { now = () => new Date().toISOString(), idGenerator = randomUUID } = {},
 ) {
   const dialect = driver.dialect === "postgres" ? "postgres" : "sqlite";
-  await applyMigrations(driver, dialect);
+  await oncePerDriver(migratedDrivers, driver, () =>
+    applyMigrations(driver, dialect),
+  );
   const none = { written: 0, removed: 0, projectIds: [] };
   const session = (
     await driver.query(
@@ -473,7 +499,9 @@ export async function writeDeclaredIntegrationsForSession(
       (plan.frozen_at && ["executed", "partial"].includes(plan.status)));
   const read = carriedOut
     ? await (
-        await createSessionDebriefService({ driver, dialect })
+        await oncePerDriver(debriefReaders, driver, () =>
+          createSessionDebriefService({ driver, dialect }),
+        )
       ).read({ tenantId, sessionId: session.id })
     : null;
   const place = parseJson(session.place_json, null);
@@ -484,7 +512,9 @@ export async function writeDeclaredIntegrationsForSession(
     read && !layerIsEmpty(parseLayer(session.rework_json))
       ? (
           await (
-            await createJournalRepository({ driver, dialect })
+            await oncePerDriver(journalReaders, driver, () =>
+              createJournalRepository({ driver, dialect }),
+            )
           ).targetsOfRow({ tenantId, row: session, executor: driver })
         ).targets.filter(
           (entry) =>

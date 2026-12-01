@@ -1,6 +1,7 @@
 import { readFile as readFileOf, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { staticDataDir } from "./config.server.js";
+import { createTtlMemo } from "portal/ttl-memo.js";
 import { yieldToEventLoop } from "./cooperative.server.js";
 import {
   assertTargetTextShard,
@@ -155,13 +156,31 @@ let importing = null;
 let failedAt = 0;
 const retryAfterMs = 60_000;
 
-async function indexIdentity(directory) {
-  try {
-    const metadata = await stat(join(directory, "index.json"));
-    return [directory, metadata.size, metadata.mtimeMs, metadata.ino].join(":");
-  } catch {
-    return null;
-  }
+/** The index's identity is kept for half a minute
+ * (`ASTRO_PORTAL_FILE_CHECK_CACHE_MS`): every catalogue read asks, and a
+ * `stat` of a share is a billed open. A replaced index is seen when it expires. */
+const indexIdentityMemo = createTtlMemo({ maxEntries: 8 });
+
+function indexIdentity(directory, { fresh = false } = {}) {
+  return indexIdentityMemo.get(
+    directory,
+    async () => {
+      try {
+        const metadata = await stat(join(directory, "index.json"));
+        return [directory, metadata.size, metadata.mtimeMs, metadata.ino].join(
+          ":",
+        );
+      } catch {
+        return null;
+      }
+    },
+    { fresh },
+  );
+}
+
+/** Forgets the kept identity of the index (tests). */
+export function forgetTargetTextsIndexIdentity() {
+  indexIdentityMemo.forget();
 }
 
 /**
@@ -183,7 +202,7 @@ export function synchronizeTargetTexts({
   if (!repository) return null;
   if (importing) return importing;
   importing = (async () => {
-    const identity = await indexIdentity(directory);
+    const identity = await indexIdentity(directory, { fresh: force });
     if (!force && identity === imported) return null;
     if (!force && Date.now() - failedAt < retryAfterMs) return null;
     let result;

@@ -176,7 +176,14 @@ export function mapPlanToSession({ sessionId, plan, request, now }) {
     });
     // `partial` is observed like `done`, and its note lands in the
     // journal exactly as a `modified` one does.
-    if ((state === "modified" || state === "partial") && adjustment?.note)
+    // « Exécuté tel quel » stays « done »: a note of the target (JOURNAL-COMPLET-CODE-03, A1) is a
+    // note and changes nothing of that.
+    if (
+      (state === "modified" ||
+        state === "partial" ||
+        request.outcome === "executed") &&
+      adjustment?.note
+    )
       events.push({
         eventId: generatedEventId(
           sessionId,

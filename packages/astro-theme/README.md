@@ -21,6 +21,7 @@ usage in the stylesheet was promoted to a token, documented below.
 | Panel            | `panel`          | `--panel`                                                            |
 | Border           | `border`         | `--line`                                                             |
 | Gold accent      | `goldAccent`     | `--accent`                                                           |
+| Visual accent    | `visualAccent`   | `--visual-accent` (the « déjà observée » mark of a target)           |
 | Active gold text | `activeGoldText` | repeated hover/active literal, now also `--active-gold-text`         |
 | Active surface   | `activeSurface`  | repeated hover/active literal, now also `--active-surface`           |
 | Focus ring       | `focus`          | `--accent` (every `:focus`/`:focus-visible` outline uses the accent) |

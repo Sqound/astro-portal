@@ -9,6 +9,7 @@ const fr = {
   pencilTitle: "Modifier le titre",
   titleLabel: "Titre de la capture",
   titleFromTargets: "Titre d’après les cibles de la capture.",
+  titleFromSeries: "Titre d’après la série de poses de la capture.",
   titleNoTarget: "Aucune cible : donnez un titre à cette capture.",
   titleOwn: "Saisi par vous.",
   titleHelp: (fallback) =>
@@ -253,6 +254,7 @@ const en = {
   pencilTitle: "Edit the title",
   titleLabel: "Title of the capture",
   titleFromTargets: "Title from the capture’s targets.",
+  titleFromSeries: "Title from the capture’s series of frames.",
   titleNoTarget: "No target: give this capture a title.",
   titleOwn: "Typed by you.",
   titleHelp: (fallback) =>
@@ -488,6 +490,7 @@ const ja = {
   pencilTitle: "タイトルを編集",
   titleLabel: "キャプチャのタイトル",
   titleFromTargets: "キャプチャの対象から付けたタイトルです。",
+  titleFromSeries: "キャプチャの撮影シリーズから付けたタイトルです。",
   titleNoTarget: "対象がありません。このキャプチャにタイトルを付けてください。",
   titleOwn: "ご自身で入力しました。",
   titleHelp: (fallback) =>
@@ -722,6 +725,7 @@ const de = {
   pencilTitle: "Titel bearbeiten",
   titleLabel: "Titel der Aufnahme",
   titleFromTargets: "Titel nach den Zielen der Aufnahme.",
+  titleFromSeries: "Titel nach der Belichtungsserie der Aufnahme.",
   titleNoTarget: "Kein Objekt: Gib dieser Aufnahme einen Titel.",
   titleOwn: "Von dir eingegeben.",
   titleHelp: (fallback) =>
@@ -961,6 +965,7 @@ const es = {
   pencilTitle: "Modificar el título",
   titleLabel: "Título de la captura",
   titleFromTargets: "Título según los objetos de la captura.",
+  titleFromSeries: "Título según la serie de tomas de la captura.",
   titleNoTarget: "Sin objeto: dé un título a esta captura.",
   titleOwn: "Escrito por usted.",
   titleHelp: (fallback) =>
@@ -1201,6 +1206,7 @@ const it = {
   pencilTitle: "Modificare il titolo",
   titleLabel: "Titolo della ripresa",
   titleFromTargets: "Titolo in base agli oggetti della ripresa.",
+  titleFromSeries: "Titolo in base alla serie di pose della ripresa.",
   titleNoTarget: "Nessun oggetto: dai un titolo a questa ripresa.",
   titleOwn: "Inserito da te.",
   titleHelp: (fallback) =>
@@ -1441,6 +1447,7 @@ const ptBR = {
   pencilTitle: "Editar o título",
   titleLabel: "Título da captura",
   titleFromTargets: "Título conforme os alvos da captura.",
+  titleFromSeries: "Título conforme a série de exposições da captura.",
   titleNoTarget: "Sem objeto: dê um título a esta captura.",
   titleOwn: "Digitado por você.",
   titleHelp: (fallback) =>
@@ -1682,6 +1689,7 @@ const zhHans = {
   pencilTitle: "编辑标题",
   titleLabel: "作品标题",
   titleFromTargets: "标题取自作品的目标。",
+  titleFromSeries: "标题取自作品的曝光系列。",
   titleNoTarget: "没有目标：请为此作品添加标题。",
   titleOwn: "由你填写。",
   titleHelp: (fallback) => `目标不会改变；留空时，标题会恢复为“${fallback}”。`,
@@ -1905,6 +1913,7 @@ const zhHant = {
   pencilTitle: "編輯標題",
   titleLabel: "影像標題",
   titleFromTargets: "標題取自影像的目標。",
+  titleFromSeries: "標題取自影像的曝光系列。",
   titleNoTarget: "沒有目標：請為此影像加上標題。",
   titleOwn: "由你填寫。",
   titleHelp: (fallback) =>
@@ -2130,6 +2139,7 @@ const ru = {
   pencilTitle: "Изменить название",
   titleLabel: "Название снимка",
   titleFromTargets: "Название по объектам снимка.",
+  titleFromSeries: "Название по серии кадров снимка.",
   titleNoTarget: "Нет объекта: дайте снимку название.",
   titleOwn: "Введено вами.",
   titleHelp: (fallback) =>

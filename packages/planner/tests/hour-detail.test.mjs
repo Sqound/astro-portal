@@ -171,22 +171,10 @@ test("« Heure par heure »: the cover alone, when it was forecast under the tit
   assert.ok(!sheetMarkup(null).includes("tonight-score-updated"));
 });
 
-test("the verdict's own text says the night is « incertaine » and by which model", () => {
-  const text = textOf(sheetMarkup(null));
-  assert.ok(
-    text.includes(
-      "Note incertaine : ICON donne 49 % de nuages en moyenne sur la nuit, alors que la médiane des modèles reste sous 20 %.",
-    ),
-    text,
-  );
-  const calm = sheetMarkup(null, { ...verdict, uncertain: undefined });
-  assert.ok(!calm.includes("tonight-score-uncertain"));
-  // Without the model named (a copy kept before this rule), the general note.
-  assert.ok(
-    textOf(sheetMarkup(null, { ...verdict, uncertainBy: undefined })).includes(
-      "vérifiez le ciel avant de vous installer",
-    ),
-  );
+test("the note's sheet no longer carries the « incertaine » phrase", () => {
+  const markup = sheetMarkup(null);
+  assert.ok(!markup.includes("tonight-score-uncertain"));
+  assert.ok(!textOf(markup).includes("Note incertaine"));
 });
 
 test("the sheet of « Cette nuit » carries the forecast time under « Heure par heure »", async () => {

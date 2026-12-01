@@ -70,6 +70,17 @@ import {
 } from "./session-page-view.js";
 import { SessionFrise } from "./SessionFrise.js";
 import { SessionDevices } from "./SessionDevices.js";
+import { SessionNightCards } from "./SessionNightCards.js";
+import { SessionExportDialog } from "./SessionExportDialog.js";
+import {
+  exportFrames,
+  nightExportHtml,
+  nightExportModel,
+  nightExportText,
+  nightFramesCsv,
+  weatherOfEvents,
+} from "./night-export.js";
+import { digestLine, nightDigestOfReports } from "./night-digest.js";
 import { sessionDeviceLines } from "./session-device-lines.js";
 import {
   SessionInstrument,
@@ -115,6 +126,8 @@ import {
 import { clockValue } from "./debrief-moment.js";
 import { postJson, requestJson, responseData } from "./portal-fetch.js";
 import { SessionPackageImportDialog } from "./SessionPackageImportDialog.js";
+import { NightImagesCard } from "./NightImagesCard.js";
+import { nightImagesForPrint } from "portal/night-images/night-images-client.js";
 
 function fillTemplate(template, values) {
   return Object.entries(values).reduce(
@@ -727,6 +740,9 @@ export function SessionDetailPage({
   const [dragKey, setDragKey] = useState(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  // A2: the marks « À refaire » retired by hand on this page (the cards keep
+  // their line, as the sentence with « Annuler »; the export forgets them).
+  const [redoOff, setRedoOff] = useState({});
   // The zone the person chose on this page, and where it was kept.
   const [chosenZone, setChosenZone] = useState(null);
   const [zoneSaved, setZoneSaved] = useState("");
@@ -903,6 +919,7 @@ export function SessionDetailPage({
     reports,
     steps,
     captureCards: { ...captureCards, ...sent },
+    onlineTargets: online?.targets ?? [],
     titleOf,
     imported: readOnly,
     unpromised: plan?.blankExecution === true,
@@ -1004,6 +1021,27 @@ export function SessionDetailPage({
   ).trim();
   const setFold = (name) => (open) =>
     setFolds((current) => ({ ...current, [name]: open }));
+  // « Modifier la note » of the card of the night's note opens the fold where
+  // the field is, and brings the page to it.
+  function openNotes() {
+    setFolds((current) => ({ ...current, notes: true }));
+    setTimeout(
+      () =>
+        document
+          .getElementById("session-details-notes")
+          ?.scrollIntoView({ block: "center" }),
+      0,
+    );
+  }
+  // « Voir le détail » of « Ce qui a coincé »: the first section that says it
+  // in full.
+  function scrollToDetail() {
+    const target =
+      document.getElementById("session-devices-title") ??
+      document.getElementById("session-instrument-title") ??
+      document.getElementById("session-frise-title");
+    target?.scrollIntoView({ block: "start" });
+  }
 
   /** What the service answered to a photo of a target: the card says it. */
   function photoSent(card, outcome) {
@@ -1257,6 +1295,16 @@ export function SessionDetailPage({
   const dialogCard = dialog?.key
     ? view.cards.find((card) => card.key === dialog.key)
     : null;
+  // « Photos et croquis de la nuit »: a night of a private server's catalogue
+  // has none (it only reads), and the page being reworked leaves it aside.
+  const imagesCard =
+    editing || String(sessionId).startsWith("catalogue:") ? null : (
+      <NightImagesCard
+        locale={locale}
+        sessionId={sessionId}
+        readOnly={readOnly}
+      />
+    );
 
   return (
     <main className="debrief-session-detail night-detail session-page">
@@ -1442,6 +1490,26 @@ export function SessionDetailPage({
         </dl>
       ) : null}
 
+      {/* JOURNAL-COMPLET-CODE-01 (A6): the night's note, what it lived and
+          what got stuck, under the figures. */}
+      {outcomeKind !== "toDebrief" ? (
+        <SessionNightCards
+          locale={locale}
+          reports={reports}
+          events={events?.events ?? []}
+          deviceLines={deviceLines}
+          note={night?.notes?.value ?? null}
+          zone={placeTimeZone}
+          redoTargets={targets}
+          sessionId={readOnly ? null : sessionId}
+          onRedoChange={(targetId, redo) =>
+            setRedoOff((current) => ({ ...current, [targetId]: !redo }))
+          }
+          onEditNote={night && !readOnly ? openNotes : null}
+          onDetail={() => scrollToDetail()}
+        />
+      ) : null}
+
       {outcomeKind === "notExecuted" ? (
         notExecutedLine(cards, locale) ? (
           <p className="night-card-line session-not-executed">
@@ -1531,6 +1599,9 @@ export function SessionDetailPage({
                 }
               />
             ))}
+            {imagesCard ? (
+              <li className="night-images-item">{imagesCard}</li>
+            ) : null}
             {loose.length ? (
               <li className="session-card is-whole-night">
                 <div className="session-card-body">
@@ -1554,6 +1625,9 @@ export function SessionDetailPage({
           </ul>
         </section>
       ) : null}
+      {imagesCard && !(view.cards.length || loose.length || editing)
+        ? imagesCard
+        : null}
       {editing || visualNight || legacyGuiding ? null : (
         <SessionGuidingSection
           locale={locale}
@@ -2065,13 +2139,81 @@ export function SessionDetailPage({
       <SessionFootActions
         locale={locale}
         canRework={canRework && !editing}
+        canExport={
+          !editing &&
+          session.status === "finished" &&
+          outcomeKind !== "toDebrief" &&
+          cards.length > 0
+        }
         canDelete={canDelete}
+        onExport={() => setDialog({ kind: "export" })}
         onRework={() => setDialog({ kind: "rework" })}
         onDelete={() => {
           setDeleteFailed(false);
           setDialog({ kind: "delete-session" });
         }}
       />
+      {dialog?.kind === "export" ? (
+        <SessionExportDialog
+          locale={locale}
+          hasFrames={exportFrames(report).length > 0}
+          onCancel={() => setDialog(null)}
+          onChoose={async (kind) => {
+            setDialog(null);
+            const frames = exportFrames(report);
+            // The window opens now, in the gesture: reading the images takes
+            // a moment, and a window opened after it could be blocked.
+            const printWindow =
+              kind === "pdf" ? window.open("about:blank", "_blank") : null;
+            if (kind === "csv") {
+              downloadText(
+                `${exportFileName(nightDate)}.csv`,
+                nightFramesCsv(frames),
+                "text/csv;charset=utf-8",
+              );
+              return;
+            }
+            const digest = nightDigestOfReports(reports, {
+              note: night?.notes?.value ?? null,
+            });
+            const model = nightExportModel({
+              locale,
+              dateText: nightDate
+                ? new Intl.DateTimeFormat(locale, {
+                    dateStyle: "long",
+                    timeZone: "UTC",
+                  }).format(new Date(`${nightDate}T00:00:00Z`))
+                : "",
+              placeName,
+              equipment,
+              cards,
+              reports,
+              note: night?.notes?.value || fieldNotes[0]?.text || "",
+              targets: targets.map((target) =>
+                redoOff[target.targetId] ? { ...target, redo: false } : target,
+              ),
+              frames,
+              usefulSeconds: shownFigures?.acquiredSeconds ?? null,
+              skyLine: digestLine(digest, locale, placeTimeZone),
+              targetNoteList: fieldNotes
+                .filter((entry) => entry.target)
+                .map((entry) => ({ target: entry.target, text: entry.text })),
+              weather: weatherOfEvents(events?.events ?? []),
+              images:
+                kind === "pdf" && !readOnly
+                  ? await nightImagesForPrint(sessionId)
+                  : [],
+            });
+            if (kind === "text")
+              downloadText(
+                `${exportFileName(nightDate)}.txt`,
+                nightExportText(model),
+                "text/plain;charset=utf-8",
+              );
+            else openPrintable(nightExportHtml(model), printWindow);
+          }}
+        />
+      ) : null}
       {dialog?.kind === "rework" ? (
         <WebConfirmDialog
           tone="primary"
@@ -2100,6 +2242,33 @@ export function SessionDetailPage({
       ) : null}
     </main>
   );
+}
+
+const exportFileName = (nightDate) =>
+  `planastro-${String(nightDate || "night").replace(/[^0-9a-z-]/gi, "")}`;
+
+/** Hands a text to the person as a file (a link to a Blob, in the browser). */
+function downloadText(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Opens the printable notebook, whose print window saves a PDF. */
+function openPrintable(html, preopened = null) {
+  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  let opened = preopened;
+  if (opened) opened.location.href = url;
+  else opened = window.open(url, "_blank");
+  if (opened) {
+    opened.addEventListener("load", () => opened.print());
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } else URL.revokeObjectURL(url);
 }
 
 /**
@@ -2139,22 +2308,36 @@ function SessionSendingState({ locale, state }) {
 function SessionFootActions({
   locale,
   canRework,
+  canExport = false,
   canDelete,
   onRework,
+  onExport,
   onDelete,
 }) {
   return (
     <>
-      {canRework ? (
+      {canRework || canExport ? (
         <div className="session-foot-actions">
-          <button
-            type="button"
-            className="btn-secondary session-rework-start"
-            onClick={onRework}
-          >
-            <PencilGlyph />
-            {message(locale, "sessionReworkAction")}
-          </button>
+          {canRework ? (
+            <button
+              type="button"
+              className="btn-secondary session-rework-start"
+              onClick={onRework}
+            >
+              <PencilGlyph />
+              {message(locale, "sessionReworkAction")}
+            </button>
+          ) : null}
+          {canExport ? (
+            <button
+              type="button"
+              className="btn-secondary session-export-start"
+              data-action="export-night"
+              onClick={onExport}
+            >
+              {message(locale, "exportAction")}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {canDelete ? (

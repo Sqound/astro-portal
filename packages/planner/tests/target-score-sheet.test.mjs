@@ -8,6 +8,7 @@ import {
   targetScoreSentence,
   targetScoreSheet,
   targetScoreWindAlert,
+  visualVerdictMention,
 } from "planner/target-score-sheet.js";
 import { targetArcminLabel } from "planner/target-facts-model.js";
 import { durationText } from "portal/written-forms.js";
@@ -382,7 +383,7 @@ const skyRow = (zone) =>
 test("a bright zone crossed adds one sentence of facts after the Bortle one, in the French of the plan", () => {
   assert.equal(
     targetScoreSentence(skyRow(brightZone), fr),
-    "Bortle 3, 21,4 mag/arcsec² (estimation). Traverse une zone lumineuse au nord-ouest de 01:00 à 03:10 (jusqu’à 19,2 mag/arcsec²).",
+    "Bortle 3, 21,4 mag/arcsec² (estimation). La cible traverse une zone lumineuse au nord-ouest de 01:00 à 03:10 (jusqu’à 19,2 mag/arcsec²).",
   );
   // No zone (or the fact absent, as on a score from before the grid): the
   // specified sentence, to the character.
@@ -397,7 +398,7 @@ test("a bright zone crossed adds one sentence of facts after the Bortle one, in 
       row("sky-quality", { bortleClass: 3, sqm: null, brightZone }),
       fr,
     ),
-    /^Bortle 3 \(estimation\)\. Traverse une zone lumineuse/,
+    /^Bortle 3 \(estimation\)\. La cible traverse une zone lumineuse/,
   );
 });
 
@@ -460,7 +461,7 @@ test("the dialog's sheet carries the sentence in the sky quality row, and nowher
   const plain = sheet(referenceScore).rows;
   assert.match(
     rows.find((entry) => entry.key === "sky-quality").sentence,
-    /Traverse une zone lumineuse au nord-ouest/,
+    /La cible traverse une zone lumineuse au nord-ouest/,
   );
   for (const [index, entry] of rows.entries())
     if (entry.key !== "sky-quality")
@@ -622,5 +623,91 @@ test("« Fenêtre courte »: the line of a capped score, on 100", () => {
     assert.match(text, /31/, locale);
     assert.match(text, /49/, locale);
     assert.doesNotMatch(text, /\{\w+\}|undefined|NaN/, locale);
+  }
+});
+
+// VISUAL-SUGGEST-VERDICT-02: the line of the visual malus under the verdict.
+test("the sheet's total is the line's note and a line says what the visual malus took off", () => {
+  const sheet = targetScoreSheet({
+    score: { ...referenceScore, total: 78 },
+    visualMalus: 10,
+    card: { target: { designation: "NGC 2175" } },
+    locale: "fr",
+    timeZone: "UTC",
+  });
+  assert.equal(sheet.total, "68");
+  assert.equal(
+    sheet.visualMalus,
+    "À l’observation visuelle : −10 sur la note de la nuit (78).",
+  );
+  // The figures subtract on screen: 78 − 10 = 68.
+  const plain = targetScoreSheet({
+    score: { ...referenceScore, total: 78 },
+    card: { target: { designation: "M42" } },
+    locale: "fr",
+    timeZone: "UTC",
+  });
+  assert.equal(plain.total, "78");
+  assert.equal(plain.visualMalus, null);
+  // A fraction of a point is rounded as the line rounds it (78 − 12.6 → 65).
+  const fraction = targetScoreSheet({
+    score: { ...referenceScore, total: 78 },
+    visualMalus: 12.6,
+    card: { target: {} },
+    locale: "en",
+    timeZone: "UTC",
+  });
+  assert.equal(fraction.total, "65");
+  assert.match(fraction.visualMalus, /−13 from the night’s score \(78\)/);
+});
+
+// VISUAL-SUGGEST-VERDICT-03: the title of the note of a hard visual
+// suggestion is the line's mention, not the night's verdict.
+test("a hard visual suggestion is titled « Difficile sous ce ciel », the others keep their verdict", () => {
+  const base = {
+    score: { ...referenceScore, total: 78, verdict: "good" },
+    visualMalus: 10,
+    card: { target: { designation: "NGC 2175" } },
+    locale: "fr",
+    timeZone: "UTC",
+  };
+  const hard = targetScoreSheet({
+    ...base,
+    visualMode: true,
+    visualDifficult: true,
+  });
+  assert.equal(hard.verdict, "Difficile sous ce ciel");
+  assert.equal(hard.verdictHard, true);
+  // The malus line and the total stay.
+  assert.equal(hard.total, "68");
+  assert.match(hard.visualMalus, /−10/);
+  // Suitable (not difficult), photo list, and no flag: the night's verdict.
+  for (const extra of [
+    { visualMode: true, visualDifficult: false },
+    { visualMode: false, visualDifficult: true },
+    {},
+  ]) {
+    const sheet = targetScoreSheet({ ...base, ...extra });
+    assert.equal(
+      sheet.verdict,
+      "Bonne cible pour ce soir",
+      JSON.stringify(extra),
+    );
+    assert.equal(sheet.verdictHard, false);
+  }
+  // Every locale writes the line's own mention, one rule for both.
+  for (const locale of ["en", "de", "ja", "zh-Hans"]) {
+    const sheet = targetScoreSheet({
+      ...base,
+      locale,
+      visualMode: true,
+      visualDifficult: true,
+    });
+    assert.equal(
+      sheet.verdict,
+      visualVerdictMention(locale, { visual: true, visualDifficult: true }),
+      locale,
+    );
+    assert.doesNotMatch(sheet.verdict, /\{\w+\}|undefined/, locale);
   }
 });

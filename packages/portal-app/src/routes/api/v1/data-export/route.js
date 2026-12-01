@@ -13,7 +13,7 @@ const invalid = (message) =>
   v1Json({ error: { code: "invalid_request", message } }, { status: 400 });
 
 /**
- * `GET /v1/data-export?parts=plans,places,equipment,framings,journal,sky-measurements&date=AAAA-MM-JJ`
+ * `GET /v1/data-export?parts=plans,places,equipment,framings,journal,sky-measurements,galleries&date=AAAA-MM-JJ`
  * (« Exporter mes données »): the ZIP of the ticked boxes of the credential's own space — one JSON per
  * box and a README naming the format version — named `planastro-export-<date>.zip` with the browser's
  * date (the service's UTC date when absent). Free, on every composition; a device bearer or a web

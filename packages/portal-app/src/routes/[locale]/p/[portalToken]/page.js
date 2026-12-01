@@ -5,6 +5,7 @@ import {
   galleryRequest,
   privateGalleryMetadata,
 } from "../../../../lib/private-gallery-pages.server.js";
+import { enabledServiceExtension } from "../../../../lib/service-extensions.js";
 
 /**
  * `/{locale}/p/{portalToken}`: the private gallery of a space at its random
@@ -31,6 +32,21 @@ export default async function Page({ params }) {
       token={portalToken}
       view={view}
       arrival={await galleryArrival({ view, locale })}
+      // Where its owner changes this gallery: the screen of a gallery other
+      // than « Toutes mes captures » (never in the view, never to a visitor).
+      ownerGalleryId={
+        view.audience?.role === "owner" && !access.gallery?.isDefault
+          ? (access.gallery?.id ?? null)
+          : null
+      }
+      // The words of the mode a composition adds, for its owner only: a
+      // private server has two modes and passes none.
+      audienceWords={
+        view.audience?.role === "owner"
+          ? (enabledServiceExtension("gallery.audience")?.modeWords?.(locale) ??
+            null)
+          : null
+      }
     />
   );
 }

@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-corrections-v1",
+  "version": "2026-11-corrections-v4",
   "description": "Corrections of the catalogue's source records, applied to every target the catalogue imports (the OpenNGC import, every seed): the fields named in `set` replace the source's. An administrator's own edit of a field still wins. TARGET-SELECTIONS-REVIEW-01 § 2.4 and § 6.11, confirmed on the data on 03/11/2026.",
   "corrections": [
     {
@@ -11,8 +11,8 @@
     {
       "id": "openngc-ngc2244",
       "designation": "NGC 2244",
-      "set": { "typeKey": "Amas ouvert" },
-      "reason": "The open cluster at the heart of the Rosette, typed « Ciel profond »."
+      "set": { "typeKey": "Amas ouvert", "magnitude": 4.8 },
+      "reason": "The open cluster at the heart of the Rosette, typed « Ciel profond ». OpenNGC files NGC 2244 as a duplicate row with no size and no magnitude; the magnitude 4.8 is Wikidata's P1215 (referenced statement). No apparent size is held anywhere in the repository: it stays absent."
     },
     {
       "id": "openngc-ic2118",
@@ -63,6 +63,12 @@
       "reason": "The Sculptor Galaxy's visual magnitude is about 7.6; the source's 11.11 is not its integrated V magnitude."
     },
     {
+      "id": "openngc-ngc4755",
+      "designation": "NGC 4755",
+      "set": { "magnitude": 4.2 },
+      "reason": "The Jewel Box has neither a V nor a B magnitude in OpenNGC; 4.2 is Wikidata's P1215 (imported statement). OpenNGC's size (7.8′) is the MWSC survey's core radius: the import withholds it (CATALOGUE-DATA-02), the cluster has no size."
+    },
+    {
       "id": "openngc-ngc4945",
       "designation": "NGC 4945",
       "set": { "magnitude": 9.3 },
@@ -80,6 +86,18 @@
         "magnitude": 9.89
       },
       "reason": "M102 had M101's position and alias; its page describes NGC 5866, whose position (15h06m29s, +55°45′48″) it now has. It stays an entry of its own (plans name it), out of the selections; NGC 5866 is the Essential."
+    },
+    {
+      "id": "openngc-ic0349",
+      "designation": "IC 349",
+      "set": { "apparentSizeArcmin": null },
+      "reason": "Barnard's Merope Nebula, a knot of reflection nebulosity under one arcminute beside Merope. OpenNGC's MajAx of 25.70′ comes from HyperLeda (Sources « MajAx:3 »), a galaxy catalogue whose diameter here takes in the whole Merope Nebula (NGC 1435, 30′): the contour drawn on an image of the Pleiades was a disc of 0.2°. No measured size of the knot itself is held in the repository: it stays absent (20/11/2026)."
+    },
+    {
+      "id": "openngc-ngc6818",
+      "designation": "NGC 6818",
+      "set": { "apparentSizeArcmin": [0.3, 0.3] },
+      "reason": "The Little Gem planetary nebula. OpenNGC's MajAx of 0.77′ comes from HyperLeda (Sources « MajAx:3 »), a galaxy catalogue; the Strasbourg-ESO Catalogue of Galactic Planetary Nebulae (Acker et al. 1992, CDS/VizieR V/84, PN G025.8-17.9 = NGC 6818, the catalogue's own name column) gives an optical diameter of 20″, i.e. 0.3′ in tenths of an arcminute, the value the Abell planetaries already take from the same file (20/11/2026)."
     }
   ]
 }

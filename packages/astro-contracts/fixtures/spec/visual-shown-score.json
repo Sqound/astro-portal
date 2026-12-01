@@ -1,0 +1,25 @@
+{
+  "module": "visual-shown-score",
+  "package": "planner",
+  "file": "suggestion-ranking",
+  "export": "visualShownScore",
+  "cases": [
+    {
+      "id": "david-ngc-2175-difficult-78-loses-13",
+      "args": [{ "total": 78, "max": 100, "verdict": "favorable" }, 13]
+    },
+    {
+      "id": "david-ngc-2392-suitable-keeps-78",
+      "args": [{ "total": 78, "max": 100, "verdict": "favorable" }, 0]
+    },
+    {
+      "id": "reduced-criteria-out-of-90",
+      "args": [{ "total": 70.2, "max": 90 }, 12.5]
+    },
+    { "id": "never-negative", "args": [{ "total": 6, "max": 100 }, 28] },
+    { "id": "tenth-of-a-point", "args": [{ "total": 81, "max": 95 }, 6.7] },
+    { "id": "no-rated-criterion", "args": [{ "total": 0, "max": 0 }, 10] },
+    { "id": "no-score", "args": [null, 10] },
+    { "id": "malus-absent", "args": [{ "total": 64, "max": 100 }, null] }
+  ]
+}

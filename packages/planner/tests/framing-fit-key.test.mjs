@@ -15,10 +15,13 @@ const card = (framing) => ({
   framing,
 });
 
-test("an unknown fit with a known size is reported as unknown, not as a mosaic", () => {
+// The card said « Taille de l'objet inconnue » for a target whose size
+// the dialog shows (« Taille apparente 23′ »): what is missing is the
+// equipment's field, and the line says so.
+test("an unknown fit with a known size says the field is unknown, not the size, nor a mosaic", () => {
   assert.equal(
     framingFitKey(card({ fit: "unknown", size: [180, 60], occupancy: null })),
-    "plannerFramingUnknown",
+    "plannerFramingFieldUnknown",
   );
 });
 

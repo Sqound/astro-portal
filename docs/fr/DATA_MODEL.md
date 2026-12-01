@@ -324,6 +324,38 @@ Le schéma s’en tient aux UUID/textes/UTC/JSON et relations ordinaires : son A
 de dépôt pourra donc migrer vers PostgreSQL sans changer les fichiers du
 catalogue.
 
+## Captures : une capture par série de poses (migration 138)
+
+Une série de poses, ce sont les poses d’une nuit et d’une cible prises avec le
+même filtre, le même temps de pose, le même gain et le même binning ; elles
+sont empilées ensemble, jamais avec un autre temps de pose. Quand un envoi dit
+sa série (`uploadMetadata.series`), le service garde **une capture par session,
+cible et série** (`packages/portal/src/captures/capture-series.js`) :
+
+- `captures.series_json` la série (poses et temps total compris),
+  `captures.series_key` sa clé (filtre sans casse, temps de pose, gain,
+  binning), `captures.generated_title_json` le titre que le service en écrit
+  dans chaque langue (« M45 · 429 × 30 s · 3 h 34 »), à part du titre du
+  propriétaire ; `capture_variants.series_json` la série de chaque image ;
+- la capture principale d’une cible dans une session est celle que choisit le
+  propriétaire (`captures.target_main`, « Faire de cette capture la principale
+  de la cible »), sinon la série au plus long temps total, la plus ancienne à
+  égalité ;
+- `capture.count_limit` compte **une capture par session et par cible**, quel
+  que soit le nombre de séries ; une capture sans session ni cible, et l’image
+  d’un plan sur plusieurs nuits, comptent seules ;
+- les lignes d’« Intégrations » d’une capture de série sont les paliers mesurés
+  de sa série ; le total d’une cible dans le Journal reste la somme des
+  paliers de la nuit ;
+- « Séparer par série » déplace les images de chaque autre série d’une capture
+  envoyée avant dans la capture de cette série ou dans une nouvelle
+  (`captures.split_from_id`, `capture_variants.split_from_capture_id`) ;
+  « Regrouper » les ramène. Aucun fichier n’est déplacé ni supprimé.
+
+Toute capture enregistrée avant garde `NULL` et la règle d’avant : un envoi sans
+série va dans la capture principale de sa cible, la seule tant que rien n’a
+envoyé de série.
+
 ## Captures : visibilité et les deux vérifications
 
 Une capture (`captures`) est **privée** par défaut (`visibility`) : visible
@@ -357,7 +389,7 @@ capture publique quand il le veut.
 La vérification automatique tourne après chaque envoi, une fois par capture,
 sur le serveur (`packages/portal/src/captures/capture-processing.js` ; les
 captures restées sans résultat sont reprises au démarrage, chaque heure et
-quand leur propriétaire les liste). La règle en vigueur (`sky-check-3`,
+quand leur propriétaire les liste). La règle en vigueur (`sky-check-4`,
 `packages/portal/src/sky-check/rule.js`) a quatre résultats : le ciel ou un
 paysage (`sky`, publiable aussitôt), une personne (enregistrée `undetermined`
 avec la raison `person_detected`) et ni un ciel ni un paysage
@@ -390,6 +422,24 @@ montrée pour la première fois dans une galerie privée) ; seule une image
 matricielle qui n’est pas un fichier brut d’appareil peut en avoir une.
 L’original n’est jamais modifié. Supprimer une capture, ou son espace,
 supprime ses fichiers dérivés.
+
+**L’orientation d’une capture.** `captures.orientation` (`INTEGER NOT NULL
+DEFAULT 0`, migration 137) est le nombre de quarts de tour que le propriétaire
+donne à **toute** la capture, dans le sens horaire : 0 (comme prise), 90, 180
+ou 270, écrit par `PATCH /v1/manage/captures/{id}` ou `PATCH
+/v1/captures/{id}` `{ orientation }` (web et téléphone, un changement par
+appel, refusé pendant la lecture seule). C’est une consigne d’affichage :
+**l’original n’est jamais réécrit** (mêmes octets, même SHA-256, donc la
+déduplication d’Astro Sync ne change pas) et aucun fichier dérivé n’est
+réécrit non plus — la vignette et la copie partagée de l’image principale et
+de chaque variante sont tournées au moment où elles sont servies (`sharp`, le
+fichier gardé reste tel quel), les adresses de la galerie publique portent
+`o=<tour>` pour qu’aucune copie gardée d’avant le tour ne soit remontrée, et
+les visionneuses tournent les annotations du ciel de la même façon (la taille
+en pixels que donne la galerie est celle du fichier tourné). Astro Sync
+n’envoie jamais d’orientation ; une image qu’il envoie plus tard est
+affichée avec celle de la capture. Supprimer une capture la supprime avec sa
+ligne.
 
 **Les tags propres du propriétaire.** `capture_tags` garde les tags que le
 propriétaire donne à une capture dans « Mon espace » → « Captures » :

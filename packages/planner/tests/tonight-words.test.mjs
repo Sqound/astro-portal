@@ -319,3 +319,23 @@ test("the sky tiles and the list of targets say that they wait, so that the page
   assert.equal(missing.skyQuality.sqm.waiting, false);
   assert.equal(missing.skyQuality.bortle.waiting, false);
 });
+
+// VISUAL-SUGGEST-VERDICT-02: the mention of a target the
+// preview calls hard under this sky.
+test("a visual suggestion at the difficult verdict carries « Difficile sous ce ciel »", () => {
+  const [first] = overview().candidates;
+  const withFlag = (flag) => ({
+    ...overview(),
+    candidates: [{ ...first, ...(flag ? { visualDifficult: true } : {}) }],
+  });
+  assert.equal(
+    words(withFlag(true)).candidates[0].verdictMention,
+    "Difficile sous ce ciel",
+  );
+  assert.equal(words(withFlag(false)).candidates[0].verdictMention, "");
+  for (const locale of shippedLocales())
+    assert.ok(
+      words(withFlag(true), locale).candidates[0].verdictMention.length > 0,
+      locale,
+    );
+});

@@ -62,6 +62,53 @@ export function optionalDegrees(value, field, minimum, maximum) {
   return degrees;
 }
 
+/** The « Déjà faite » states a catalogue page may be filtered by. */
+const targetDoneStates = ["photo", "visual", "both", "none"];
+
+/** The most keys of one kind one read may carry. */
+const maximumTargetDoneKeys = 500;
+
+/**
+ * ALREADY-CAPTURED-FILTER-01: the « Déjà faite » filter, `null` when none is
+ * laid. `done` is `photo`, `visual`, `both` or `none`; `photoKeys` and
+ * `visualKeys` the lookup keys (identifiers or designations) of the targets
+ * the reader photographed and observed, which only the reader's device or
+ * browser knows (the captures and the history of its plans). The service
+ * resolves them to its targets: `photo` keeps the targets photographed,
+ * `visual` the ones observed, `both` the ones done both ways, `none` the
+ * ones done neither way. An unknown state is refused.
+ */
+export function targetDoneFrom(url) {
+  const done = url.searchParams.get("done") || "";
+  if (!done) return null;
+  if (!targetDoneStates.includes(done))
+    throw invalidRequest(`done must be one of ${targetDoneStates.join(", ")}.`);
+  const keys = (name) =>
+    (url.searchParams.get(name) || "")
+      .split(",")
+      .map((key) => key.trim())
+      .filter((key) => key && key.length <= 200)
+      .slice(0, maximumTargetDoneKeys);
+  return {
+    state: done,
+    photoKeys: keys("photoKeys"),
+    visualKeys: keys("visualKeys"),
+  };
+}
+
+/**
+ * SEARCH-CRITERIA-CODE-01: an optional number of the query string (`magnitudeMax`,
+ * `sizeMin`, `sizeMax`), `null` when absent or empty. A value that is not a
+ * finite number is a client mistake and is reported, as `latitude` is.
+ */
+export function optionalNumber(value, field) {
+  if (value === null || value.trim() === "") return null;
+  const number = Number(value);
+  if (!Number.isFinite(number))
+    throw invalidRequest(`${field} must be a finite number.`);
+  return number;
+}
+
 export function requestedLocale(url) {
   return isShippedLocale(url.searchParams.get("locale"))
     ? url.searchParams.get("locale")
@@ -88,6 +135,12 @@ export function targetSelectionFrom(url) {
     query: url.searchParams.get("q") || "",
     type: url.searchParams.get("type") || "",
     constellation: url.searchParams.get("constellation") || "",
+    magnitudeMax: optionalNumber(
+      url.searchParams.get("magnitudeMax"),
+      "magnitudeMax",
+    ),
+    sizeMin: optionalNumber(url.searchParams.get("sizeMin"), "sizeMin"),
+    sizeMax: optionalNumber(url.searchParams.get("sizeMax"), "sizeMax"),
     catalogue: url.searchParams.get("catalogue") || "",
     selection: url.searchParams.get("selection") || "",
     mode: requestedMode(url.searchParams.get("mode")),

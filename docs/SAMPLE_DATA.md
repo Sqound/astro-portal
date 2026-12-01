@@ -10,7 +10,7 @@ place of the shots is deliberately not the place of the shots (see
 - **Licence**: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
   (CC BY 4.0), for the records and for the images. The code of the repository is
   under AGPL-3.0; a software licence does not suit images and journals.
-- **Attribution**: « PlanAstro » (the product, never the name of a person).
+- **Attribution**: « OmnAstro » (the product, never the name of a person).
 - Tools: `scripts/sample-data/export.mjs`, `verify.mjs` and `install.mjs`
   (npm scripts `sample:export`, `sample:verify`, `sample:install`). ESM, no
   dependency beyond the repository's own.
@@ -256,7 +256,7 @@ pictures. Honestly:
 - **Values measured on the sky remain** (guiding and seeing statistics,
   temperatures, remarks on the weather). They say little more than a weather
   forecast for a region.
-- **The same instrument**: the attribution « PlanAstro » and the instrument
+- **The same instrument**: the attribution « OmnAstro » and the instrument
   name are public by choice.
 
 ## For maintainers: publishing the pack
@@ -275,7 +275,7 @@ its `url` filled in**:
   "sizeBytes": 123456789,
   "sha256": "<64 hex digits, as produced>",
   "license": { "id": "CC-BY-4.0", "name": "…", "url": "…" },
-  "attribution": "PlanAstro",
+  "attribution": "OmnAstro",
   "files": [ … ]
 }
 ```

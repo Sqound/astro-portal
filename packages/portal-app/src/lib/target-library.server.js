@@ -1,8 +1,15 @@
 import { targetDistanceOf } from "./target-distance-record.js";
+import { reducedSelectedPhotoRevision } from "portal/offline-pack/target-photo-reduction.js";
+import {
+  effectiveMagnitude,
+  visualMagnitudeFromSource,
+  visualMagnitudeOf,
+} from "astro-core/magnitude-reading.js";
 import { createHash } from "node:crypto";
 import { isShippedLocale } from "astro-contracts/locales";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { createTtlMemo } from "portal/ttl-memo.js";
 import {
   queriedObjectType,
   taxonomyLabel,
@@ -14,6 +21,11 @@ import {
 import { cataloguePlannerCoordinate } from "astro-core/planner-coordinates.js";
 import { targetLookupKey, targetLookupKeys } from "portal/target-library.js";
 import { targetCatalogueOptions } from "astro-core/target-catalogues.js";
+import {
+  normalizeTargetValues,
+  targetValuesEmpty,
+  targetValuesMatch,
+} from "astro-core/target-value-filters.js";
 import { creditedCatalogues } from "astro-core/catalogue-sources.js";
 import { caldwellReferenceFor } from "astro-core/target-catalogue-crossrefs.js";
 import {
@@ -114,6 +126,14 @@ const visualImagesManifestPath = () =>
 const visualPreviewImagesManifestPath = () =>
   join(targetLibraryDir, "visual-preview-images.json");
 const maximumPageSize = 96;
+
+/**
+ * What the `stat`s of the catalogue's source files answered, kept for half a
+ * minute (`ASTRO_PORTAL_FILE_CHECK_CACHE_MS`): every catalogue read and every
+ * offline-pack probe asks, and each `stat` of the share is a billed open.
+ * Emptied by `forgetLoadedCatalogue`.
+ */
+const sourceFilesMemo = createTtlMemo({ maxEntries: 8 });
 
 async function visualReferenceDirectoryModifiedMs() {
   try {
@@ -455,7 +475,13 @@ function knowledgeFor(target, locale, research) {
 }
 
 function imageUrl(entry, route) {
-  return entry?.file ? `${route}/${encodeURIComponent(entry.file)}` : null;
+  if (!entry?.file) return null;
+  const address = `${route}/${encodeURIComponent(entry.file)}`;
+  // A selected photograph is served as its reduced copy: the revision of the
+  // recipe in the query, so no cached original stands in for it.
+  return route === "/target-library-curated-images"
+    ? `${address}?v=${reducedSelectedPhotoRevision}`
+    : address;
 }
 
 export { targetDistanceOf };
@@ -503,6 +529,9 @@ function presentation(
   const { editorial: ignoredEditorial, ...publicTarget } = target;
   return {
     ...publicTarget,
+    // The visual magnitude, from the entry or from its imported source
+    // (CATALOGUE-MAG-V-CODE-01).
+    ...visualMagnitudeEntries(target),
     name,
     title:
       target.catalogue === "Système solaire" ||
@@ -716,21 +745,28 @@ async function statIdentity(path) {
  * dates of the image's files): a new build over the same data keeps it.
  */
 export async function catalogueFingerprint() {
-  const [files, visualReferences, staticData, repository] = await Promise.all([
-    Promise.all(
-      [
-        targetCatalogueSeedPath(),
-        libraryPath(),
-        imagesManifestPath(),
-        curatedPhotoImagesManifestPath(),
-        visualImagesManifestPath(),
-        visualPreviewImagesManifestPath(),
-      ].map(statIdentity),
-    ),
-    visualReferenceDirectoryModifiedMs(),
-    staticDataRevisionStamp(),
-    targetCatalogueRepository(),
-  ]);
+  const [[files, visualReferences], staticData, repository] = await Promise.all(
+    [
+      // The files' identities are kept for a short time (the `stat`s of a
+      // share are billed): a source replaced on the disk is seen when the
+      // memo expires. The database's own state below is read every time.
+      sourceFilesMemo.get("fingerprint", async () => [
+        await Promise.all(
+          [
+            targetCatalogueSeedPath(),
+            libraryPath(),
+            imagesManifestPath(),
+            curatedPhotoImagesManifestPath(),
+            visualImagesManifestPath(),
+            visualPreviewImagesManifestPath(),
+          ].map(statIdentity),
+        ),
+        await visualReferenceDirectoryModifiedMs(),
+      ]),
+      staticDataRevisionStamp(),
+      targetCatalogueRepository(),
+    ],
+  );
   const state = repository ? await repository.state() : null;
   const texts = repository ? await repository.textsStamp() : null;
   return JSON.stringify([
@@ -780,17 +816,18 @@ async function openngcIdentity() {
  */
 async function catalogueSource() {
   const [
-    seedIdentity,
-    libraryIdentity,
+    [seedIdentity, libraryIdentity, metadata, visualReferenceDirectoryModified],
     solarSystemDocument,
-    metadata,
-    visualReferenceDirectoryModified,
   ] = await Promise.all([
-    targetCatalogueSeedIdentity(),
-    openngcIdentity(),
+    sourceFilesMemo.get("source", () =>
+      Promise.all([
+        targetCatalogueSeedIdentity(),
+        openngcIdentity(),
+        manifestsMetadata(),
+        visualReferenceDirectoryModifiedMs(),
+      ]),
+    ),
     staticDataDocument("solar-system-targets"),
-    manifestsMetadata(),
-    visualReferenceDirectoryModifiedMs(),
   ]);
   const solarSystemTargets = Array.isArray(
     solarSystemDocument?.payload?.targets,
@@ -1055,6 +1092,7 @@ export function ensureTargetCatalogue() {
   catalogueEnsuring ??= (async () => {
     const repository = await targetCatalogueRepository();
     if (!repository) return;
+    sourceFilesMemo.forget();
     if (!(await repository.state()) && !(await repository.hasEntries()))
       await synchronizedCatalogueSources();
     synchronizedTexts(repository);
@@ -1089,6 +1127,9 @@ export function ensureTargetCatalogue() {
 export async function warmTargetCatalogue({ log = () => {} } = {}) {
   const repository = await targetCatalogueRepository();
   if (!repository) return null;
+  // The start looks at the source files as they are now, never at what a
+  // check kept a moment ago.
+  sourceFilesMemo.forget();
   const steps = [];
   const step = async (name, event, begin, work, end) => {
     if (begin) log(`${event}.start`, begin, { step: name });
@@ -1171,10 +1212,12 @@ let snapshotLoad = null;
 /** Forgets what the reads keep of the catalogue (an edit; a test seam). */
 export function forgetLoadedCatalogue() {
   loadedSnapshot = null;
+  sourceFilesMemo.forget();
 }
 
-async function loadedCatalogue() {
+async function loadedCatalogue(trace = null, syncPhase = "catalogueSync") {
   const { store, state } = await synchronizedCatalogueSources();
+  trace?.mark(syncPhase);
   const modifiedMs = `${state?.source_revision}:${state?.revision || 0}`;
   if (loadedSnapshot?.modifiedMs === modifiedMs) return loadedSnapshot;
   // Several requests arriving together after a restart share one load.
@@ -1678,7 +1721,7 @@ function evaluateFilterDimensions(target, params) {
     normalizedQuery,
     locale,
     type,
-    constellation,
+    constellations,
     catalogue,
     safeSelection,
     safeMode,
@@ -1692,7 +1735,9 @@ function evaluateFilterDimensions(target, params) {
     // stored search text).
     query: target.queryMatch ?? matchesQuery(target, normalizedQuery, locale),
     type: !type || target.typeKey === type,
-    constellation: !constellation || target.constellationKey === constellation,
+    constellation:
+      !constellations.length ||
+      constellations.includes(target.constellationKey),
     catalogue: !catalogue || Boolean(target.catalogues?.includes(catalogue)),
     // The two lists are disjoint; `mode` keeps a list's targets of that mode
     // and leaves a page without a selection whole.
@@ -1755,35 +1800,87 @@ function seasonCentre(season, hemisphere) {
   return seasonCentres.get(key);
 }
 
-async function libraryQueryPlan({
-  locale = "en",
-  query = "",
-  type = "",
-  constellation = "",
-  catalogue = "",
-  selection = "",
-  mode = "",
-  hemisphere = "",
-  season = "",
-  offset = 0,
-  limit = 48,
-  maximumLimit = maximumPageSize,
-  featured = false,
-  targetIds = null,
-  sort = "",
-  latitude = null,
-  minimumAltitude = null,
-  computeFacets = false,
-} = {}) {
-  const snapshot = await loadedCatalogue();
+/**
+ * The targets of a « Déjà faite » filter (`targetDoneFrom`): `keep`, the only
+ * targets kept, or `leave`, the targets left out; `null` without a filter.
+ */
+async function doneTargetIds(store, done) {
+  if (!done) return null;
+  const resolve = async (keys) => {
+    const lookup = [...new Set(keys.map(targetLookupKey).filter(Boolean))];
+    return lookup.length ? await store.idsWithLookupKeys(lookup) : new Set();
+  };
+  const photo = await resolve(done.photoKeys || []);
+  const visual = await resolve(done.visualKeys || []);
+  switch (done.state) {
+    case "photo":
+      return { keep: photo };
+    case "visual":
+      return { keep: visual };
+    case "both":
+      return { keep: new Set([...photo].filter((id) => visual.has(id))) };
+    case "none":
+      return { leave: new Set([...photo, ...visual]) };
+    default:
+      return null;
+  }
+}
+
+async function libraryQueryPlan(
+  {
+    locale = "en",
+    query = "",
+    type = "",
+    constellation = "",
+    magnitudeMax = null,
+    sizeMin = null,
+    sizeMax = null,
+    catalogue = "",
+    selection = "",
+    mode = "",
+    hemisphere = "",
+    season = "",
+    offset = 0,
+    limit = 48,
+    maximumLimit = maximumPageSize,
+    featured = false,
+    targetIds = null,
+    done = null,
+    sort = "",
+    latitude = null,
+    minimumAltitude = null,
+    computeFacets = false,
+  } = {},
+  trace = null,
+  // The catalogue the caller already loaded for this very request (the index
+  // keys its memo on it): the plan reads the same revision, and the database
+  // is not asked a second time.
+  loaded = null,
+) {
+  const snapshot =
+    loaded ?? (await loadedCatalogue(trace, "cataloguePlanSync"));
+  if (loaded) trace?.mark("cataloguePlanSync");
   const store = snapshot.store;
   // `type=stellar` and `type=constellation` name the two types the application
   // writes itself; a constellation is asked by its abbreviation or by any
   // name that names it (`Lyr`, `Lyre`, `Lyra`).
   type = type ? queriedObjectType(String(type)) : "";
-  constellation = constellation
-    ? (canonicalConstellationKey(constellation) ?? String(constellation).trim())
-    : "";
+  // Several constellations, « ou », arrive comma-separated (`Cyg,Lyr`);
+  // magnitude and size are the criteria every list of the application shares
+  // (SEARCH-CRITERIA-CODE-01, `astro-core/target-value-filters.js`).
+  const constellations = String(constellation || "")
+    .split(",")
+    .map((name) => canonicalConstellationKey(name) ?? String(name).trim())
+    .filter(Boolean);
+  // The constellations stay a facet dimension (`evaluateFilterDimensions`);
+  // the magnitude and the size narrow the pool as a favorites restriction does
+  // (no counter of their own).
+  const values = normalizeTargetValues({
+    magnitudeMax,
+    sizeMinArcmin: sizeMin,
+    sizeMaxArcmin: sizeMax,
+  });
+  const valuesAsked = !targetValuesEmpty(values);
   const normalizedQuery = normalizeSearch(String(query).trim(), locale);
   const curatedKeys = curatedTargetIndexByKey();
   const safeSelection = ["best", "extended"].includes(selection)
@@ -1819,6 +1916,15 @@ async function libraryQueryPlan({
   // facetable dropdowns: they narrow the pool every counter describes.
   const filter = {};
   if (requestedTargetIds) filter.ids = [...requestedTargetIds];
+  // ALREADY-CAPTURED-FILTER-01: « Déjà faite » narrows the pool as a
+  // favorites restriction does (no counter of its own). The reader's keys are
+  // resolved to the catalogue's targets by the same lookup keys a capture is
+  // matched with; « Pas encore » leaves out every target done either way.
+  const doneTargets = await doneTargetIds(store, done);
+  if (doneTargets?.keep)
+    filter.ids = filter.ids
+      ? filter.ids.filter((id) => doneTargets.keep.has(id))
+      : [...doneTargets.keep];
   if (featured && !curatedKeys.has(objectSourceLookupKey)) {
     const ids = await store.idsWithLookupKeys([...curatedKeys.keys()]);
     filter.ids = filter.ids ? filter.ids.filter((id) => ids.has(id)) : [...ids];
@@ -1843,7 +1949,9 @@ async function libraryQueryPlan({
     filter.search = { ...search, asColumn: computeFacets };
   if (!computeFacets) {
     if (type) filter.typeKey = type;
-    if (constellation) filter.constellationKey = constellation;
+    // The database narrows by one constellation; several are judged below.
+    if (constellations.length === 1)
+      filter.constellationKey = constellations[0];
     if (catalogue) filter.catalogue = catalogue;
     if (safeSelection) filter.selection = safeSelection;
     if (safeHemisphere) filter.hemisphere = safeHemisphere;
@@ -1857,6 +1965,9 @@ async function libraryQueryPlan({
   // In the catalogue's designation order (`designation_rank`): the filters
   // below keep it, and the final stable sort meets an ordered pool — targets
   // comparing equal keep the catalogue's own order, as before.
+  // A magnitude limit compares the visual magnitude: the pool carries it.
+  if (values.magnitudeMax !== null && values.magnitudeMax !== undefined)
+    filter.visualMagnitude = true;
   const candidates = await store.poolRows(filter);
   if (filter.search && !filter.search.asColumn)
     for (const target of candidates) target.queryMatch = true;
@@ -1878,6 +1989,19 @@ async function libraryQueryPlan({
         target.designationRank !== undefined ||
         targetLookupKeys(target).some((key) => curatedKeys.has(key))) &&
       (!requestedTargetIds || requestedTargetIds.has(target.id)) &&
+      (!doneTargets?.keep || doneTargets.keep.has(target.id)) &&
+      (!doneTargets?.leave || !doneTargets.leave.has(target.id)) &&
+      (!valuesAsked ||
+        targetValuesMatch(values, {
+          constellation: target.constellationKey,
+          // The magnitude the application compares: the visual one
+          // (measured, else estimated), else the catalogue's, as it is.
+          magnitude: effectiveMagnitude(
+            target,
+            visualMagnitudeFromSource(target.source, target.magnitude),
+          ),
+          sizeArcmin: target.apparentSizeArcmin,
+        })) &&
       (safeSort !== "planner" ||
         solarSystemSearched(target, normalizedQuery) ||
         plannerCandidateScore(
@@ -1890,7 +2014,7 @@ async function libraryQueryPlan({
     normalizedQuery,
     locale,
     type,
-    constellation,
+    constellations,
     catalogue,
     safeSelection,
     safeMode,
@@ -2026,7 +2150,9 @@ const answerCacheCharacters = 16 * 1024 * 1024;
 const answerCache = new Map();
 
 async function rememberedAnswer(kind, options, compute) {
-  if (options?.targetIds) return await compute();
+  // A favorites search, or one restricted to what a reader has done, belongs
+  // to one person and is never kept.
+  if (options?.targetIds || options?.done) return await compute();
   const snapshot = await loadedCatalogue();
   const key = JSON.stringify([kind, snapshot.modifiedMs, options ?? {}]);
   let json = answerCache.get(key);
@@ -2261,6 +2387,9 @@ export const targetIndexFields = [
   "planVisualOnly",
   "planExcluded",
   "modes",
+  "magnitudeBand",
+  "magnitudeV",
+  "magnitudeVKind",
 ];
 
 /** The supplements `include` can add to a page. */
@@ -2320,6 +2449,40 @@ function rounded(value, places) {
   return Math.round(numeric * factor) / factor;
 }
 
+/**
+ * The visual magnitude of a catalogue entry: its own `magnitudeV` and
+ * `magnitudeVKind` (a stored entry, `entryFromRow`), else the ones its imported
+ * `source` record carries while the magnitude is still the source's.
+ */
+function entryVisualMagnitude(target) {
+  return (
+    visualMagnitudeOf(target) ??
+    visualMagnitudeOf(
+      visualMagnitudeFromSource(target.source, target.magnitude),
+    )
+  );
+}
+
+/** The two index columns of a target's visual magnitude: a tenth, and its
+ * nature; null together when the catalogue has none. */
+function indexVisualMagnitude(target) {
+  const visual = entryVisualMagnitude(target);
+  const value = rounded(visual?.value, 1);
+  return value === null ? [null, null] : [value, visual.kind];
+}
+
+/** `magnitudeV` and `magnitudeVKind` of [target] (`integratedMagnitudeV` and
+ * `integratedMagnitudeVKind` under the prefix `integrated`), when it has
+ * them. */
+function visualMagnitudeEntries(target, prefix = "") {
+  const visual = entryVisualMagnitude(target);
+  if (!visual) return {};
+  return {
+    [prefix ? `${prefix}MagnitudeV` : "magnitudeV"]: visual.value,
+    [prefix ? `${prefix}MagnitudeVKind` : "magnitudeVKind"]: visual.kind,
+  };
+}
+
 function targetIndexRow(target, presented, typeIndex, constellationIndex) {
   const designation = presented.designation;
   const guide = presented.observingGuide || null;
@@ -2372,32 +2535,160 @@ function targetIndexRow(target, presented, typeIndex, constellationIndex) {
     // The modes of a target of a selection (1 visual, 2 photo, 3 both; a
     // target of a selection without any: 3), 0 for any other target.
     selectionModeBitsOf(effectiveSelectionModes(target)),
+    // The band of the magnitude (CATALOGUE-DATA-02): « V », or « B » when the
+    // catalogue only has OpenNGC's B magnitude; null with no magnitude.
+    optionalNumber(target.magnitude) === null
+      ? null
+      : (target.magnitudeBand ?? null),
+    // The visual magnitude and its nature (CATALOGUE-MAG-V-CODE-01):
+    // `measured` or `estimated`, both null together when the catalogue has
+    // none. A tenth, like `magnitude`.
+    ...indexVisualMagnitude(target),
   ];
 }
 
-export async function targetIndexSearch({
-  locale = "en",
-  offset = 0,
-  limit = 96,
-  include = "",
-  ...filters
-} = {}) {
-  const { snapshot, matching, safeSort, safeMode, safeOffset, safeLimit } =
-    await libraryQueryPlan({
+/**
+ * The ranked pool of the index's pages, shared. Every page of one query is cut
+ * from the same ranked pool (`libraryQueryPlan` reads and ranks all of it,
+ * some 17,000 targets, before the page is sliced), so the pages a phone asks
+ * for together (the offline pack's, all at once after a restart) and the
+ * pages the offline-pack manifest walks one after the other read the pool
+ * once instead of once each: requests arriving while it is read wait for that
+ * same read, and the ranked pool is kept `targetIndexPlanKeepMs` after it is
+ * read, then let go (a timer that keeps no process alive).
+ *
+ * Keyed by the catalogue revision the request loaded and by the query without
+ * its page; a read that fails is never kept, so the next request reads again.
+ * At most `targetIndexPlanLimit` pools are held at once. A favorites or
+ * « done » restriction belongs to one person and is never shared.
+ *
+ * One pool is kept for as long as its revision is the catalogue's: that of
+ * the offline pack's own query (`sort=designation`, no filter, any language),
+ * which every phone downloading the pack walks page by page, in every
+ * language, and which the service asks for itself once it is ready
+ * (`server/warm-target-index.js`). A phone arriving after a restart then
+ * builds its pages without reading the catalogue again.
+ */
+const targetIndexPlanKeepMs = 60_000;
+const targetIndexPlanLimit = 4;
+const targetIndexPlans = new Map();
+
+/** Lets go of every shared ranked pool (a test seam). */
+export function forgetTargetIndexPlans() {
+  for (const [key, record] of targetIndexPlans)
+    forgetTargetIndexPlan(key, record);
+  targetIndexReferencesMemo.forget();
+}
+
+function forgetTargetIndexPlan(key, record) {
+  if (targetIndexPlans.get(key) !== record) return;
+  targetIndexPlans.delete(key);
+  if (record.timer) clearTimeout(record.timer);
+}
+
+/** The reference documents a page's rows are labelled with (the types' and
+ * constellations' names, the common names), read once for the pages built
+ * together rather than read and parsed again by each (two statements fewer
+ * per page, two documents not parsed again on the one event loop): shared by
+ * the requests that ask meanwhile and kept `targetIndexPlanKeepMs`, never
+ * longer, so that an edited document is seen by the pages built after that.
+ * A read that fails is not kept. */
+const targetIndexReferencesMemo = createTtlMemo({
+  ttlMs: () => targetIndexPlanKeepMs,
+  maxEntries: 1,
+});
+
+function targetIndexReferences() {
+  return targetIndexReferencesMemo.get("references", async () => {
+    const [taxonomy, commonNames] = await Promise.all([
+      staticDataDocument("reference-taxonomy"),
+      staticDataDocument("target-common-names"),
+    ]);
+    return {
+      taxonomy: taxonomy?.payload,
+      commonNameLabels: commonNames?.payload?.labels,
+    };
+  });
+}
+
+let packPlanShape = null;
+const isPackPlan = (shape) =>
+  shape === (packPlanShape ??= targetIndexPlanKey({ sort: "designation" }));
+
+function sharedTargetIndexPlan(snapshot, shape, planOptions, trace) {
+  if (shape === null) return libraryQueryPlan(planOptions, trace, snapshot);
+  const key = `${snapshot.modifiedMs}\u0000${shape}`;
+  const held = targetIndexPlans.get(key);
+  if (held) {
+    trace?.set("plan", "shared");
+    return held.promise.then((plan) => {
+      trace?.mark("planWait");
+      return plan;
+    });
+  }
+  // A pool of an older revision is of no use to anybody any more.
+  for (const [heldKey, record] of targetIndexPlans)
+    if (!heldKey.startsWith(`${snapshot.modifiedMs}\u0000`))
+      forgetTargetIndexPlan(heldKey, record);
+  trace?.set("plan", "built");
+  const record = {
+    promise: libraryQueryPlan(planOptions, trace, snapshot),
+    kept: isPackPlan(shape),
+  };
+  targetIndexPlans.set(key, record);
+  // The oldest pool goes first; the offline pack's is let go by a new
+  // revision only.
+  for (const [heldKey, held] of targetIndexPlans) {
+    if (targetIndexPlans.size <= targetIndexPlanLimit) break;
+    if (!held.kept) forgetTargetIndexPlan(heldKey, held);
+  }
+  record.promise.then(
+    () => {
+      if (targetIndexPlans.get(key) !== record || record.kept) return;
+      record.timer = setTimeout(
+        () => forgetTargetIndexPlan(key, record),
+        targetIndexPlanKeepMs,
+      );
+      record.timer.unref?.();
+    },
+    () => forgetTargetIndexPlan(key, record),
+  );
+  return record.promise;
+}
+
+export async function targetIndexSearch(
+  { locale = "en", offset = 0, limit = 96, include = "", ...filters } = {},
+  trace = null,
+  loaded = null,
+) {
+  const snapshot =
+    loaded ?? (await loadedCatalogue(trace, "cataloguePlanSync"));
+  // The page is cut here, as `libraryQueryPlan` would clamp it: the ranked
+  // pool itself does not depend on it and is shared.
+  const referencesRead = targetIndexReferences();
+  // Awaited below; a failure of the pool's read first must not leave it
+  // unhandled.
+  referencesRead.catch(() => {});
+  const { matching, safeSort, safeMode } = await sharedTargetIndexPlan(
+    snapshot,
+    targetIndexPlanKey({ ...filters, locale, offset, limit, include }),
+    {
       ...filters,
       locale,
-      offset,
-      limit,
+      offset: 0,
+      limit: targetIndexMaximumPageSize,
       maximumLimit: targetIndexMaximumPageSize,
-    });
-  const [taxonomy, commonNames] = await Promise.all([
-    staticDataDocument("reference-taxonomy"),
-    staticDataDocument("target-common-names"),
-  ]);
-  const references = {
-    taxonomy: taxonomy?.payload,
-    commonNameLabels: commonNames?.payload?.labels,
-  };
+    },
+    trace,
+  );
+  const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+  const safeLimit = Math.max(
+    1,
+    Math.min(targetIndexMaximumPageSize, Math.floor(Number(limit) || 48)),
+  );
+  // Measurement only: the ranked pool is read; what follows builds the page.
+  trace?.mark("poolRead");
+  const references = await referencesRead;
   const page = matching.slice(safeOffset, safeOffset + safeLimit);
   // The web planner's pool is not a page: it is the highest-ranking
   // `plannerCandidateMaximum` targets *plus* every target of the two
@@ -2460,6 +2751,7 @@ export async function targetIndexSearch({
     );
   }
   const credits = catalogueCredits(snapshot);
+  trace?.mark("pageBuild");
   return {
     v: targetIndexNotation,
     // Which catalogue these rows came from. A reader walking the whole index
@@ -2496,17 +2788,143 @@ export async function targetIndexSearch({
  * `modifiedMs` is the whole catalogue's revision, so re-importing or
  * re-synchronizing the library retires every entry at once. A favorites-
  * restricted index belongs to one device and is deliberately never memoized.
- * At most `targetIndexCacheLimit` pages are kept (a 1000-row page is about
- * 0.3 MB of text).
+ * At most `targetIndexCacheLimit` pages are kept, and at most
+ * `targetIndexCacheCharacters` characters of JSON (a 1000-row page is about
+ * 0.3 M characters, so some 80 pages: four languages of the offline pack and
+ * the planners' own queries). It was 24 pages until SVC-DEMARRAGE-INSTANCES-01:
+ * the pack takes 17 or 18 per language, so a second language evicted the
+ * first and its next phone had every page built again (whole hours at a
+ * median of 2 s in production, 27–28/11/2026).
  */
-const targetIndexCacheLimit = 24;
+const targetIndexCacheLimit = 96;
+const targetIndexCacheCharacters = 24 * 1024 * 1024;
 const targetIndexCache = new Map();
+let targetIndexCachedCharacters = 0;
 
-export async function targetIndexDocument(options = {}) {
+/** Keeps [document] under [key] and evicts the least recently used pages
+ * past either bound. */
+function keepTargetIndexDocument(key, document) {
+  const previous = targetIndexCache.get(key);
+  if (previous) {
+    targetIndexCache.delete(key);
+    targetIndexCachedCharacters -= previous.json.length;
+  }
+  targetIndexCache.set(key, document);
+  targetIndexCachedCharacters += document.json.length;
+  while (
+    targetIndexCache.size > 1 &&
+    (targetIndexCache.size > targetIndexCacheLimit ||
+      targetIndexCachedCharacters > targetIndexCacheCharacters)
+  ) {
+    const [oldestKey, oldest] = targetIndexCache.entries().next().value;
+    targetIndexCache.delete(oldestKey);
+    targetIndexCachedCharacters -= oldest.json.length;
+  }
+}
+// The documents being built, by the same key: simultaneous identical
+// requests (a rollout sends every phone to the same first pages at once)
+// share one build instead of each paying for it on the one event loop.
+const targetIndexBuilds = new Map();
+
+/** The options `targetIndexSearch` answers from, spelled one way: the
+ * offline pack asks for `{ locale, limit: 1000, offset: 0 }` and a phone
+ * following its URL template asks with every query parameter spelled out
+ * (`"1000"` for `1000`, `""` and `null` for absent, `sort=designation`),
+ * which is the same page and has to be the same entry. Any option this does
+ * not know keeps its own spelling, so two queries are only ever merged when
+ * they are the same query. */
+const targetIndexOptionDefaults = {
+  locale: "en",
+  query: "",
+  type: "",
+  constellation: "",
+  catalogue: "",
+  selection: "",
+  mode: "",
+  hemisphere: "",
+  season: "",
+};
+const targetIndexNumberOptions = [
+  "magnitudeMax",
+  "sizeMin",
+  "sizeMax",
+  "latitude",
+  "minimumAltitude",
+];
+const targetIndexKnownOptions = new Set([
+  ...Object.keys(targetIndexOptionDefaults),
+  ...targetIndexNumberOptions,
+  "offset",
+  "limit",
+  "include",
+  "sort",
+  "featured",
+  "targetIds",
+]);
+
+function targetIndexOptionsKey(options) {
+  return JSON.stringify(spelledTargetIndexOptions(options) ?? options);
+}
+
+/**
+ * What the ranked pool of a query depends on (`sharedTargetIndexPlan`): the
+ * query spelled as `targetIndexOptionsKey` spells it, without its page. The
+ * language only matters to a typed search. Null when the pool is not to be
+ * shared: a favorites or « done » restriction, or an option this does not
+ * know.
+ */
+function targetIndexPlanKey(options) {
+  if (options.targetIds || options.done) return null;
+  const spelled = spelledTargetIndexOptions(options);
+  if (spelled === null) return null;
+  const {
+    offset: ignoredOffset,
+    limit: ignoredLimit,
+    include: ignoredInclude,
+    ...plan
+  } = spelled;
+  if (!plan.query.trim()) plan.locale = "";
+  return JSON.stringify(plan);
+}
+
+function spelledTargetIndexOptions(options) {
+  if (Object.keys(options).some((name) => !targetIndexKnownOptions.has(name)))
+    return null;
+  const spelled = {};
+  for (const [name, fallback] of Object.entries(targetIndexOptionDefaults))
+    spelled[name] =
+      options[name] === undefined || options[name] === null
+        ? fallback
+        : String(options[name]);
+  for (const name of targetIndexNumberOptions)
+    spelled[name] = optionalNumber(options[name]);
+  // The page, as `libraryQueryPlan` clamps it.
+  spelled.offset = Math.max(0, Math.floor(Number(options.offset) || 0));
+  spelled.limit = Math.max(
+    1,
+    Math.min(
+      targetIndexMaximumPageSize,
+      Math.floor(Number(options.limit) || 96),
+    ),
+  );
+  spelled.include = options.include === "extended" ? "extended" : "";
+  spelled.sort = targetLibrarySortOrders.includes(options.sort)
+    ? options.sort
+    : "designation";
+  spelled.featured = Boolean(options.featured);
+  return spelled;
+}
+
+/**
+ * [trace] (`slow-route-log.server.js`) only measures: it is never part of the
+ * cache key and changes nothing about the answer.
+ */
+export async function targetIndexDocument(options = {}, trace = null) {
   const memoizable = !options.targetIds;
-  const snapshot = await loadedCatalogue();
+  const snapshot = await loadedCatalogue(trace);
+  trace?.mark("catalogueAssemble");
   const key = memoizable
-    ? JSON.stringify([snapshot.modifiedMs, options])
+    ? `${snapshot.modifiedMs}\u0000${targetIndexOptionsKey(options)}`
     : null;
   if (key !== null && targetIndexCache.has(key)) {
     const hit = targetIndexCache.get(key);
@@ -2514,19 +2932,33 @@ export async function targetIndexDocument(options = {}) {
     // insertion order, which is what the eviction below reads.
     targetIndexCache.delete(key);
     targetIndexCache.set(key, hit);
+    trace?.set("cache", "hit");
     return hit;
   }
-  const json = JSON.stringify(await targetIndexSearch(options));
-  const document = {
-    json,
-    etag: `"${createHash("sha256").update(json).digest("base64url").slice(0, 27)}"`,
-  };
-  if (key !== null) {
-    targetIndexCache.set(key, document);
-    while (targetIndexCache.size > targetIndexCacheLimit)
-      targetIndexCache.delete(targetIndexCache.keys().next().value);
+  if (key !== null && targetIndexBuilds.has(key)) {
+    trace?.set("cache", "coalesced");
+    const shared = await targetIndexBuilds.get(key);
+    trace?.mark("buildWait");
+    return shared;
   }
-  return document;
+  trace?.set("cache", key === null ? "uncached" : "miss");
+  const building = (async () => {
+    const page = await targetIndexSearch(options, trace, snapshot);
+    const json = JSON.stringify(page);
+    const etag = `"${createHash("sha256").update(json).digest("base64url").slice(0, 27)}"`;
+    trace?.mark("serialize");
+    return { json, etag };
+  })();
+  if (key === null) return building;
+  targetIndexBuilds.set(key, building);
+  try {
+    const document = await building;
+    keepTargetIndexDocument(key, document);
+    return document;
+  } finally {
+    // A build that failed is not kept either: the next request builds again.
+    if (targetIndexBuilds.get(key) === building) targetIndexBuilds.delete(key);
+  }
 }
 
 const plannerCandidateMaximum = 720;
@@ -2600,6 +3032,10 @@ function plannerCandidatePresentation(target, presented) {
     constellation: presented.constellation,
     apparentSizeLabel: presented.apparentSizeLabel,
     magnitude: presented.magnitude,
+    ...(presented.magnitudeBand
+      ? { magnitudeBand: presented.magnitudeBand }
+      : {}),
+    ...visualMagnitudeEntries(presented),
     distanceLy: presented.distance?.lightYears ?? null,
     distanceSource: presented.distance?.source ?? null,
     photoThumbnailUrl: presented.photoThumbnailUrl,
@@ -2627,6 +3063,10 @@ function plannerCandidatePresentation(target, presented) {
     coordinateOrigin: "catalogue-hours",
     apparentSizeArcmin: target.apparentSizeArcmin,
     integratedMagnitude: target.magnitude,
+    ...(target.magnitudeBand
+      ? { integratedMagnitudeBand: target.magnitudeBand }
+      : {}),
+    ...visualMagnitudeEntries(target, "integrated"),
     distanceLy: presented.distance?.lightYears ?? null,
     distanceSource: presented.distance?.source ?? null,
     skyTarget: {
@@ -3065,6 +3505,10 @@ function skyListItem(presented) {
     catalogue: presented.catalogue,
     constellationKey: presented.constellationKey,
     magnitude: presented.magnitude ?? null,
+    ...(presented.magnitudeBand
+      ? { magnitudeBand: presented.magnitudeBand }
+      : {}),
+    ...visualMagnitudeEntries(presented),
     coordinate: presented.coordinate ?? null,
     isBest: presented.isBest,
     isExtended: presented.isExtended,

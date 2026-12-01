@@ -1,8 +1,27 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  magnitudeReading,
+  magnitudeValueKey,
+} from "astro-core/magnitude-reading.js";
 import { message } from "portal/i18n.js";
+import { TargetTile } from "portal/components/ObjectPictogram.js";
 import { MissingObjectLink } from "../missing-object-slot.js";
+import { hipsPreviewUrl } from "../recommendations.js";
+import {
+  framingSearchCurve,
+  framingSearchNowPoint,
+  framingSearchPosition,
+} from "../framing-search-curve.js";
+import { AvailabilityGraph } from "./AvailabilityGraph.js";
 import {
   decodeTargetIndex,
   formatFramingSearchMagnitude,
@@ -32,53 +51,219 @@ function Highlighted({ text, query, locale }) {
   );
 }
 
-function ResultRow({ entry, locale, onChoose, query }) {
+const useBeforePaint =
+  typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+// Two pieces of a line that are written « first · second »: when the second
+// does not fit beside the first it goes whole to the next line (`wrap`, the
+// name after the designation) or is left out (`!wrap`, the constellation after
+// the type), and the separator goes with it -- a line never ends on « · ».
+function PairLine({ first, second, wrap, className }) {
+  const rootRef = useRef(null);
+  const firstRef = useRef(null);
+  const secondRef = useRef(null);
+  const [apart, setApart] = useState(false);
+  useBeforePaint(() => {
+    const root = rootRef.current;
+    if (!root || !secondRef.current) return undefined;
+    const measure = () => {
+      // The separator is counted in while it is shown; the test is made with
+      // it shown, so that a pair is not judged to fit for want of it.
+      root.removeAttribute("data-apart");
+      const a = firstRef.current;
+      const b = secondRef.current;
+      const next = Boolean(a && b && b.offsetTop > a.offsetTop + 2);
+      if (next) root.setAttribute("data-apart", "true");
+      setApart(next);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [wrap]);
+  return (
+    <span
+      className={`planner-framing-search-pair ${className}`}
+      data-apart={apart ? "true" : undefined}
+      data-wrap={wrap ? "true" : "false"}
+      ref={rootRef}
+    >
+      <span className="planner-framing-search-first" ref={firstRef}>
+        {first}
+        {second && (
+          <span className="planner-framing-search-separator">{" ·"}</span>
+        )}
+      </span>
+      {second && (
+        <span className="planner-framing-search-second" ref={secondRef}>
+          {second}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// « 19° · au sud » (its two halves on two lines when the column is narrow),
+// « sous l'horizon », « max 52° »: the words of the app's rich search card,
+// read from the same strings.
+function positionWords(locale, position) {
+  if (!position) return null;
+  if (position.kind === "below")
+    return [message(locale, "plannerFramingSearchBelowHorizon")];
+  if (position.kind === "max")
+    return [
+      message(locale, "plannerFramingSearchMaxAltitude").replace(
+        "{altitude}",
+        String(position.altitude),
+      ),
+    ];
+  const pattern = message(locale, "plannerFramingSearchHeightSide");
+  const side = message(locale, `plannerFramingSearchSide${position.side}`);
+  return pattern
+    .split(" · ")
+    .map((part) =>
+      part
+        .replace("{altitude}", String(position.altitude))
+        .replace("{side}", side),
+    );
+}
+
+// The photo a row's tile shows: the catalogue's own thumbnail, else a survey
+// cutout of the field. A Solar System body has neither a catalogue photo nor
+// a field to cut (its place moves): its tile is the figure of its type (the
+// Moon, a planet), what the web shows for them everywhere else.
+function resultPreviewUrl(row, target) {
+  if (row.photoUrl) return row.photoUrl;
+  if (target.ephemeris) return null;
+  return hipsPreviewUrl({ target });
+}
+
+// One result: its tile, its name and common name, « type · constellation »,
+// the magnitude and size, and the target's night of altitude in filigree
+// behind all of it with a dot where the present falls. The row is one button
+// named by its words; the curve and the dot are decoration.
+export function FramingSearchResultRow({
+  entry,
+  locale,
+  onChoose,
+  query,
+  curve = null,
+  nowMs = null,
+}) {
   const { row, target } = entry;
   const kind = [row.typeLabel, row.constellationLabel].filter(Boolean);
   const size = formatFramingSearchSize(row.sizeArcmin, locale);
-  const magnitude = formatFramingSearchMagnitude(row.magnitude, locale);
+  // A result row is short of room: an estimated visual magnitude is written
+  // « V ≈ 12,6 » there (`short`), the full wording being on the target's page.
+  const reading = magnitudeReading(row);
+  const magnitude = formatFramingSearchMagnitude(reading?.value, locale);
   const details = [
     magnitude
-      ? message(locale, "plannerFramingSearchMagnitude").replace(
-          "{value}",
-          magnitude,
-        )
+      ? message(
+          locale,
+          magnitudeValueKey(reading, "plannerFramingSearchMagnitude", {
+            short: true,
+          }),
+        ).replace("{value}", magnitude)
       : "",
     size,
   ].filter(Boolean);
+  const now = framingSearchNowPoint(curve, nowMs);
+  const words = positionWords(locale, framingSearchPosition(curve, nowMs));
   return (
     <li>
       <button
         className="planner-framing-search-result"
+        data-has-curve={curve ? "true" : "false"}
+        data-has-position={words ? "true" : "false"}
         type="button"
         onClick={() => onChoose(target)}
       >
-        <strong>
-          <Highlighted locale={locale} query={query} text={row.designation} />
-          {row.name && (
-            <>
-              {" · "}
-              <Highlighted locale={locale} query={query} text={row.name} />
-            </>
-          )}
-        </strong>
-        {kind.length > 0 && (
-          <span>
-            {kind.map((part, index) => (
-              <span key={part}>
-                {index > 0 && " · "}
-                <Highlighted locale={locale} query={query} text={part} />
+        {curve && (
+          <>
+            <AvailabilityGraph card={curve} />
+            {now && (
+              <span
+                className="planner-framing-search-now-layer"
+                aria-hidden="true"
+              >
+                <span
+                  className="tonight-tile-now"
+                  data-testid="framing-search-now"
+                  style={{ left: `${now.left}%`, top: `${now.top}%` }}
+                />
               </span>
+            )}
+          </>
+        )}
+        <TargetTile
+          className="planner-framing-search-tile"
+          locale={locale}
+          previewUrl={resultPreviewUrl(row, target)}
+          target={target}
+        />
+        <span className="planner-framing-search-text">
+          <strong>
+            <PairLine
+              className="planner-framing-search-title"
+              first={
+                <Highlighted
+                  locale={locale}
+                  query={query}
+                  text={row.designation}
+                />
+              }
+              second={
+                row.name ? (
+                  <Highlighted locale={locale} query={query} text={row.name} />
+                ) : null
+              }
+              wrap
+            />
+          </strong>
+          {kind.length > 0 && (
+            <span>
+              <PairLine
+                className="planner-framing-search-kind"
+                first={
+                  <Highlighted locale={locale} query={query} text={kind[0]} />
+                }
+                second={
+                  kind[1] ? (
+                    <Highlighted locale={locale} query={query} text={kind[1]} />
+                  ) : null
+                }
+                wrap={false}
+              />
+            </span>
+          )}
+          {details.length > 0 && <small>{details.join(" · ")}</small>}
+        </span>
+        {words && (
+          <span
+            className="planner-framing-search-position"
+            data-testid="framing-search-position"
+          >
+            {words.map((part, index) => (
+              <span key={index}>{part}</span>
             ))}
           </span>
         )}
-        {details.length > 0 && <small>{details.join(" · ")}</small>}
       </button>
     </li>
   );
 }
 
-export function FramingTargetSearchPanel({ locale, onChoose, onClose }) {
+export function FramingTargetSearchPanel({
+  locale,
+  onChoose,
+  onClose,
+  location = null,
+  night = null,
+  minAltitude = 30,
+  now = null,
+}) {
   const titleId = useId();
   const inputId = useId();
   const panelRef = useRef(null);
@@ -157,6 +342,29 @@ export function FramingTargetSearchPanel({ locale, onChoose, onClose }) {
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
+
+  // The instant of the dot: the page's own when it gives one (tests, captures),
+  // else the present at the moment an answer arrives.
+  const nowMs = useMemo(
+    () => (Number.isFinite(now) ? now : Date.now()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [answer, now],
+  );
+  const curves = useMemo(
+    () =>
+      new Map(
+        answer.results.map((entry) => [
+          entry.target.id,
+          framingSearchCurve({
+            target: entry.target,
+            location,
+            night,
+            minAltitude,
+          }),
+        ]),
+      ),
+    [answer.results, location, night, minAltitude],
+  );
 
   const trimmed = query.trim();
   const current = answer.status === "ready" && answer.query === trimmed;
@@ -289,10 +497,12 @@ export function FramingTargetSearchPanel({ locale, onChoose, onClose }) {
           ref={listRef}
         >
           {answer.results.map((entry) => (
-            <ResultRow
+            <FramingSearchResultRow
+              curve={curves.get(entry.target.id) ?? null}
               entry={entry}
               key={entry.target.id}
               locale={locale}
+              nowMs={nowMs}
               onChoose={onChoose}
               query={framingSearchQueryText(answer.query)}
             />

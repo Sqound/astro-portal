@@ -1,12 +1,18 @@
 import { createHash } from "node:crypto";
+import { inOneTransaction } from "portal/persistence/ambient-transaction.js";
+import { databaseDriver } from "portal/persistence/database.js";
+import { writeImportedNight } from "portal/persistence/imported-night.js";
+import { planEffectiveState } from "portal/planner/plan-main-filter.js";
 import { requireDebriefService } from "./debrief-service.js";
-import { requireSessionReworkService } from "./journal-service.js";
+import {
+  requireJournalService,
+  requireSessionReworkService,
+} from "./journal-service.js";
 import { requireObservationSessionService } from "./observation-session-service.js";
 import { requirePlaceResourceService } from "./place-resource-service.js";
 import { requirePlanResourceService } from "./plan-resource-service.js";
 import { requireProjectNightService } from "./project-night-service.js";
 import { requireProjectResourceService } from "./project-resource-service.js";
-import { sessionDetailBody } from "./session-detail.js";
 
 // "Session" here is always an OBSERVATION session; see the naming note at the
 // top of packages/portal/src/persistence/observation-session-repository.js.
@@ -43,10 +49,30 @@ import { sessionDetailBody } from "./session-detail.js";
  * that cannot be read is refused whole (`400 invalid_request`, nothing
  * written).
  *
- * « Un plan par nuit » (a space without `planner.multiple`): a night whose
- * date already holds a plan receives no new plan (`one_plan_per_night`); a
- * reused or replaced plan stays the one plan of its night.
+ * One plan at a time for a night (a space without `planner.multiple`): a
+ * night whose date holds a plan still planned or running receives no new
+ * plan (`one_plan_per_night`); a reused or replaced plan stays the plan of
+ * its night. A plan that is over -- executed, partial, abandoned, archived,
+ * deleted, or closed on a device (`closedAs`) -- does not hold its date.
+ *
+ * **Two ways of importing** (`ASTRO_PORTAL_SESSION_BULK_PATH`): `legacy`,
+ * the default, makes each gesture in its own transaction, as above.
+ * `grouped` writes each night with no session in ONE transaction, « la nuit
+ * entière ou rien », and a night that nothing holds yet in a dozen
+ * statements instead of about ninety (`writeImportedNight`, the same rows;
+ * any refusal there and the night is written by the gestures, in its one
+ * transaction). Both leave the same rows; their answers differ in one case
+ * only: a night refused in the middle (the database, a rework refused)
+ * leaves nothing under `grouped`, where `legacy` keeps its plan, its session
+ * and its debriefing, so that its second sending answers `replayed: false`
+ * (`legacy`: `true`), and so does the call's own `replayed`
+ * (`tests/api-v1-sessions-bulk-paths.test.mjs`).
  */
+
+// The states of a plan that hold its night: the resource spelling of
+// `planStatusCountsTowardNight` (`active` without a closure; a closure read
+// by `planEffectiveState`).
+const nightTakingStates = new Set(["active"]);
 
 const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 const UUID_PATTERN =
@@ -355,6 +381,73 @@ function reworkTargetOf(target, state) {
   };
 }
 
+/**
+ * The first rework of a night's session: the targets the session holds (as
+ * the Journal reads them) with the frames' times and figures, a target the
+ * frames did not take `removed`, the frames' other targets `added`.
+ */
+function reworkBodyOf(night, heldTargets) {
+  const byId = new Map(night.targets.map((t) => [t.targetId, t]));
+  const held = heldTargets.map((target) =>
+    byId.has(target.targetId)
+      ? reworkTargetOf(byId.get(target.targetId), target.state)
+      : // A target of a reused plan the frames did not take.
+        { targetId: target.targetId, state: "removed" },
+  );
+  const heldIds = new Set(held.map((t) => t.targetId));
+  const added = night.targets
+    .filter((t) => !heldIds.has(t.targetId))
+    .map((t) => reworkTargetOf(t, "added"));
+  return { targets: [...held, ...added] };
+}
+
+/**
+ * What the grouped way of importing reads once for the call, before any
+ * night: which of the call's new nights something already holds (a plan at
+ * its derived id in any space, a plan of the space with its client id, a
+ * session of its derived execution, a version of its plan) and the
+ * catalogue designations of every target of the call (`designations`, the
+ * keys the space knows). One statement.
+ */
+async function heldForCall(driver, { tenantId, candidates, targetIds }) {
+  const held = { plans: new Set(), clients: new Set(), sessions: new Set() };
+  const designations = new Map();
+  if (!candidates.length) return { held, designations };
+  const list = (values) => values.map(() => "?").join(", ");
+  const planIds = candidates.map((c) => c.planId);
+  const clientIds = candidates.map((c) => `astro-sync-${c.planId}`);
+  const sessionKeys = candidates.map((c) => c.clientSessionId);
+  const parts = [
+    `SELECT 'plan' AS kind, id AS value, NULL AS label FROM plans WHERE id IN (${list(planIds)})`,
+    `SELECT 'client' AS kind, client_id AS value, NULL AS label FROM plans WHERE tenant_id = ? AND client_id IN (${list(clientIds)})`,
+    `SELECT 'session' AS kind, client_session_id AS value, NULL AS label FROM observation_sessions WHERE tenant_id = ? AND client_session_id IN (${list(sessionKeys)})`,
+    `SELECT 'plan' AS kind, plan_id AS value, NULL AS label FROM plan_versions WHERE tenant_id = ? AND plan_id IN (${list(planIds)})`,
+  ];
+  const params = [
+    ...planIds,
+    tenantId,
+    ...clientIds,
+    tenantId,
+    ...sessionKeys,
+    tenantId,
+    ...planIds,
+  ];
+  if (targetIds.length) {
+    parts.push(
+      `SELECT 'target' AS kind, id AS value, designation AS label FROM target_catalogue_entries WHERE id IN (${list(targetIds)}) AND (space_id IS NULL OR space_id = ?)`,
+    );
+    params.push(...targetIds, tenantId);
+  }
+  for (const row of (await driver.query(parts.join(" UNION ALL "), params))
+    .rows) {
+    if (row.kind === "plan") held.plans.add(row.value);
+    else if (row.kind === "client") held.clients.add(row.value);
+    else if (row.kind === "session") held.sessions.add(row.value);
+    else designations.set(row.value, row.label);
+  }
+  return { held, designations };
+}
+
 export async function createSessionsInBulk({
   tenantId,
   userId,
@@ -438,6 +531,10 @@ export async function createSessionsInBulk({
       for (const plan of (await plans.list({ tenantId })).plans ?? []) {
         // The internal plan of a guided evening is no plan of the night.
         if (plan.payload?.guidedEvening === true) continue;
+        // NIGHT-SEQ-1: only a plan still planned or running holds its
+        // night (`planStatusCountsTowardNight`); one that is over leaves it
+        // free, as for every other way of making a plan.
+        if (!nightTakingStates.has(planEffectiveState(plan))) continue;
         const day = String(plan.payload?.date ?? "").slice(0, 10);
         if (!datesTaken.has(day)) datesTaken.set(day, new Set());
         datesTaken.get(day).add(plan.id);
@@ -446,8 +543,35 @@ export async function createSessionsInBulk({
     return [...(datesTaken.get(date) ?? [])].some((id) => id !== exceptPlanId);
   }
 
+  // The nights a plan just written takes; a night written in one
+  // transaction gives them back when it rolls back (`nightUndo`).
+  let nightUndo = null;
+  function takeDate(date, planId) {
+    if (!datesTaken) return;
+    if (!datesTaken.has(date)) datesTaken.set(date, new Set());
+    const taken = datesTaken.get(date);
+    if (taken.has(planId)) return;
+    taken.add(planId);
+    nightUndo?.push(() => taken.delete(planId));
+  }
+
+  // What a rework is built on: the session (its rework revision, its plan)
+  // and its targets as the Journal reads them. These are the two readings
+  // `GET /v1/sessions/{id}` makes for them (`sessionDetailBody`), without
+  // the rest of that answer (the plan's projection, the debriefing's
+  // summary, the structured night), which no rework reads and which cost
+  // each night two thirds of the statements of its detail.
+  const journal = await requireJournalService();
   async function detailOf(sessionId) {
-    return await sessionDetailBody({ tenantId, userId, sessionId });
+    const { session } = await sessions.get({ tenantId, sessionId });
+    let targets = [];
+    try {
+      targets = (await journal.targets({ tenantId, sessionId })) ?? [];
+    } catch {
+      // As in the detail: a session's reading never fails over its targets.
+      targets = [];
+    }
+    return { session, targets };
   }
 
   // 2. A night with no session: its plan, its session, its debriefing, its
@@ -486,11 +610,7 @@ export async function createSessionsInBulk({
           originDeviceId: deviceId,
           ...origin,
         });
-        if (datesTaken) {
-          if (!datesTaken.has(night.eveningDate))
-            datesTaken.set(night.eveningDate, new Set());
-          datesTaken.get(night.eveningDate).add(planId);
-        }
+        takeDate(night.eveningDate, planId);
       }
     } else {
       planId = night.plan.planId;
@@ -569,27 +689,15 @@ export async function createSessionsInBulk({
       ...origin,
     });
     const detail = await detailOf(sessionId);
-    if (Number(detail.session?.reworkRevision ?? 0) === 0) {
-      const byId = new Map(night.targets.map((t) => [t.targetId, t]));
-      const held = (detail.targets ?? []).map((target) =>
-        byId.has(target.targetId)
-          ? reworkTargetOf(byId.get(target.targetId), target.state)
-          : // A target of a reused plan the frames did not take.
-            { targetId: target.targetId, state: "removed" },
-      );
-      const heldIds = new Set(held.map((t) => t.targetId));
-      const added = night.targets
-        .filter((t) => !heldIds.has(t.targetId))
-        .map((t) => reworkTargetOf(t, "added"));
+    if (Number(detail.session?.reworkRevision ?? 0) === 0)
       await rework.rework({
         tenantId,
         userId,
         sessionId,
         ifMatch: '"0"',
-        body: { targets: [...held, ...added] },
+        body: reworkBodyOf(night, detail.targets ?? []),
         ...origin,
       });
-    }
     return {
       action: "created",
       planAction,
@@ -633,6 +741,155 @@ export async function createSessionsInBulk({
     };
   }
 
+  // The grouped way of importing (`ASTRO_PORTAL_SESSION_BULK_PATH=grouped`):
+  // each night with no session is written in ONE transaction, « la nuit
+  // entière ou rien ». A night refused in the middle (its rework, the
+  // database) leaves nothing, where the way in use leaves its plan, its
+  // session and its debriefing: sent again, it is then created whole and
+  // answers `replayed: false` (the way in use answers `true`). The state
+  // after the second sending is the same. What a write announces runs once
+  // its night has committed; the calibration refresher once for the call.
+  const grouped = process.env.ASTRO_PORTAL_SESSION_BULK_PATH === "grouped";
+  const driver = grouped ? databaseDriver() : null;
+  const afterCall = new Map();
+  async function importNightWhole(night) {
+    const undo = [];
+    nightUndo = undo;
+    try {
+      return await inOneTransaction(driver, () => importNight(night), {
+        afterCommit: (key, job) => afterCall.set(key, job),
+      });
+    } catch (error) {
+      for (const giveBack of undo.reverse()) giveBack();
+      throw error;
+    } finally {
+      nightUndo = null;
+    }
+  }
+
+  // The nights nothing holds yet are written in a few statements
+  // (`writeImportedNight`, the same rows as the gestures); a night that
+  // refuses there for any reason is rolled back and written gesture by
+  // gesture, in its one transaction, which gives the answer it always gave.
+  let grouping = null;
+  if (grouped) {
+    const candidates = request.sessions
+      .filter((night) => !night.sessionId && night.plan.action === "create")
+      .map((night) => ({
+        ref: night.ref,
+        planId: derivedUuid(...derived("plan", night.ref)),
+        clientSessionId: derivedUlid(...derived("session", night.ref)),
+      }));
+    const targetIds = [
+      ...new Set(
+        request.sessions.flatMap((night) =>
+          night.targets.map((target) => target.targetId),
+        ),
+      ),
+    ];
+    // A reading that fails leaves every night to the gestures.
+    if (candidates.length)
+      try {
+        const { held, designations } = await heldForCall(driver, {
+          tenantId,
+          candidates,
+          targetIds,
+        });
+        grouping = {
+          free: new Set(
+            candidates
+              .filter(
+                (c) =>
+                  !held.plans.has(c.planId) &&
+                  !held.clients.has(`astro-sync-${c.planId}`) &&
+                  !held.sessions.has(c.clientSessionId),
+              )
+              .map((c) => c.ref),
+          ),
+          asked: new Set(targetIds),
+          labels: designations,
+          known: new Set(designations.keys()),
+          rights: await plans.writeRightsFor(userId),
+          caughtUp: false,
+        };
+      } catch {
+        grouping = null;
+      }
+  }
+
+  // A night nothing holds: its plan, its session, its debriefing and its
+  // rework in one transaction of a few statements. `null` when the night
+  // is not one (it is then written gesture by gesture).
+  async function importNightGrouped(night) {
+    if (!grouping?.free.has(night.ref)) return null;
+    const planId = derivedUuid(...derived("plan", night.ref));
+    // What the gestures decide before writing anything, in their order.
+    const location = await locationOf(night.place);
+    if (!severalPlansPerNight && (await dateTaken(night.eveningDate, null)))
+      return null;
+    const undo = [];
+    nightUndo = undo;
+    try {
+      const catchUp = grouping.caughtUp
+        ? null
+        : () => plans.catchUpNightBounds({ tenantId });
+      const { sessionId } = await inOneTransaction(
+        driver,
+        async (transaction) => {
+          const written = await writeImportedNight(transaction, {
+            tenantId,
+            userId,
+            planId,
+            payload: planPayload({
+              clientId: `astro-sync-${planId}`,
+              session: night,
+              location,
+              marker: { importId, ref: night.ref },
+              name: night.plan.name,
+            }),
+            rights: grouping.rights,
+            clientSessionId: derivedUlid(...derived("session", night.ref)),
+            startedAt: night.startedAt,
+            finishedAt: night.finishedAt,
+            labels: grouping.labels,
+            asked: grouping.asked,
+            known: grouping.known,
+            decisionBody: {
+              outcome: "executed",
+              baseVersion: "current",
+              session: {
+                startedAt: night.startedAt,
+                finishedAt: night.finishedAt,
+              },
+            },
+            reworkBodyOf: (targets) => reworkBodyOf(night, targets),
+            catchUp,
+            originDeviceId: deviceId,
+            originClientInstanceId,
+          });
+          takeDate(night.eveningDate, planId);
+          return written;
+        },
+        { afterCommit: (key, job) => afterCall.set(key, job) },
+      );
+      if (catchUp) grouping.caughtUp = true;
+      return {
+        action: "created",
+        planAction: "created",
+        planId,
+        sessionId,
+        addedTargets: [],
+        replayed: false,
+      };
+    } catch {
+      // Rolled back: the gestures write the night and say why.
+      for (const giveBack of undo.reverse()) giveBack();
+      return null;
+    } finally {
+      nightUndo = null;
+    }
+  }
+
   const sessionResults = [];
   const sessionIdOfRef = new Map();
   const nightOfRef = new Map();
@@ -641,7 +898,10 @@ export async function createSessionsInBulk({
     try {
       const result = night.sessionId
         ? await updateNight(night)
-        : await importNight(night);
+        : grouped
+          ? ((await importNightGrouped(night)) ??
+            (await importNightWhole(night)))
+          : await importNight(night);
       if (result.sessionId) sessionIdOfRef.set(night.ref, result.sessionId);
       sessionResults.push({
         ref: night.ref,
@@ -770,6 +1030,8 @@ export async function createSessionsInBulk({
       skipped(refusalOf(error));
     }
   }
+
+  for (const job of afterCall.values()) await job();
 
   const all = [...sessionResults, ...multiResults];
   return {

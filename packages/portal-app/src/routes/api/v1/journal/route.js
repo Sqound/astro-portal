@@ -5,11 +5,12 @@ import {
   requireJournalService,
 } from "../../../../lib/v1/journal-service.js";
 import { capabilitiesOfAccess } from "../../../../lib/v1/access-capabilities.js";
-import { v1Json } from "../../../../lib/v1/response.js";
+import { v1Error, v1Json } from "../../../../lib/v1/response.js";
 import { validatedJournalQuery } from "portal/api/journal.js";
+import { withDigests } from "../../../../lib/v1/journal-digest.js";
 
 /**
- * GET /v1/journal?year=&instrument=&season=&outcome=&multiNightOnly=&cursor=&limit=
+ * GET /v1/journal?year=&instrument=&season=&outcome=&multiNightOnly=&cursor=&limit=&include=
  * — the Journal (`journal.schema.json`): the sessions of the
  * space, the most recent night first, by cursor, with the groups of the finished
  * multi-night plans, the years and instruments of the filters and the figures of
@@ -31,13 +32,29 @@ export async function GET(request) {
   try {
     const url = new URL(request.url);
     const service = await requireJournalService();
+    // Additive: `include=digest` adds what each night lived to its line; it is
+    // not a filter of the Journal and leaves the query it validates.
+    const query = new URLSearchParams(url.searchParams);
+    const include = query
+      .getAll("include")
+      .flatMap((value) => value.split(",").map((part) => part.trim()))
+      .filter(Boolean);
+    query.delete("include");
+    if (include.some((part) => part !== "digest"))
+      return v1Error(null, {
+        code: "invalid_request",
+        message: "include accepts only digest.",
+        status: 400,
+      });
     // Validate the query before reading the catalogue.
-    validatedJournalQuery(url.searchParams);
-    const body = await service.read({
+    validatedJournalQuery(query);
+    let body = await service.read({
       tenantId: access.tenantId,
-      query: url.searchParams,
+      query,
       catalogueNights: await catalogueNightsOfPrivateServer(),
     });
+    if (include.includes("digest"))
+      body = await withDigests(access.tenantId, body);
     let statistics = null;
     try {
       statistics =

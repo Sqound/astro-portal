@@ -408,6 +408,67 @@ export function nightCloudUncertainty(cover, means) {
   };
 }
 
+// The models' outlook of the night, said both ways (NIGHT-SCORE-01: on by
+// default, `summarizeAstronomyForecast({ outlook: false })` leaves it out, and
+// the score itself never changes). Each model's own night score is worked
+// out as the night's (its cover in place of the median), on the clouds
+// alone: the Moon stays neutral, as in the study; a model
+// "sees a usable night" at `nightOutlookUsableScore` or more. Measured on
+// 1,169 past nights at 13 public places in Japan (2026-08-12 to 2026-11-08,
+// METAR and Himawari): the count of models that see a usable night tells the
+// chance of one better than the score read alone (a usable night came 2-15 %
+// of the time when no model saw one, 7-35 % for one of four, 43-75 % for two,
+// 50-92 % for three, 88-100 % for all), so a split vote is said as
+// « incertaine » in the direction the night may turn: « peut-être meilleure »
+// under a usable score, « peut-être moins bonne » above it.
+export const nightOutlookDefault = true;
+export const nightOutlookUsableScore = 64;
+
+/**
+ * The outlook from each model's night score (`{ <model>: score }`) and the
+ * night's own score: `{ models, usable, low, high, uncertain, direction }`
+ * (`low` and `high`: `{ model, score }`, whole; `usable`: the models at
+ * `nightOutlookUsableScore` or more; `uncertain` when some but not all of
+ * them are; `direction`: `better` when the score is under the usable mark,
+ * `worse` when it is at or above it, `null` when not uncertain), or `null`
+ * with fewer than two models.
+ */
+export function nightModelOutlook(scores, score) {
+  const entries = Object.entries(
+    scores && typeof scores === "object" ? scores : {},
+  )
+    .map(([model, value]) => ({ model, score: measured(value) }))
+    .filter((entry) => Number.isFinite(entry.score))
+    .sort(
+      (a, b) =>
+        a.score - b.score ||
+        (a.model < b.model ? -1 : a.model > b.model ? 1 : 0),
+    );
+  if (entries.length < 2) return null;
+  const usable = entries.filter(
+    (entry) => entry.score >= nightOutlookUsableScore,
+  ).length;
+  const uncertain = usable > 0 && usable < entries.length;
+  const night = measured(score);
+  const whole = (entry) => ({
+    model: entry.model,
+    score: Math.round(entry.score),
+  });
+  return {
+    models: entries.length,
+    usable,
+    low: whole(entries[0]),
+    high: whole(entries[entries.length - 1]),
+    uncertain,
+    direction:
+      uncertain && Number.isFinite(night)
+        ? night < nightOutlookUsableScore
+          ? "better"
+          : "worse"
+        : null,
+  };
+}
+
 /**
  * The cover that counts when several models answer: the MEDIAN of their
  * effective covers (the mean of the two middle ones for an even count).
@@ -820,13 +881,16 @@ function forecastRows(hourly, start, end, moon = null, isMeasured = false) {
  * The night's summary over its dark night: `moon` (optional, `{
  * illumination, series }`, the share of the disc lit in percent and
  * `moonSeries`' `[{ time, altitude }]`) brings the Moon into the hours'
- * scores; without it the Moon is neutral.
+ * scores; without it the Moon is neutral. `outlook` (on by default; `false`
+ * leaves it out) adds `outlook` (`nightModelOutlook`) when the forecast
+ * carries the models' series; nothing else changes.
  */
 export function summarizeAstronomyForecast({
   hourly,
   night,
   moon = null,
   measured: isMeasured = false,
+  outlook = nightOutlookDefault,
 }) {
   if (!hourly?.time?.length || !night?.start || !night?.end) return null;
   const start = new Date(night.start).getTime();
@@ -877,6 +941,32 @@ export function summarizeAstronomyForecast({
     additions.uncertain = night.uncertain;
     if (night.uncertain)
       additions.uncertainBy = { model: night.model, cover: night.cover };
+    // The outlook: each model's own night score, its cover standing for the
+    // median hour by hour, on the clouds alone (the Moon is left out of the
+    // judgement; the night's own score, said with it, keeps the Moon).
+    if (outlook !== false) {
+      const modelScores = {};
+      for (const model of Object.keys(perModel)) {
+        const values = rows
+          .filter((row) => Number.isFinite(row.cloudModels?.[model]))
+          .map((row) => {
+            const {
+              moonAltitude: _altitude,
+              moonIllumination: _illumination,
+              ...clouds
+            } = row;
+            return scoreHour({
+              ...clouds,
+              cloudModels: { [model]: row.cloudModels[model] },
+            });
+          })
+          .filter((scored) => scored !== null)
+          .map((scored) => scored.value);
+        if (values.length) modelScores[model] = average(values);
+      }
+      const modelOutlook = nightModelOutlook(modelScores, score);
+      if (modelOutlook) additions.outlook = modelOutlook;
+    }
   }
   if (hasSeries(hourly, nightForecastSeries.gust)) {
     // The strongest gust of the night and the hour it is forecast for

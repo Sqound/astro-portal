@@ -110,5 +110,7 @@ export async function GET(request, { params }) {
     reference,
     { ...headers, ...NEVER_INDEXED },
     request,
+    undefined,
+    { turn: media.orientation ?? 0 },
   );
 }

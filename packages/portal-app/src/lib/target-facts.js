@@ -580,7 +580,34 @@ export function factsFromSeed(target) {
     Number.isFinite(magnitude)
   )
     facts.magnitude = [
-      { value: magnitude, unit: "mag", source: source("magnitude") },
+      {
+        value: magnitude,
+        unit: "mag",
+        // The photometric band when the catalogue says it (« V », or « B »
+        // when OpenNGC had no visual magnitude: never converted).
+        ...(target.magnitudeBand ? { band: target.magnitudeBand } : {}),
+        source: source("magnitude"),
+      },
+    ];
+  // CATALOGUE-MAG-V-CODE-01: a visual magnitude estimated from the blue one
+  // is a second figure, marked as an estimate; a measured one is the
+  // magnitude above.
+  const visualValue = Number(target.magnitudeV);
+  if (
+    target.magnitudeVKind === "estimated" &&
+    target.magnitudeV !== null &&
+    target.magnitudeV !== undefined &&
+    Number.isFinite(visualValue)
+  )
+    facts.magnitude = [
+      ...(facts.magnitude || []),
+      {
+        value: visualValue,
+        unit: "mag",
+        band: "V",
+        estimated: true,
+        source: source("magnitudeV"),
+      },
     ];
   const velocity = Number(
     target.source?.radialVelocityKmS ?? target.radialVelocityKmS,

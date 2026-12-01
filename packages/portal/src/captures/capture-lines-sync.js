@@ -8,6 +8,7 @@ import { createCaptureRepository } from "../persistence/capture-repository.js";
 import { changedLineIds, withCaptureLock } from "./capture-revision.js";
 import { metadataColumns, storedMetadata } from "./capture-metadata.js";
 import { nightStepsFor } from "./capture-night-steps.js";
+import { seriesKey } from "./capture-series.js";
 
 /**
  * « Synchroniser avec la session »: the lines of « Intégrations » of a capture filled from where they
@@ -93,10 +94,54 @@ async function planImageLines(db, tenantId, capture) {
   return { fresh, source: measured ? "astro-sync" : "night" };
 }
 
+/** The series of a capture row, `null` without one. */
+function seriesOfRow(capture) {
+  if (!capture.series_json) return null;
+  try {
+    return JSON.parse(capture.series_json);
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a measured step is of this series (filter, exposure, gain). */
+function ofSeries(step, series) {
+  const same = (a, b) =>
+    (a ?? "").trim().toUpperCase() === (b ?? "").trim().toUpperCase();
+  return (
+    same(step.filter, series.filter) &&
+    Math.abs(Number(step.exposureSeconds) - series.exposureSeconds) < 1e-6 &&
+    (step.gain === undefined ||
+      step.gain === null ||
+      series.gain === null ||
+      Number(step.gain) === series.gain)
+  );
+}
+
 /** The lines the session gives for an ordinary capture. */
 async function sessionLines(db, dialect, tenantId, capture, targetIds) {
   const steps = await nightStepsFor(db, capture.session_id, targetIds);
-  const measured = steps.filter((step) => step.origin === "analysis");
+  const series = seriesOfRow(capture);
+  // A capture of a series (CAPTURES-SERIES-1) reads the steps of its own
+  // series only; the night's total stays the sum of its captures.
+  const measured = steps.filter(
+    (step) => step.origin === "analysis" && (!series || ofSeries(step, series)),
+  );
+  if (series && !measured.length && Number.isSafeInteger(series.frames))
+    return {
+      source: "astro-sync",
+      fresh: [
+        {
+          id: `series:${seriesKey(series)}`,
+          filter: series.filter ?? null,
+          frameCount: series.frames,
+          exposureSeconds: series.exposureSeconds,
+          gain: series.gain ?? null,
+          origin: "astro-sync",
+          editedAt: null,
+        },
+      ],
+    };
   if (measured.length)
     return {
       source: "astro-sync",

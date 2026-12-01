@@ -105,15 +105,18 @@ import {
 } from "../tonight-overview.js";
 import { fill } from "../wind-section.js";
 import {
+  TONIGHT_LIST_STEP_MS,
+  tonightListStepOf,
   tonightSuggestions,
+  tonightCombinedHorizonsLine,
+  tonightVisibleOnlyFromLine,
   tonightVisibleSuggestions,
   tonightSuggestionPosition,
   tonightPlacementInputs,
-  withMaskHidden,
 } from "../tonight-suggestions.js";
 import { suggestNight } from "../suggest-night.js";
 import { suggestionSpanFromNow } from "../suggest-span.js";
-import { targetIdsTakenOnNight } from "../night-taken-targets.js";
+import { targetPlansTakenOnNight } from "../night-taken-targets.js";
 import { ordinalRank } from "../ordinal-rank.js";
 import { quickPlanEquipment } from "../quick-plan-equipment.js";
 import {
@@ -146,13 +149,14 @@ import {
   filterSuggestionPool,
   nightPeriods,
   normalizeSuggestFilters,
+  suggestEngineOptions,
   suggestFiltersActiveCount,
   suggestionFilteredCount,
   suggestionPeriodSpans,
   suggestionPoolQuery,
   suggestionTargetMatches,
 } from "../suggest-filters.js";
-import { horizonMaskHasProfile } from "portal/planner/horizon-mask.js";
+import { targetFitFieldOf } from "../target-value-words.js";
 import {
   readSuggestFilters,
   subscribeSuggestFilters,
@@ -494,6 +498,23 @@ export function TonightPage({ locale, capabilities = null }) {
   const [lightMapOpen, setLightMapOpen] = useState(null);
   const [lightMapBox, setLightMapBox] = useState(false);
   const [now] = useState(() => Date.now());
+  // TONIGHT-FROM-NOW-01: the moment the list of targets is made at; it follows
+  // the clock every ten minutes and when the page comes back to the screen.
+  // NIGHT-PROGRESS-PERF-01: to the start of its ten-minute step, as the app —
+  // within a step the list is the same and is not made again.
+  const [listNow, setListNow] = useState(() => tonightListStepOf(Date.now()));
+  useEffect(() => {
+    const tick = () => setListNow(tonightListStepOf(Date.now()));
+    const timer = setInterval(tick, TONIGHT_LIST_STEP_MS);
+    const visible = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, []);
   const chosen = choice && now < choice.until ? choice.place : null;
   function setChosen(place) {
     setChoice(rememberTonightChoice(place, Date.now()));
@@ -546,12 +567,18 @@ export function TonightPage({ locale, capabilities = null }) {
   // SUGGEST-FILTERS-01: the filters of the suggestions kept in this browser
   // (read after the first render so that the server's matches), the sheet
   // that changes them, and the « Suggérer » dialog to open again with them.
-  const [suggestFilters, setSuggestFilters] = useState(() =>
-    normalizeSuggestFilters(null),
-  );
+  const [suggestFiltersByMode, setSuggestFiltersByMode] = useState(() => ({
+    photo: normalizeSuggestFilters(null),
+    visual: normalizeSuggestFilters(null),
+  }));
   useEffect(() => {
-    setSuggestFilters(readSuggestFilters());
-    return subscribeSuggestFilters(setSuggestFilters);
+    setSuggestFiltersByMode({
+      photo: readSuggestFilters("photo"),
+      visual: readSuggestFilters("visual"),
+    });
+    return subscribeSuggestFilters((value, mode) =>
+      setSuggestFiltersByMode((current) => ({ ...current, [mode]: value })),
+    );
   }, []);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [reopenSuggest, setReopenSuggest] = useState(false);
@@ -835,6 +862,18 @@ export function TonightPage({ locale, capabilities = null }) {
   )
     ? Number(settings.moonSeparationMinimum)
     : 25;
+  // The mode of « À voir ce soir »: the person's choice, else the rule of
+  // before (tonight's plan, else the default configuration, else photo).
+  // The settings of the suggestions are those of that mode (one per mode).
+  const suggestionsMode = tonightSuggestionsMode({
+    chosen: chosenSuggestionsMode,
+    planEquipment: settings?.equipment || null,
+    defaultConfiguration: loaded?.authenticated ? defaultConfiguration : null,
+  });
+  // The settings of the suggestions are kept by « photo » or « visual »
+  // (suggest-filters.js), the mode of the list is « imaging » or « visual ».
+  const suggestFiltersMode = suggestionsMode === "visual" ? "visual" : "photo";
+  const suggestFilters = suggestFiltersByMode[suggestFiltersMode];
   // Decision of 03/11/2026: « Essentielles » + « Étendues »,
   // or the whole of the catalogues ticked.
   const poolQuery = suggestionPoolQuery(suggestFilters);
@@ -1033,15 +1072,9 @@ export function TonightPage({ locale, capabilities = null }) {
       ),
     [settings, loaded?.authenticated, profileSets, defaultConfiguration],
   );
-  // The mode of « À voir ce soir »: the person's choice, else the rule of
-  // before (tonight's plan, else the default configuration, else photo);
-  // and the equipment of that mode the list is made for — the night's own
-  // while it is of that mode.
-  const suggestionsMode = tonightSuggestionsMode({
-    chosen: chosenSuggestionsMode,
-    planEquipment: settings?.equipment || null,
-    defaultConfiguration: loaded?.authenticated ? defaultConfiguration : null,
-  });
+  // The equipment of the mode shown the list is made for — the night's own
+  // while it is of that mode (the mode itself is read above, with the
+  // settings of the suggestions).
   const listEquipment = useMemo(() => {
     const inventoryStart = quickPlanEquipment({
       paired: Boolean(loaded?.authenticated),
@@ -1108,7 +1141,8 @@ export function TonightPage({ locale, capabilities = null }) {
     if (!sky || !place || !targets.list.length) return [];
     try {
       const profile = resolveEquipment(listEquipment, profileSets);
-      // The types ticked filter the pool (the catalogues made it); the
+      // The types ticked and the three criteria (constellation, magnitude,
+      // size) filter the pool (the catalogues made it); the
       // selections' pool (the service's answer) keeps the targets of the
       // profile's mode (TARGET-SELECTIONS-TAGS-01), a catalogue ticked stays
       // whole.
@@ -1128,7 +1162,7 @@ export function TonightPage({ locale, capabilities = null }) {
             !isSelectionTarget(target) ||
             targetMatchesSelectionMode(target, selectionMode),
         ),
-        { families: suggestFilters.families },
+        { families: suggestFilters.families, values: suggestFilters.values },
         poolQuery.limit,
       );
       const night = planNight({
@@ -1149,9 +1183,7 @@ export function TonightPage({ locale, capabilities = null }) {
         visualInventory: visualInventoryOf(profileSets),
       });
       if (!night) return [];
-      // « Ignorer le masque d'horizon »: the cards without it, each with the
-      // stretches it spends behind it.
-      const mask = suggestFilters.ignoreMask ? {} : place.horizonMask;
+      const mask = place.horizonMask;
       const mountSafety = settings?.mountSafety;
       const cards = withHorizonMask(
         night.cards,
@@ -1160,12 +1192,6 @@ export function TonightPage({ locale, capabilities = null }) {
         moonSeparationMinimum,
         mountSafety,
       );
-      if (suggestFilters.ignoreMask)
-        withMaskHidden(cards, night.cards, place.horizonMask, {
-          minAltitude,
-          moonSeparationMinimum,
-          mountSafety,
-        });
       const ownedFilters = ownedFiltersUnion({
         inventory: inventory || [],
         local: readStorage(readOwnedFilters, []),
@@ -1234,7 +1260,7 @@ export function TonightPage({ locale, capabilities = null }) {
     equipmentSelection,
     listEquipment,
     suggestFilters.families,
-    suggestFilters.ignoreMask,
+    suggestFilters.values,
     poolQuery.limit,
     selection,
   ]);
@@ -1293,22 +1319,46 @@ export function TonightPage({ locale, capabilities = null }) {
       night: sky,
       tier: nextTier,
       hourly,
-      // The periods of the night ticked.
-      ...(sky && suggestFilters.periods.length
-        ? {
-            spans: suggestionPeriodSpans(
-              { start: sky.darkStart, end: sky.darkEnd },
-              suggestFilters.periods,
-            ),
-          }
-        : {}),
+      // The periods of the night ticked, and the moment the list is made at.
+      periods: suggestFilters.periods,
+      ...suggestEngineOptions(suggestFilters),
+      now: listNow,
       mode: resolveEquipment(listEquipment, profileSets).mode,
       ownedFilters: ownedFiltersUnion({
         inventory: inventory || [],
         local: readStorage(readOwnedFilters, []),
       }),
     });
-  const proposal = suggestionsAt(tier);
+  // NIGHT-PROGRESS-PERF-01: the list is made again only when what it is made
+  // from changes, never on another render of the page (a sheet, a dialog,
+  // the sessions read again on a change signal).
+  const ownedFiltersKey = JSON.stringify(
+    ownedFiltersUnion({
+      inventory: inventory || [],
+      local: readStorage(readOwnedFilters, []),
+    }),
+  );
+  const proposal = useMemo(
+    () => suggestionsAt(tier),
+    // `suggestionsAt` reads exactly these values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      suggestionInputs,
+      forecastSummary,
+      candidates,
+      subject.plans,
+      place,
+      subject.date,
+      sky,
+      tier,
+      hourly,
+      suggestFilters,
+      listNow,
+      listEquipment,
+      profileSets,
+      ownedFiltersKey,
+    ],
+  );
   const visible = tonightVisibleSuggestions(
     suggestionInputs === null || inventory === null
       ? { candidates: [] }
@@ -1371,8 +1421,11 @@ export function TonightPage({ locale, capabilities = null }) {
   // dialog that was open opens again on the list the section shows with them.
   function applyFilters(next) {
     const value = normalizeSuggestFilters(next);
-    writeSuggestFilters(value);
-    setSuggestFilters(value);
+    writeSuggestFilters(value, suggestFiltersMode);
+    setSuggestFiltersByMode((current) => ({
+      ...current,
+      [suggestFiltersMode]: value,
+    }));
     if (suggesting && (suggesting.date ?? subject.date) === subject.date) {
       setSuggesting(null);
       setReopenSuggest(true);
@@ -1748,9 +1801,6 @@ export function TonightPage({ locale, capabilities = null }) {
         inventory: equipmentInventory,
         local: readStorage(readOwnedFilters, []),
       }),
-      // SUGGEST-FILTERS-01: the mask ignored as the list ignored it (the
-      // plan made keeps the place's mask all the same).
-      ignoreMask: suggestFilters.ignoreMask,
     });
     // The note of the night suggested for, against which the targets
     // already done are compared.
@@ -1803,8 +1853,13 @@ export function TonightPage({ locale, capabilities = null }) {
           : null;
       // SUGGEST-FILTERS-01: the periods of the night ticked.
       const spans = suggestionPeriodSpans(inputs.night, suggestFilters.periods);
+      const takenOnNight = targetPlansTakenOnNight(
+        loaded?.document?.plans || [],
+        { date, visual: inputs.mode === "visual" },
+      );
       const initial = suggestNight({
         ...inputs,
+        ...suggestEngineOptions(suggestFilters),
         ...(span ? { span } : {}),
         ...(spans ? { spans } : {}),
         ...(date === subject.date
@@ -1813,16 +1868,15 @@ export function TonightPage({ locale, capabilities = null }) {
         layout: "night",
         // Nothing another plan of that night of the same nature (photo
         // with photo, visual with visual) already holds.
-        excluded: targetIdsTakenOnNight(loaded?.document?.plans || [], {
-          date,
-          visual: inputs.mode === "visual",
-        }),
+        // (setting « Cibles des autres plans de la nuit »: or shown with the
+        // plan that holds them).
+        excluded:
+          suggestFilters.otherPlans === "show" ? [] : Object.keys(takenOnNight),
+        takenByPlan: takenOnNight,
         // The same ids, so that an empty list can say the other plans took
         // every target (`suggestNight`).
-        takenByOtherPlans: targetIdsTakenOnNight(
-          loaded?.document?.plans || [],
-          { date, visual: inputs.mode === "visual" },
-        ),
+        takenByOtherPlans:
+          suggestFilters.otherPlans === "show" ? [] : Object.keys(takenOnNight),
         // The dialog opens on the plan's mode default (visual
         // "Rapproché", photo "Idéal"): the proposal is made with it.
         placement: defaults.placement,
@@ -2664,7 +2718,7 @@ export function TonightPage({ locale, capabilities = null }) {
                 >
                   {(() => {
                     const filtered = suggestFiltersLine(locale, {
-                      mode: suggestionsMode,
+                      mode: suggestFiltersMode,
                       tier: visible.length > 0 ? tier : 1,
                       placeName: place.name,
                       filters: suggestFilters,
@@ -2711,8 +2765,13 @@ export function TonightPage({ locale, capabilities = null }) {
                     aria-label={suggestFiltersButtonLabel(
                       locale,
                       suggestFilters,
+                      suggestFiltersMode,
                     )}
-                    title={suggestFiltersButtonLabel(locale, suggestFilters)}
+                    title={suggestFiltersButtonLabel(
+                      locale,
+                      suggestFilters,
+                      suggestFiltersMode,
+                    )}
                     onClick={() => setFiltersOpen(true)}
                     style={{ position: "relative", flex: "0 0 auto" }}
                   >
@@ -2728,14 +2787,20 @@ export function TonightPage({ locale, capabilities = null }) {
                     >
                       <path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" />
                     </svg>
-                    {suggestFiltersActiveCount(suggestFilters) > 0 ? (
+                    {suggestFiltersActiveCount(
+                      suggestFilters,
+                      suggestFiltersMode,
+                    ) > 0 ? (
                       <span
                         className="filters-button-count"
                         data-testid="tonight-suggestions-filters-count"
                         aria-hidden="true"
                         style={{ position: "absolute", top: -6, right: -6 }}
                       >
-                        {suggestFiltersActiveCount(suggestFilters)}
+                        {suggestFiltersActiveCount(
+                          suggestFilters,
+                          suggestFiltersMode,
+                        )}
                       </span>
                     ) : null}
                   </button>
@@ -2750,6 +2815,17 @@ export function TonightPage({ locale, capabilities = null }) {
                     })}
                   </p>
                 )
+              )}
+              {/* a place of several
+                  horizons — the suggestions read their combined mask. */}
+              {tonightCombinedHorizonsLine(locale, place) && (
+                <p
+                  className="tonight-muted tonight-small"
+                  data-testid="tonight-combined-horizons"
+                  style={{ margin: 0 }}
+                >
+                  {tonightCombinedHorizonsLine(locale, place)}
+                </p>
               )}
               {weatherNotice && visible.length > 0 && (
                 <p
@@ -2803,13 +2879,22 @@ export function TonightPage({ locale, capabilities = null }) {
                             <span className="tonight-numbers">
                               {line.window}
                             </span>
+                            {line.endsIn && (
+                              <span
+                                className="tonight-muted tonight-small"
+                                data-testid={`tonight-ends-in-${candidate.id}`}
+                              >
+                                {line.endsIn}
+                              </span>
+                            )}
                             {visualList &&
-                              tonightVisualFactsLine(
-                                locale,
-                                candidate.card.target,
-                                visualSky,
-                                visualBinoculars,
-                              ) && (
+                              (line.verdictMention ||
+                                tonightVisualFactsLine(
+                                  locale,
+                                  candidate.card.target,
+                                  visualSky,
+                                  visualBinoculars,
+                                )) && (
                                 <span
                                   className="tonight-muted tonight-small"
                                   data-testid={`tonight-visual-facts-${candidate.id}`}
@@ -2820,6 +2905,30 @@ export function TonightPage({ locale, capabilities = null }) {
                                     visualSky,
                                     visualBinoculars,
                                   )}
+                                  {/* VISUAL-SUGGEST-VERDICT-02: the mention
+                                      follows the facts, in the warning
+                                      tone. */}
+                                  {line.verdictMention ? (
+                                    <>
+                                      {tonightVisualFactsLine(
+                                        locale,
+                                        candidate.card.target,
+                                        visualSky,
+                                        visualBinoculars,
+                                      )
+                                        ? " · "
+                                        : null}
+                                      <span
+                                        className="tonight-verdict-difficult"
+                                        data-testid={`tonight-visual-verdict-${candidate.id}`}
+                                      >
+                                        {line.verdictMention.replaceAll(
+                                          " ",
+                                          "\u00a0",
+                                        )}
+                                      </span>
+                                    </>
+                                  ) : null}
                                 </span>
                               )}
                             <span className="tonight-muted tonight-small">
@@ -2845,6 +2954,25 @@ export function TonightPage({ locale, capabilities = null }) {
                                     "{end}",
                                     friseClock(candidate.maskHidden.end),
                                   )}
+                              </span>
+                            )}
+                            {/* seen
+                                from some of the place's posts only — in the
+                                tone of an information (the phone's
+                                `infoAccent`). */}
+                            {tonightVisibleOnlyFromLine(
+                              locale,
+                              candidate.visibleFrom,
+                            ) && (
+                              <span
+                                className="tonight-small"
+                                data-testid={`tonight-visible-from-${candidate.id}`}
+                                style={{ color: "var(--meridian)" }}
+                              >
+                                {tonightVisibleOnlyFromLine(
+                                  locale,
+                                  candidate.visibleFrom,
+                                )}
                               </span>
                             )}
                             {visualList &&
@@ -2917,7 +3045,10 @@ export function TonightPage({ locale, capabilities = null }) {
                 >
                   {words.toSeeEmpty}
                 </LoadingState>
-              ) : suggestFiltersActiveCount(suggestFilters) > 0 && place ? (
+              ) : suggestFiltersActiveCount(
+                  suggestFilters,
+                  suggestFiltersMode,
+                ) > 0 && place ? (
                 // Emptied by the filters,
                 // the list says so and offers the gesture that widens it.
                 <>
@@ -3040,20 +3171,17 @@ export function TonightPage({ locale, capabilities = null }) {
               : null
           }
           clock={friseClock}
-          hasMask={
-            place.horizonMask?.enabled === true &&
-            horizonMaskHasProfile(place.horizonMask)
-          }
+          mode={suggestionsMode}
+          fit={targetFitFieldOf(listEquipment, profileSets)}
           // « Voir N cibles » on the pool of the list; a draft that changes
-          // the pool (catalogues, mask) is counted once applied.
+          // the pool (catalogues) is counted once applied.
           countOf={(draft) =>
-            draft.catalogues.join(",") ===
-              suggestFilters.catalogues.join(",") &&
-            draft.ignoreMask === suggestFilters.ignoreMask
+            draft.catalogues.join(",") === suggestFilters.catalogues.join(",")
               ? suggestionFilteredCount({
                   candidates: candidates.filter((entry) =>
                     suggestionTargetMatches(entry.card.target, {
                       families: draft.families,
+                      values: draft.values,
                     }),
                   ),
                   spans: sky
@@ -3100,9 +3228,18 @@ export function TonightPage({ locale, capabilities = null }) {
             )
           }
           seedInputs={{ date: suggesting.date ?? subject.date, ...coordinates }}
-          propose={(request) =>
-            suggestNight({
+          doneHidden={suggestFilters.doneTargets === "hide"}
+          propose={(request) => {
+            const takenNow = targetPlansTakenOnNight(
+              loaded?.document?.plans || [],
+              {
+                date: suggesting.date ?? subject.date,
+                visual: suggesting.inputs.mode === "visual",
+              },
+            );
+            return suggestNight({
               ...suggesting.inputs,
+              ...suggestEngineOptions(suggestFilters),
               ...(suggesting.span ? { span: suggesting.span } : {}),
               ...(suggesting.spans ? { spans: suggesting.spans } : {}),
               ...suggestionInputs,
@@ -3111,22 +3248,19 @@ export function TonightPage({ locale, capabilities = null }) {
               // What the other plans of the night hold, of the nature of this
               // rig (photo with photo, visual with visual).
               excluded: [
-                ...targetIdsTakenOnNight(loaded?.document?.plans || [], {
-                  date: suggesting.date ?? subject.date,
-                  visual: suggesting.inputs.mode === "visual",
-                }),
+                ...(suggestFilters.otherPlans === "show"
+                  ? []
+                  : Object.keys(takenNow)),
                 ...(request.excluded || []),
               ],
-              takenByOtherPlans: targetIdsTakenOnNight(
-                loaded?.document?.plans || [],
-                {
-                  date: suggesting.date ?? subject.date,
-                  visual: suggesting.inputs.mode === "visual",
-                },
-              ),
+              takenByPlan: takenNow,
+              takenByOtherPlans:
+                suggestFilters.otherPlans === "show"
+                  ? []
+                  : Object.keys(takenNow),
               layout: "night",
-            })
-          }
+            });
+          }}
           onApply={createSuggestedPlan}
           comfort={
             observationComfortRange(suggesting.comfortFamily)
@@ -3141,7 +3275,12 @@ export function TonightPage({ locale, capabilities = null }) {
           // change is kept, then the dialog opens again on the list the
           // section shows with it.
           filters={{
-            badges: suggestFilterBadges(locale, suggestFilters, applyFilters),
+            badges: suggestFilterBadges(
+              locale,
+              suggestFilters,
+              applyFilters,
+              suggestFiltersMode,
+            ),
             onOpen: () => setFiltersOpen(true),
             onReset: () => applyFilters(null),
           }}
@@ -3295,6 +3434,8 @@ export function TonightPage({ locale, capabilities = null }) {
       {explained ? (
         <TargetScoreExplained
           score={explained.score}
+          visualMalus={explained.visualMalus}
+          visualDifficult={explained.visualDifficult}
           card={explained.card}
           date={subject.date}
           locale={locale}

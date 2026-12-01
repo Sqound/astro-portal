@@ -535,7 +535,7 @@ const doneBefore = [
 const withLines = (extra = {}) =>
   proposeWith({ count: 6, noteNow: 85, history: doneBefore, ...extra });
 
-test("the captured targets stay in the list with their line, the switch is off", () => {
+test("the captured targets stay in the list with their line, and no switch is offered", () => {
   const proposal = withLines();
   assert.equal(ids(proposal).length, 6);
   const markup = renderToStaticMarkup(
@@ -565,17 +565,16 @@ test("the captured targets stay in the list with their line, the switch is off",
   assert.match(words, /P2, faite le 14 août\./);
   assert.ok(!words.includes("août.."));
   assert.ok(!words.includes("est écartée"));
-  assert.match(words, /Exclure les cibles déjà faites/);
+  // « Exclure les cibles déjà faites » is gone: the setting « Cibles déjà
+  // faites » of the dialog of the settings holds the choice.
+  assert.ok(!words.includes("Exclure les cibles"));
   assert.ok(!words.includes("Inclure les cibles"));
-  assert.match(markup, /planner-suggest-switch/);
-  assert.ok(
-    !/planner-suggest-switch"?[^>]*><input[^>]*checked/.test(markup),
-    "the switch is off",
-  );
+  assert.ok(!/planner-suggest-switch/.test(markup));
+  assert.ok(!words.includes("écartées"));
 });
 
-test("on, the switch gives back today's exclusion and its sentence", () => {
-  const proposal = withLines({ excludeCaptured: true });
+test("« Masquer » leaves the done targets out and says how many", () => {
+  const proposal = withLines({ doneTargets: "hide" });
   assert.ok(
     ids(proposal).every((id) => !["p0", "p1", "p2"].includes(id)),
     "the done targets are left out",
@@ -592,7 +591,7 @@ test("on, the switch gives back today's exclusion and its sentence", () => {
       equipmentLine: "Lunette 72 mm · caméra couleur",
       count: 4,
       placement: "ideal",
-      excludeCaptured: true,
+      doneHidden: true,
       captured: proposal.captured,
     }),
   );

@@ -181,3 +181,55 @@ test("the best captures: at most three, the longest nights that carry one", () =
     ["c-4", "c-3", "c-1"],
   );
 });
+
+// NIGHT-SEQ-4: two plans of one evening in one place are one night.
+test("two plans of one night count as one night, outcome of the last plan", () => {
+  const place = { placeName: "Jardin" };
+  const lines = [
+    line(
+      1,
+      "2026-09-26",
+      "partial",
+      5700,
+      [target("m31", 3600), target("m45", 2100)],
+      {
+        ...place,
+        startedAt: "2026-09-26T17:30:00.000Z",
+      },
+    ),
+    line(2, "2026-09-26", "executed", 6600, [target("m31", 6600)], {
+      ...place,
+      startedAt: "2026-09-26T20:10:00.000Z",
+    }),
+    line(3, "2026-09-15", "partial", 3600, [target("ngc7000", 3600)], place),
+  ];
+  const overview = journalStatisticsOverview(lines);
+  assert.equal(overview.nights.executed, 1);
+  assert.equal(overview.nights.partial, 1);
+  assert.equal(
+    overview.nights.executed + overview.nights.partial,
+    2,
+    "two nights, not three",
+  );
+  assert.equal(overview.bestNight.acquiredSeconds, 12300);
+  assert.equal(overview.bestNight.eveningDate, "2026-09-26");
+  assert.equal(overview.bestNight.targetLabel, "M31");
+  const m31 = overview.targets.find((row) => row.targetId === "m31");
+  assert.equal(m31.nights, 1);
+  assert.equal(m31.acquiredSeconds, 10200);
+  assert.equal(overview.instruments[0].nights, 2);
+  assert.equal(journalStatisticsTarget(lines, "m31").nights, 1);
+  assert.equal(journalStatisticsInstrument(lines, PAIR).nights, 2);
+});
+
+test("the same date in two places is two nights", () => {
+  const lines = [
+    line(1, "2026-09-26", "executed", 3600, [target("m31", 3600)], {
+      placeName: "Jardin",
+    }),
+    line(2, "2026-09-26", "executed", 3600, [target("m45", 3600)], {
+      placeName: "Col",
+    }),
+  ];
+  assert.equal(journalStatisticsOverview(lines).nights.executed, 2);
+});

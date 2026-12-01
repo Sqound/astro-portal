@@ -1,63 +1,30 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { stellariumCode, stellariumLocales } from "astro-contracts/locales";
-import { serviceDir } from "../../../../../lib/config.server.js";
+import { stellariumLocales } from "astro-contracts/locales";
+import { loadStellariumDictionary } from "../../../../../lib/stellarium-dictionaries.server.js";
 
-const sourceRoot =
-  "https://stellarium.sfo2.cdn.digitaloceanspaces.com/i18n/v1/skyculture/";
-const westernSkyculturePath = path.join(
-  serviceDir,
-  "public/vendor/stellarium/skydata/skycultures/western/index.json",
-);
+// Cached for a week: the file only changes with a release, and the ETag
+// lets a browser revalidate it for free.
+const cacheControl = "public, max-age=604800, s-maxage=604800";
 
-let constellationNamesPromise;
-
-async function loadConstellationNames() {
-  if (!constellationNamesPromise) {
-    constellationNamesPromise = readFile(westernSkyculturePath, "utf8").then(
-      (source) =>
-        JSON.parse(source).constellations.flatMap((constellation) => {
-          const { english, native } = constellation.common_name || {};
-          return english && native ? [[english, native]] : [];
-        }),
-    );
-  }
-  return constellationNamesPromise;
-}
-
-export async function GET(_request, { params }) {
+export async function GET(request, { params }) {
   const { locale } = await params;
   // The shipped locales but the default one that have a Stellarium
-  // translation (the locale registry's `stellarium` code).
+  // translation (the locale registry's `stellarium` code): English is the
+  // engine's own language and has no dictionary.
   if (!stellariumLocales().includes(locale))
     return new Response("Not found", { status: 404 });
 
   try {
-    const response = await fetch(
-      `${sourceRoot}${stellariumCode(locale)}.json`,
-      {
-        next: { revalidate: 604800 },
-      },
-    );
-    if (!response.ok)
-      return new Response("Translations unavailable", { status: 502 });
-    const [dictionary, constellationNames] = await Promise.all([
-      response.json(),
-      loadConstellationNames(),
-    ]);
-    // The engine asks for a constellation's English common name ("Giraffe"),
-    // while Skycultures' French/Japanese dictionaries commonly index its IAU
-    // name ("Camelopardalis").  Complete that bridge at the source instead of
-    // teaching the canvas component about individual constellations.
-    for (const [englishName, nativeName] of constellationNames) {
-      dictionary[englishName] ??= dictionary[nativeName] || nativeName;
-    }
-    return Response.json(dictionary, {
+    const { body, etag } = await loadStellariumDictionary(locale);
+    const headers = { "Cache-Control": cacheControl, ETag: etag };
+    if (request.headers.get("if-none-match") === etag)
+      return new Response(null, { status: 304, headers });
+    return new Response(body, {
       headers: {
-        "Cache-Control": "public, max-age=86400, s-maxage=604800",
+        ...headers,
+        "Content-Type": "application/json; charset=utf-8",
       },
     });
   } catch {
-    return new Response("Translations unavailable", { status: 502 });
+    return new Response("Translations unavailable", { status: 500 });
   }
 }

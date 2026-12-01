@@ -237,7 +237,7 @@ test("every e-mail renders in every registered locale, English said for one with
       code: "481207",
       link: `${publicUrl}/auth/link#v=1`,
       language: locale,
-      productName: "PlanAstro",
+      productName: "OmnAstro",
       publicUrl,
     });
     assertMessage(signIn, locale, "sign-in");

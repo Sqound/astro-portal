@@ -1,0 +1,61 @@
+{
+  "cases": [
+    {
+      "args": [
+        [
+          { "id": "1", "sessionId": "s1", "targetIds": ["m45"] },
+          { "id": "2", "sessionId": "s1", "targetIds": ["m45"] }
+        ]
+      ],
+      "id": "two-series-one-night",
+      "result": 1
+    },
+    {
+      "args": [
+        [
+          { "id": "1", "sessionId": "s1", "targetIds": ["m45"] },
+          { "id": "2", "sessionId": "s1", "targetIds": ["m31"] }
+        ]
+      ],
+      "id": "two-targets",
+      "result": 2
+    },
+    {
+      "args": [
+        [
+          { "id": "1", "sessionId": "s1", "targetIds": ["m45"] },
+          { "id": "2", "sessionId": "s2", "targetIds": ["m45"] }
+        ]
+      ],
+      "id": "two-nights",
+      "result": 2
+    },
+    {
+      "args": [
+        [
+          { "id": "1", "sessionId": null, "targetIds": ["m45"] },
+          { "id": "2", "sessionId": null, "targetIds": ["m45"] }
+        ]
+      ],
+      "id": "without-session-alone",
+      "result": 2
+    },
+    {
+      "args": [
+        [
+          { "id": "1", "sessionId": "s1", "targetIds": ["m45"] },
+          {
+            "id": "2",
+            "projectId": "p1",
+            "sessionId": "s1",
+            "targetIds": ["m45"]
+          }
+        ]
+      ],
+      "id": "plan-image-alone",
+      "result": 2
+    }
+  ],
+  "generatedFrom": "portal@1.0.0",
+  "module": "capture-series-counted"
+}

@@ -229,11 +229,16 @@ async function sessionRowForClientSessionId(
   );
 }
 
+// METEO-SESSION-01: the events a read gives a client that did not ask for the
+// weather frozen in the session (`?include=weather`): an application of the
+// stores that predates the type would draw each one as an empty « Signalement ».
+const WITHOUT_WEATHER = " AND type <> 'weather_snapshot'";
+
 export async function countsForSession(driver, sessionId) {
   const row = (
     await driver.query(
       `SELECT
-         (SELECT COUNT(*) FROM session_events WHERE session_id = ?) AS event_count,
+         (SELECT COUNT(*) FROM session_events WHERE session_id = ? AND type <> 'weather_snapshot') AS event_count,
          (SELECT COUNT(*) FROM session_supplements WHERE session_id = ?) AS supplement_count,
          (SELECT COUNT(*) FROM session_supplements WHERE session_id = ? AND status = 'proposed') AS pending_supplement_count`,
       [sessionId, sessionId, sessionId],
@@ -634,6 +639,7 @@ export async function createObservationSessionRepository({
       tenantId,
       sessionId,
       eventsLimit = 50,
+      includeWeather = false,
       includeReplaced = false,
       timestamp = now(),
     }) {
@@ -653,7 +659,7 @@ export async function createObservationSessionRepository({
         ).rows;
         const eventRows = (
           await transaction.query(
-            `SELECT * FROM session_events WHERE session_id = ?
+            `SELECT * FROM session_events WHERE session_id = ?${includeWeather ? "" : WITHOUT_WEATHER}
              ORDER BY received_at, event_id LIMIT ?`,
             [sessionId, eventsLimit + 1],
           )
@@ -707,7 +713,7 @@ export async function createObservationSessionRepository({
         const rows = (
           await transaction.query(
             `SELECT observation_sessions.*,
-               (SELECT COUNT(*) FROM session_events WHERE session_events.session_id = observation_sessions.id) AS event_count,
+               (SELECT COUNT(*) FROM session_events WHERE session_events.session_id = observation_sessions.id AND session_events.type <> 'weather_snapshot') AS event_count,
                (SELECT COUNT(*) FROM session_supplements WHERE session_supplements.session_id = observation_sessions.id) AS supplement_count,
                (SELECT COUNT(*) FROM session_supplements WHERE session_supplements.session_id = observation_sessions.id AND session_supplements.status = 'proposed') AS pending_supplement_count
              FROM observation_sessions
@@ -1030,6 +1036,7 @@ export async function createObservationSessionRepository({
       since = null,
       limit = 50,
       includeReplaced = false,
+      includeWeather = false,
       timestamp = now(),
     }) {
       return await db.transaction(async (transaction) => {
@@ -1040,6 +1047,7 @@ export async function createObservationSessionRepository({
         if (!session) return null;
         const clauses = ["session_id = ?"];
         const params = [sessionId];
+        if (!includeWeather) clauses.push("type <> 'weather_snapshot'");
         if (since) {
           clauses.push("received_at >= ?");
           params.push(since);
@@ -1171,6 +1179,23 @@ export async function createObservationSessionRepository({
  * prior statement — is silently skipped, the same idempotent-union rule
  * `ingestEvents` already applies to a client-submitted batch).
  */
+/**
+ * The values of the row of one generated event (a debriefing's), in the
+ * order `insertGeneratedEventRows` writes them: `event_id, session_id, type,
+ * payload, recorded_at, received_at, timing` (`origin_device_id` is NULL).
+ */
+export function generatedEventRowValues(event, { sessionId, timestamp }) {
+  return [
+    event.eventId,
+    sessionId,
+    event.type,
+    JSON.stringify(event.payload),
+    event.recordedAt,
+    timestamp,
+    event.timing,
+  ];
+}
+
 export async function insertGeneratedEventRows(
   transaction,
   { sessionId, events, timestamp },
@@ -1194,15 +1219,7 @@ export async function insertGeneratedEventRows(
          (event_id, session_id, type, payload, recorded_at, received_at, origin_device_id, timing)
        VALUES (?, ?, ?, ?, ?, ?, NULL, ?)
        ON CONFLICT (session_id, event_id) DO NOTHING`,
-      [
-        event.eventId,
-        sessionId,
-        event.type,
-        JSON.stringify(event.payload),
-        event.recordedAt,
-        timestamp,
-        event.timing,
-      ],
+      generatedEventRowValues(event, { sessionId, timestamp }),
     );
     accepted.push(event.eventId);
   }

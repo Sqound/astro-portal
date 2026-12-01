@@ -37,6 +37,126 @@ export class SessionReworkStoreError extends Error {
 const laterTimestamp = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
 
 /**
+ * The correction layer a rework request makes of a session `row` (its
+ * revision 0 or later) whose targets the Journal built (`built`, what
+ * `journal.targetsOfRow` answers for that row): the checks of the request
+ * (every target listed once, a new target known to the space, the events)
+ * and the next layer, nothing written. `rework` below writes what it gives;
+ * an import's night (`imported-night.js`) too, from the rows it holds.
+ * `knownKeys` says which of the new targets the space knows.
+ */
+export async function reworkedLayerOf(
+  transaction,
+  {
+    tenantId,
+    sessionId,
+    row,
+    built,
+    request,
+    timestamp,
+    source = null,
+    knownKeys = (keys) => knownTargetKeys(transaction, tenantId, keys),
+  },
+) {
+  const layer = parseLayer(row.rework_json);
+  const current = built.targets;
+  const currentKeys = new Set(current.map((target) => target.targetId));
+  // The targets the sources bring (the plan, the field, the debriefing,
+  // Astro Sync): a rework marks them `removed`, never erases them.
+  const sourceKeys = new Set(built.sourceKeys);
+
+  // --- the list of targets ---------------------------------------
+  let targets;
+  const dropped = [];
+  if (request.targets) {
+    const listed = new Set();
+    for (const entry of request.targets) {
+      if (listed.has(entry.targetId))
+        throw new SessionReworkStoreError(
+          "invalid_request",
+          `Target "${entry.targetId}" appears twice in targets.`,
+        );
+      listed.add(entry.targetId);
+    }
+    for (const key of currentKeys)
+      if (!listed.has(key))
+        throw new SessionReworkStoreError(
+          "invalid_request",
+          `targets must list every target of the session; "${key}" is missing (remove it with state "removed").`,
+        );
+    const fresh = request.targets
+      .filter(
+        (entry) =>
+          !currentKeys.has(entry.targetId) && entry.state !== "removed",
+      )
+      .map((entry) => entry.targetId);
+    const known = await knownKeys(fresh);
+    for (const key of fresh)
+      if (!known.has(key))
+        throw new SessionReworkStoreError(
+          "target_not_found",
+          "A target is neither in the catalogue nor one of this space's targets.",
+          { status: 422, targetId: key },
+        );
+    targets = [];
+    for (const entry of request.targets) {
+      // Only a target the night never recorded (a rework's own
+      // addition) sent as removed is dropped for good; the others stay,
+      // `removed`.
+      if (entry.state === "removed" && !sourceKeys.has(entry.targetId)) {
+        dropped.push(entry.targetId);
+        continue;
+      }
+      targets.push({
+        targetId: entry.targetId,
+        state: entry.state,
+        startedAt: entry.startedAt ?? null,
+        finishedAt: entry.finishedAt ?? null,
+        frameCount: entry.frameCount ?? null,
+        exposureSeconds: entry.exposureSeconds ?? null,
+        filter: entry.filter ?? null,
+        reason: entry.reason ?? null,
+        // The passages set one at a time.
+        passages: entry.passages ?? null,
+      });
+    }
+  }
+  const finalKeys = new Set(
+    targets
+      ? targets.map((target) => target.targetId)
+      : current.map((target) => target.targetId),
+  );
+
+  // --- the events ------------------------------------------------
+  const { revision, added, moves, removals, hide } = await prepareReworkEvents(
+    transaction,
+    {
+      tenantId,
+      sessionId,
+      row,
+      layer,
+      request,
+      finalKeys,
+      timestamp,
+      source,
+      fail: (code, message, details) =>
+        new SessionReworkStoreError(code, message, details),
+    },
+  );
+
+  // --- the write -------------------------------------------------
+  const next = layerAfterRework(layer, {
+    targets,
+    dropped,
+    added,
+    eventMoves: moves,
+    eventRemovals: removals,
+    hide,
+  });
+  return { next, revision };
+}
+
+/**
  * The rework of a session (`session-rework.schema.json`): a **correction
  * layer** stored on the session's own row
  * (`observation_sessions.rework_json`, migration 80), read through by
@@ -108,103 +228,19 @@ export async function createSessionReworkRepository({
             session: await sessionResourceFor(transaction, row),
           };
 
-        const layer = parseLayer(row.rework_json);
         const built = await journal.targetsOfRow({
           tenantId,
           row,
           executor: transaction,
         });
-        const current = built.targets;
-        const currentKeys = new Set(current.map((target) => target.targetId));
-        // The targets the sources bring (the plan, the field, the debriefing,
-        // Astro Sync): a rework marks them `removed`, never erases them.
-        const sourceKeys = new Set(built.sourceKeys);
-
-        // --- the list of targets ---------------------------------------
-        let targets;
-        const dropped = [];
-        if (request.targets) {
-          const listed = new Set();
-          for (const entry of request.targets) {
-            if (listed.has(entry.targetId))
-              throw new SessionReworkStoreError(
-                "invalid_request",
-                `Target "${entry.targetId}" appears twice in targets.`,
-              );
-            listed.add(entry.targetId);
-          }
-          for (const key of currentKeys)
-            if (!listed.has(key))
-              throw new SessionReworkStoreError(
-                "invalid_request",
-                `targets must list every target of the session; "${key}" is missing (remove it with state "removed").`,
-              );
-          const fresh = request.targets
-            .filter(
-              (entry) =>
-                !currentKeys.has(entry.targetId) && entry.state !== "removed",
-            )
-            .map((entry) => entry.targetId);
-          const known = await knownTargetKeys(transaction, tenantId, fresh);
-          for (const key of fresh)
-            if (!known.has(key))
-              throw new SessionReworkStoreError(
-                "target_not_found",
-                "A target is neither in the catalogue nor one of this space's targets.",
-                { status: 422, targetId: key },
-              );
-          targets = [];
-          for (const entry of request.targets) {
-            // Only a target the night never recorded (a rework's own
-            // addition) sent as removed is dropped for good; the others stay,
-            // `removed`.
-            if (entry.state === "removed" && !sourceKeys.has(entry.targetId)) {
-              dropped.push(entry.targetId);
-              continue;
-            }
-            targets.push({
-              targetId: entry.targetId,
-              state: entry.state,
-              startedAt: entry.startedAt ?? null,
-              finishedAt: entry.finishedAt ?? null,
-              frameCount: entry.frameCount ?? null,
-              exposureSeconds: entry.exposureSeconds ?? null,
-              filter: entry.filter ?? null,
-              reason: entry.reason ?? null,
-              // The passages set one at a time.
-              passages: entry.passages ?? null,
-            });
-          }
-        }
-        const finalKeys = new Set(
-          targets
-            ? targets.map((target) => target.targetId)
-            : current.map((target) => target.targetId),
-        );
-
-        // --- the events ------------------------------------------------
-        const { revision, added, moves, removals, hide } =
-          await prepareReworkEvents(transaction, {
-            tenantId,
-            sessionId,
-            row,
-            layer,
-            request,
-            finalKeys,
-            timestamp,
-            source,
-            fail: (code, message, details) =>
-              new SessionReworkStoreError(code, message, details),
-          });
-
-        // --- the write -------------------------------------------------
-        const next = layerAfterRework(layer, {
-          targets,
-          dropped,
-          added,
-          eventMoves: moves,
-          eventRemovals: removals,
-          hide,
+        const { next, revision } = await reworkedLayerOf(transaction, {
+          tenantId,
+          sessionId,
+          row,
+          built,
+          request,
+          timestamp,
+          source,
         });
         const updated = await transaction.run(
           `UPDATE observation_sessions

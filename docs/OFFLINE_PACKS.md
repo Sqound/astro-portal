@@ -96,7 +96,11 @@ current, only the component being computed as it last was — with
 (`fresh` otherwise). Only a portal that has never computed a manifest
 answers `503` with `Retry-After` (the last computation's duration, 5 to
 120 s) and `offline_pack_preparing`, in the error envelope and at the top of
-the body. To make that answer rare, a service asks itself for
+the body. The checks a manifest request makes of the data files (some sixty
+`stat`s, each a billed open on a network share) are kept in memory for 30 s
+and shared by concurrent requests: a file replaced on the disk is seen at the
+latest after that time. `ASTRO_PORTAL_FILE_CHECK_CACHE_MS` sets the duration
+(`0` keeps nothing). To make that answer rare, a service asks itself for
 its manifest once it is ready, in the background (asked again after each
 `Retry-After`, each attempt in the log; never in development;
 `ASTRO_PORTAL_OFFLINE_PACK_WARMUP=off` disables it), so that the
@@ -286,7 +290,7 @@ see [Licences and attribution](#licences-and-attribution)).
 
 | Field                  | Meaning                                                                                                                                                                                                                                          |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `survey`               | `{ id, hipsId, format, tileWidth, maxOrder, frame, attribution, license, licenseUrl, imageryCopyright, upstreamRoot, upstreamRoots }`.                                                                                                           |
+| `survey`               | `{ id, hipsId, format, tileWidth, maxOrder, frame, attribution, tilingLicense, imageryLicense, licenseUrl, imageryCopyright, upstreamRoot, upstreamRoots }`.                                                                                     |
 | `meanTileBytes`        | Kept for a reader that predates `meanTileBytesByOrder`: the tile-count-weighted mean over the lowest tier's own orders (0..3).                                                                                                                   |
 | `meanTileBytesByOrder` | Mean bytes/tile per HEALPix order (tile size grows with order); observed from the mirror's own real fetches once enough exist, the documented constants (`dssColourMeanTileBytesByOrder`, `packages/portal/src/sky-tiles/surveys.js`) otherwise. |
 | `archiveChunkDelta`    | `4` — one archive at order `N ≥ archiveChunkDelta` aggregates every tile under one ancestor cell `archiveChunkDelta` orders up.                                                                                                                  |
@@ -378,6 +382,23 @@ portal lists it, and serves `GET /v1/offline-pack/solve-catalogue/stars.bin`
 `<static data>/solve-catalogue/stars.bin` is installed. HYG v4.1 is
 CC BY-SA 4.0: the converted file is an adaptation under the same licence.
 
+### `place-names` (`kind: "file-set"`) — optional
+
+Towns and villages of the world (GeoNames `cities500`: every place of more than
+500 inhabitants) with their names in the ten languages, a position, a country, a
+region, a population and a time zone, in one read-only SQLite file
+(`place-names.sqlite`, format in `packages/portal/src/places/place-names.js`).
+With it a phone can find a place by its name, and name a position by the nearest
+place, with no network. `required: false`; `revision` and the file's `checksum`
+are digests of the bytes; `places`, `locales` and `sourceDate` describe it;
+`attribution` and `license` credit GeoNames (CC BY 4.0). A portal lists it, and
+serves `GET /v1/offline-pack/place-names/place-names.sqlite` (ETag = the SHA-256
+of the bytes, `Range` honoured), when `<static data>/place-names/place-names.sqlite`
+(or the file `ASTRO_PORTAL_PLACE_NAMES_DB` names) is installed and is a place-names
+file. The service reads the same file as the last stage of the address search. A
+client that does not know the component ignores it. Building and depositing it:
+[STATIC_DATA.md § The place names](STATIC_DATA.md#the-place-names-place-names).
+
 ### `camera-catalogue` (`kind: "file-set"`) — optional, asked for
 
 The star catalogue of a telescope camera's plate solving (a guide camera
@@ -429,6 +450,44 @@ revision and the language manifest with its digest in `?rev=`. The contract
 the schema is `read-aloud-manifest.schema.json`. A static pack
 (`scripts/build-offline-pack.mjs`) does not carry this component yet.
 
+### `target-photos` (`kind: "photo-archives"`) — optional, asked for
+
+« Photos des cibles »: the pictures the catalogue shows of each target (its
+photograph and its visual preview, `photoUrl` and `visualPreviewUrl` of the
+index), so that the cards, the target sheets, the plans and the session
+pages keep their pictures without a network. `required: false`, never part
+of the base. They are the very files the image routes serve one by one
+(`/target-library-images/`, `/target-library-curated-images/`,
+`/target-library-visual-preview-images/`; `families` maps each archive folder
+to its route), packed into uncompressed ustar archives (`parts`): `best` (the
+catalogue's « Essentielles »), `extended` (« Étendues ») and the rest of the
+catalogue in 32 archives `all-00` … `all-31` (a target goes to the archive of
+a hash of its identifier, so a target added changes one archive). `levels`
+lists the three levels named after the catalogue's selections, cumulatively
+(`best` ⊂ `extended` ⊂ `all`), each with the archives it needs and its
+`targets`, `photos` and `bytes`. A picture shown by two targets is packed
+once, in the lowest level. The third-party visual references
+(`/target-library-visual-images/`) are never packed: their licence reserves
+every right. A selected photograph travels as its reduced copy (longer side
+2 000 px at most, never enlarged, sRGB, JPEG quality 82, no metadata), the
+very file its online route serves since the same change: the original stays
+in storage, untouched and no longer served, and the copy is made once and
+kept under `<runtime>/target-library-reduced/`
+(`ASTRO_PORTAL_SELECTED_PHOTO_COPIES_DIR`). The catalogue gives its address
+with the recipe's revision (`?v=2000q82`), so no copy of an original cached
+as `immutable` (phone, browser, CDN) stands in for it.
+
+The archives are built in the background from the catalogue (never in a
+request), under `<runtime>/offline-pack/target-photos/`
+(`ASTRO_PORTAL_TARGET_PHOTOS_PACK_DIR`), again only for the archives whose
+files changed; a level is listed once every archive it needs is built, and the
+component is absent until `best` is. `ASTRO_PORTAL_OFFLINE_TARGET_PHOTOS=off`
+offers none. Served by `GET /v1/offline-pack/target-photos/{part}.tar`: guest
+access, `ETag` the SHA-256 of the bytes, `Range` honoured,
+`Cache-Control: no-transform`; behind a download host, each archive is
+addressed with its own digest in `?rev=`. A static pack does not carry this
+component yet.
+
 ## Resumable downloads
 
 The file routes of this portal — `sky-quality/{manifest.json,raster.bin}` and
@@ -468,21 +527,21 @@ another:
   field carries. CC BY 4.0 permits redistribution with attribution: this
   component is safe to include in a publicly distributed pack as
   long as that attribution travels with it.
-- **`sky-backdrop`** — the HiPS tiling itself is **ODbL-1.0**; the DSS
-  imagery the tiles are cut from remains under its own copyright (Caltech,
-  AAO, SERC/PPARC, AURA) and is **not** public domain. See
-  [SKY_TILES_MIRROR.md § Licensing](SKY_TILES_MIRROR.md#licensing): mirroring
-  tiles for personal or small-group use is one thing, redistributing a
-  packaged copy of the imagery to the public is a different question that
-  document does not answer on an operator's behalf. **Do not include this
-  component in a pack you distribute beyond your own use without your own
-  agreement with STScI/CDS covering that redistribution.** An instance that
-  only ever serves the operator's own devices is a materially different case
-  from publishing a downloadable pack to strangers.
+- **`sky-backdrop`** — the CDS HiPS tiling is **ODbL-1.0**. The DSS
+  imagery belongs to its copyright holders, including Caltech, AAO,
+  SERC/PPARC (now STFC), the Anglo-Australian Observatory Board and AURA.
+  The STScI DSS terms are **CC BY-NC-SA 4.0**. A full local archive exists and is uploaded
+  to our own storage; the service also provides offline packs. See
+  [SKY_TILES_MIRROR.md § Licensing](SKY_TILES_MIRROR.md#licensing).
 
 - **`solve-catalogue`** — HYG v4.1, David Nash, astronexus.com,
   **CC BY-SA 4.0**; the converted file is an adaptation under the same
   licence.
+- **`place-names`** — GeoNames (geonames.org), **CC BY 4.0**
+  (<https://www.geonames.org/export/>, "Terms and Conditions"): credit GeoNames
+  with a link; the file is an adaptation (reduced, languages filtered). It is
+  safe to include in a publicly distributed pack as long as that attribution
+  travels with it.
 - **`camera-catalogue`** — Tycho-2 Catalogue (Høg et al. 2000), ESA
   Hipparcos mission, **CC BY-NC 3.0 IGO** (the ReadMe of VizieR I/259). The
   ESA archives ask a written authorisation before any commercial use; it was
@@ -495,6 +554,14 @@ another:
   texts read are the portal's own pages; the audio is generated once by the
   operator and contains no data of any person. Nothing of it is committed to
   this repository.
+
+- **`target-photos`** — the licences of the pictures the image routes already
+  serve, unchanged: the survey photographs are DSS2 colour (STScI, POSS-II via
+  CDS; STScI terms **CC BY-NC-SA 4.0**), the
+  selected photographs NSF NOIRLab (**CC BY 4.0**, each with its credit line),
+  the visual previews derived from DSS2. The component's `attribution` repeats
+  the index's; each picture's credit travels with the catalogue (the index and
+  the published pages), never in the archive.
 
 ## Adding packs to a private portal
 

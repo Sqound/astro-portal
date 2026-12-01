@@ -1,4 +1,4 @@
-import { stellariumLocales } from "astro-contracts/locales";
+import { stellariumCode, stellariumLocales } from "astro-contracts/locales";
 
 const loaders = new Map();
 
@@ -32,4 +32,24 @@ export function loadStellariumTranslations(locale) {
 
 export function translateStellariumLabel(translations, _domain, label) {
   return translations?.[label] || label;
+}
+
+// The engine draws with one font per slot and has no fallback between fonts,
+// and its own Noto Sans has no ideograph: the Japanese and Chinese names are
+// drawn with the regional face of Noto Sans CJK cut to what their dictionary
+// writes (`scripts/build-stellarium-fonts.mjs`).  Only the face of the
+// displayed language is ever requested.
+const cjkRegions = { ja: "jp", zh_CN: "sc", zh_TW: "tc" };
+
+/**
+ * The font files of the sky map for `locale`, `{ regular, bold }` as URLs of
+ * the portal itself, or `null` when the engine's own Noto Sans is enough.
+ */
+export function stellariumCjkFonts(locale) {
+  const region =
+    cjkRegions[translatedLocale(locale) ? stellariumCode(locale) : ""];
+  if (!region) return null;
+  const face = (weight) =>
+    `/vendor/stellarium/fonts/NotoSansCJK${region}-${weight}.subset.otf`;
+  return { regular: face("Regular"), bold: face("Bold") };
 }

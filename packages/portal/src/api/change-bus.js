@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Client as PostgresClient } from "pg";
 import { CHANGE_SIGNAL_DOMAINS } from "astro-contracts/change-signal";
+import { deferUntilCommitted } from "../persistence/ambient-transaction.js";
 
 /**
  * The in-process reactive change bus. Every domain write, on every
@@ -32,16 +33,52 @@ import { CHANGE_SIGNAL_DOMAINS } from "astro-contracts/change-signal";
 
 const BUFFER_LIMIT = 256;
 
-// Identifies this server process's lifetime. A fresh process never reuses a
-// prior boot's cursors, so a client presenting an old boot's Last-Event-ID
-// is unambiguously told to resync rather than risk a coincidental sequence
-// match against a different process's history.
-const BOOT_ID = randomUUID();
+/**
+ * The bus's state belongs to the process, not to this module: it is kept on
+ * `globalThis` under a `Symbol.for` key. The service's build loads this
+ * module more than once in one process (the server's own copy and the copies
+ * Next bundles into its routes); with module-level state each copy kept its
+ * own subscribers, cursors and `LISTEN` connection, and the database driver
+ * (`database.ts`) could not be shared without the copies missing each other's
+ * changes. Sharing everything here (boot, tenants, bridge) keeps one bus and
+ * one `LISTEN` connection per process, whatever the number of copies.
+ *
+ * Test seam only: an import of this file with `?instance=<name>` in its
+ * address (`change-bus-postgres.test.mjs`) gets its own state, standing for
+ * another process in one Node test process. No production import carries a
+ * query string.
+ */
+function sharedStateKey() {
+  let instance = null;
+  try {
+    instance = new URL(import.meta.url).searchParams.get("instance");
+  } catch {
+    instance = null;
+  }
+  return Symbol.for(
+    instance
+      ? `astro-portal.change-bus#${instance}`
+      : "astro-portal.change-bus",
+  );
+}
+const SHARED_STATE = sharedStateKey();
+
+/** @type {{ bootId: string, tenants: Map<string, { nextSeq: number, buffer: Array<{seq: number, cursor: string, domains: string[], originClientInstanceId: string|null}>, listeners: Set<(event: object) => void> }>, bridge: { emitterId: string, client: import("pg").Client | null, stopped: boolean, connected: boolean, backoffMs: number, timer: NodeJS.Timeout | null, everConnected: boolean, ready: Promise<void> } | null }} */
+const shared = (globalThis[SHARED_STATE] ??= {
+  // Identifies this server process's lifetime. A fresh process never reuses a
+  // prior boot's cursors, so a client presenting an old boot's Last-Event-ID
+  // is unambiguously told to resync rather than risk a coincidental sequence
+  // match against a different process's history.
+  bootId: randomUUID(),
+  tenants: new Map(),
+  bridge: null,
+});
+
+const BOOT_ID = shared.bootId;
 
 const DOMAIN_SET = new Set(CHANGE_SIGNAL_DOMAINS);
 
-/** @type {Map<string, { nextSeq: number, buffer: Array<{seq: number, cursor: string, domains: string[], originClientInstanceId: string|null}>, listeners: Set<(event: object) => void> }>} */
-const tenants = new Map();
+const tenants = shared.tenants;
 
 function tenantState(tenantId, { create = true } = {}) {
   let state = tenants.get(tenantId);
@@ -96,6 +133,18 @@ export function publishChange({
   const normalizedOrigin = originClientInstanceId
     ? String(originClientInstanceId)
     : null;
+  // A write inside `inOneTransaction` (persistence/ambient-transaction.js) is
+  // announced once that transaction commits, never if it rolls back.
+  if (
+    deferUntilCommitted(() =>
+      publishChange({
+        tenantId: normalizedTenantId,
+        domains: normalizedDomains,
+        originClientInstanceId: normalizedOrigin,
+      }),
+    )
+  )
+    return null;
 
   const event = deliverLocally(
     normalizedTenantId,
@@ -262,9 +311,6 @@ const NOTIFY_PAYLOAD_LIMIT_BYTES = 8000;
 const RECONNECT_INITIAL_DELAY_MS = 1000;
 const RECONNECT_MAX_DELAY_MS = 30_000;
 
-/** @type {{ emitterId: string, client: import("pg").Client | null, stopped: boolean, connected: boolean, backoffMs: number, timer: NodeJS.Timeout | null, everConnected: boolean, ready: Promise<void> } | null} */
-let postgresBridge = null;
-
 /**
  * Starts (idempotently) this process's dedicated `LISTEN astro_changes`
  * connection, kept deliberately outside any pooled connection (a pool may
@@ -275,7 +321,7 @@ let postgresBridge = null;
 export function startPostgresBridge({ databaseUrl }) {
   if (!databaseUrl)
     throw new Error("startPostgresBridge requires a databaseUrl.");
-  if (postgresBridge && !postgresBridge.stopped) return postgresBridge.ready;
+  if (shared.bridge && !shared.bridge.stopped) return shared.bridge.ready;
   const bridge = {
     emitterId: BOOT_ID,
     client: null,
@@ -286,7 +332,7 @@ export function startPostgresBridge({ databaseUrl }) {
     everConnected: false,
     ready: Promise.resolve(),
   };
-  postgresBridge = bridge;
+  shared.bridge = bridge;
   bridge.ready = connectPostgresBridge(bridge, databaseUrl);
   return bridge.ready;
 }
@@ -304,7 +350,7 @@ async function connectPostgresBridge(bridge, databaseUrl) {
   // actually gone (after an error, or a clean server-side close).
   client.on("error", () => {});
   client.on("end", () => {
-    if (bridge.stopped || postgresBridge !== bridge) return;
+    if (bridge.stopped || shared.bridge !== bridge) return;
     bridge.client = null;
     bridge.connected = false;
     scheduleReconnect(bridge, databaseUrl);
@@ -371,7 +417,7 @@ function resyncEverySubscribedTenant() {
  * 8000-byte `NOTIFY` limit.
  */
 function notifyPostgres(tenantId, domains, originClientInstanceId) {
-  const bridge = postgresBridge;
+  const bridge = shared.bridge;
   if (!bridge || bridge.stopped || !bridge.client) return;
   const payload = JSON.stringify({
     emitterId: bridge.emitterId,
@@ -380,8 +426,14 @@ function notifyPostgres(tenantId, domains, originClientInstanceId) {
     originClientInstanceId,
   });
   if (Buffer.byteLength(payload, "utf8") > NOTIFY_PAYLOAD_LIMIT_BYTES) return;
-  bridge.client
-    .query("SELECT pg_notify($1, $2)", [NOTIFY_CHANNEL, payload])
+  // One notification at a time on the bridge's connection, in order: several
+  // writes announced together (a night of an import, once committed) never
+  // send two queries at once on one client.
+  const client = bridge.client;
+  bridge.notifying = (bridge.notifying ?? Promise.resolve())
+    .then(() =>
+      client.query("SELECT pg_notify($1, $2)", [NOTIFY_CHANNEL, payload]),
+    )
     .catch(() => {
       // A publish must never throw because the cross-process relay hiccuped:
       // this process's own local subscribers already got the event above.
@@ -390,9 +442,9 @@ function notifyPostgres(tenantId, domains, originClientInstanceId) {
 
 /** Stops the bridge and closes its connection. Test/shutdown use only. */
 export async function stopPostgresBridge() {
-  const bridge = postgresBridge;
+  const bridge = shared.bridge;
   if (!bridge) return;
-  postgresBridge = null;
+  shared.bridge = null;
   bridge.stopped = true;
   if (bridge.timer) clearTimeout(bridge.timer);
   if (bridge.client) {
@@ -409,7 +461,7 @@ export async function stopPostgresBridge() {
  * Tests poll this instead of racing the connection themselves.
  */
 export function _postgresBridgeConnectedForTests() {
-  return Boolean(postgresBridge && postgresBridge.connected);
+  return Boolean(shared.bridge && shared.bridge.connected);
 }
 
 /**
@@ -418,5 +470,5 @@ export function _postgresBridgeConnectedForTests() {
  * logic must take it from here exactly as it would for a real outage.
  */
 export function _simulateDisconnectForTests() {
-  if (postgresBridge?.client) postgresBridge.client.end().catch(() => {});
+  if (shared.bridge?.client) shared.bridge.client.end().catch(() => {});
 }

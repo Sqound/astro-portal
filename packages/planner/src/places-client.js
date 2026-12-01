@@ -1,6 +1,9 @@
 // Device-only last-result cache, bounded to 30 days; never shared or bundled.
 import { requestJson } from "portal/components/sessions/portal-fetch.js";
-import { normaliseHorizonMask } from "portal/planner/horizon-mask.js";
+import {
+  libraryPlaceHorizons,
+  planPlaceCopy,
+} from "portal/planner/horizon-mask.js";
 import {
   knownElevation,
   normalizeKnownPlaceLink,
@@ -269,6 +272,10 @@ export function placeWriteBody(place, editedAt) {
   const knownPlace = normalizeKnownPlaceLink(place.knownPlace);
   const locality = String(place.locality ?? "").trim();
   const note = String(place.note ?? "").trim();
+  // Its horizons and their combined mask (a mask edited by a screen that
+  // knows only the one mask goes to the first horizon, or to the one the
+  // place names): every write carries them.
+  const horizons = libraryPlaceHorizons(place);
   return {
     id: String(place.id),
     name: name.slice(0, 100),
@@ -287,9 +294,8 @@ export function placeWriteBody(place, editedAt) {
     ...(place.timeZone && place.timeZoneSource === "chosen"
       ? { timeZoneSource: "chosen" }
       : {}),
-    horizonMask: place.horizonMask
-      ? normaliseHorizonMask(place.horizonMask)
-      : null,
+    horizons: horizons.horizons,
+    horizonMask: horizons.horizonMask,
     ...(place.horizonStatus === "verified" ||
     place.horizonStatus === "unverified"
       ? { horizonStatus: place.horizonStatus }
@@ -329,9 +335,11 @@ export function placeOfService(value) {
 /**
  * What a plan keeps of a place of mine: the place without the service's
  * bookkeeping (`usage`, `editedAt`, `createdAt`, `updatedAt`), and without
- * its `kind` and `note`, which never enter a plan.
+ * its `kind` and `note`, which never enter a plan; with ONE of its horizons,
+ * `horizonId` (the first one when none is chosen), as `horizon: { id, name }`
+ * and that horizon's mask (`planPlaceCopy`, HORIZONS-01-MODEL).
  */
-export function planCopyOfPlace(place) {
+export function planCopyOfPlace(place, horizonId = null) {
   const {
     usage: _usage,
     editedAt: _editedAt,
@@ -341,7 +349,7 @@ export function planCopyOfPlace(place) {
     note: _note,
     ...copy
   } = place ?? {};
-  return copy;
+  return planPlaceCopy(copy, horizonId);
 }
 
 async function failureOf(response, fallbackMessage) {
@@ -403,6 +411,31 @@ export function createSpacePlacesClient({ request = requestJson } = {}) {
       return answer.deleted === true
         ? { deleted: true }
         : { deleted: false, place: placeOfService(answer.place) };
+    },
+    /**
+     * `POST /v1/places/{keptId}/merge` (PLACES-MERGE-01): `{ place, applied,
+     * repointed, droppedHorizons }`, the kept place after the merge;
+     * `place_not_found` (404) and `place_already_merged` (409) reject.
+     */
+    async merge(keptId, absorbedId, editedAt = Date.now()) {
+      const response = await request(
+        `/api/v1/places/${encodeURIComponent(keptId)}/merge`,
+        {
+          method: "POST",
+          body: {
+            absorbedPlaceId: absorbedId,
+            editedAt: new Date(editedAt).toISOString(),
+          },
+        },
+      );
+      if (!response.ok) throw await failureOf(response, "place_merge_failed");
+      const answer = await response.json();
+      return {
+        place: answer.place ? placeOfService(answer.place) : null,
+        applied: answer.applied === true,
+        repointed: answer.repointed ?? null,
+        droppedHorizons: answer.droppedHorizons ?? [],
+      };
     },
     /** `PUT /v1/places/default`: `{ defaultPlaceId, defaultPlaceEditedAt, applied }`. */
     async setDefault(placeId, editedAt = Date.now()) {

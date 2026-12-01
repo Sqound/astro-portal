@@ -358,6 +358,18 @@ export function addedEventsBody(draft) {
                 sky: event.sky,
                 ...(event.cause ? { cause: event.cause } : {}),
                 ...(event.text ? { notes: event.text.slice(0, 300) } : {}),
+                // « Conditions de la nuit » (additive): transparency and
+                // seeing 1 to 5, the wind as felt, the dew.
+                ...(Number.isInteger(event.transparency)
+                  ? { transparency: event.transparency }
+                  : {}),
+                ...(Number.isInteger(event.seeing)
+                  ? { seeing: event.seeing }
+                  : {}),
+                ...(event.wind ? { wind: event.wind } : {}),
+                ...(event.dew === true || event.dew === false
+                  ? { dew: event.dew }
+                  : {}),
               }
             : event.kind === "incident"
               ? { description: event.text }
@@ -386,12 +398,18 @@ export function eventReplacementsBody(draft) {
     const original = form.payload ?? {};
     const kept = {
       note: [],
-      sky: ["seeing", "transparency"],
+      sky: ["seeing", "transparency", "wind", "dew"],
       incident: ["equipmentId", "severity"],
       pause: [],
     }[form.kind];
     for (const key of kept)
-      if (original[key] !== undefined && event.payload[key] === undefined)
+      // A key the form carries (`null`: removed by the person) is not
+      // brought back from the original.
+      if (
+        original[key] !== undefined &&
+        event.payload[key] === undefined &&
+        form[key] === undefined
+      )
         event.payload[key] = original[key];
     return { eventId, event };
   });
@@ -427,6 +445,12 @@ export const reportForm = (report, detected = null) => ({
   text: report.text ?? (isDetectedKind(report.kind) ? detected : null),
   sky: report.sky ?? null,
   cause: report.cause ?? null,
+  // What the report already says of the conditions (the form shows and edits
+  // it; a touch removed is removed).
+  transparency: report.payload?.transparency ?? null,
+  seeing: report.payload?.seeing ?? null,
+  wind: report.payload?.wind ?? null,
+  dew: typeof report.payload?.dew === "boolean" ? report.payload.dew : null,
 });
 
 /**

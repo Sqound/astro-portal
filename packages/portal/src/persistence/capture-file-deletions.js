@@ -15,7 +15,9 @@
  *
  * Two guards keep a late task from deleting what is wanted again. A digest
  * that an image of the space holds again (the same bytes sent after the
- * deletion) cancels the task; one an upload in progress is about to publish
+ * deletion), or a file attached to a capture for a task of every file,
+ * cancels the task (a file attached to a capture has no derived file, so it
+ * never cancels the deletion of the derived files of the image it was); one an upload in progress is about to publish
  * defers it. The files are named by their digest alone, so both are the
  * rule, not a rarity.
  */
@@ -109,7 +111,19 @@ export function createFileDeletionRunner({
   };
 
   const held = async (task) => {
-    for (const table of ["capture_variants", "captures"]) {
+    // A file attached to a capture keeps its original, never a derived file.
+    // The photo or sketch of a night (`session_images`) keeps both: it has
+    // a thumbnail of its own, written beside its original.
+    const tables =
+      task.scope === FILE_DELETION_SCOPES.derived
+        ? ["capture_variants", "captures", "session_images"]
+        : [
+            "capture_variants",
+            "captures",
+            "capture_attachments",
+            "session_images",
+          ];
+    for (const table of tables) {
       const row = (
         await db.query(
           `SELECT 1 AS found FROM ${table} WHERE tenant_id = ? AND sha256 = ? LIMIT 1`,

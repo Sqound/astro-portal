@@ -65,6 +65,7 @@ export default async function Sessions({ params, searchParams }) {
       }
       journal={result.journal ?? null}
       curves={result.curves ?? {}}
+      digests={result.digests ?? {}}
       promise={result.promise ?? {}}
       pictures={result.pictures ?? {}}
       deleted={result.deleted ?? null}

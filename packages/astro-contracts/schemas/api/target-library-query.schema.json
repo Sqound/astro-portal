@@ -294,7 +294,21 @@
         },
         "constellation": {
           "type": "string",
-          "description": "The IAU abbreviation of a constellation (`Lyr`), or any name that names it (`Lyre`, `Lyra`): it filters every type, the bright stars and the constellations included."
+          "description": "The IAU abbreviation of a constellation (`Lyr`), or any name that names it (`Lyre`, `Lyra`): it filters every type, the bright stars and the constellations included. Several, « ou », are separated by commas (`Cyg,Lyr`)."
+        },
+        "magnitudeMax": {
+          "type": "number",
+          "description": "The faintest integrated magnitude kept (`9`: « plus brillante que 9 », a small number is a bright target). A target with no magnitude is left out while this is set. Absent: no limit."
+        },
+        "sizeMin": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The smallest major axis kept, in arcminutes (the limit is included). A target with no size is left out while this or `sizeMax` is set. Absent: no limit."
+        },
+        "sizeMax": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The largest major axis kept, in arcminutes (the limit is included). A `sizeMin` above `sizeMax` keeps nothing. Absent: no limit."
         },
         "catalogue": {
           "type": "string"
@@ -330,6 +344,18 @@
         },
         "favoriteMode": {
           "enum": ["", "photo", "visual"]
+        },
+        "done": {
+          "enum": ["", "photo", "visual", "both", "none"],
+          "description": "ALREADY-CAPTURED-FILTER-01, « Déjà faite »: `photo` keeps the targets the reader photographed (observed too or not), `visual` the ones observed, `both` the ones done both ways, `none` the ones done neither way, read from `photoKeys` and `visualKeys`. Like a favorites restriction it narrows the pool every counter describes, and an answer to it is `no-store`. Absent or empty: no filter; any other value is `400 invalid_request`."
+        },
+        "photoKeys": {
+          "type": "string",
+          "description": "With `done`: the targets the reader photographed, as a comma-separated list of identifiers or designations (at most 500, each at most 200 characters), matched by the catalogue's lookup keys exactly as a capture is (`M 31`, `m31` and `NGC 224` all name M31). Only the reader's device or browser knows them (the captures of its space, the history of its plans)."
+        },
+        "visualKeys": {
+          "type": "string",
+          "description": "With `done`: the targets the reader observed, in the form of `photoKeys`."
         },
         "sort": {
           "enum": ["", "designation", "planner", "notoriety"],

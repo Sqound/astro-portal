@@ -97,3 +97,23 @@ test("the place and the constraints are bounded numbers", () => {
     /moonSeparationMinimumByFilter/,
   );
 });
+
+test("a project names the one horizon of its place it observes from, and nothing more", () => {
+  const withHorizon = (horizon) =>
+    projectBody({ place: { ...projectBody().place, horizon } });
+  assert.deepEqual(
+    normalizeProjectWrite(withHorizon({ id: "post-2", name: " Jardin " }))
+      .fields.place.horizon,
+    { id: "post-2", name: "Jardin" },
+  );
+  assert.equal(
+    "horizon" in normalizeProjectWrite(projectBody()).fields.place,
+    false,
+  );
+  refusedBody(withHorizon({ id: "post 2", name: "Jardin" }), /horizon/);
+  refusedBody(withHorizon({ id: "post-2" }), /horizon/);
+  refusedBody(
+    withHorizon({ id: "post-2", name: "Jardin", mask: {} }),
+    /horizon/,
+  );
+});

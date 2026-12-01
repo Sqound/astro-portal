@@ -36,6 +36,19 @@ test("the plan leaves the host with its place's name and rounded coordinates, wi
     items: [{ id: "a", targetId: "m57" }],
   });
   assert.equal(nightShareCodeOfLink(nightShareLink("km7q2x")), "KM7Q2X");
+  assert.equal(nightShareLink("km7q2x"), "HTTPS://WWW.OMNASTRO.SPACE/N/KM7Q2X");
+  for (const link of [
+    "https://www.omnastro.space/n/km7q2x",
+    "https://omnastro.space/N/KM7Q2X",
+    "https://www.planastro.space/n/km7q2x",
+    "HTTPS://WWW.PLANASTRO.SPACE/N/KM7Q2X",
+    "https://planastro.space/n/KM7Q2X",
+  ])
+    assert.equal(nightShareCodeOfLink(link), "KM7Q2X", link);
+  assert.equal(
+    nightShareCodeOfLink("https://www.omnastro.space.example/n/KM7Q2X"),
+    null,
+  );
   assert.equal(nightShareCodeOfLink("https://portal.example/n/KM7Q2X"), null);
   assert.ok(!nightShareTag("KM7Q2X").includes("KM7Q2X"));
 });
@@ -147,4 +160,83 @@ test("the shared night never carries an event of the mount, of a smart telescope
     nightShareEvents(events).map((event) => event.type),
     ["target_finished", "pause"],
   );
+});
+
+// GUIDED-PARTY-01: the guided messages' version 2 beside a viewer of version 1.
+
+test("the star seekers: each viewer gets the guided messages of its own version, an older one still counts", () => {
+  const space = nightShareScript({ code: "KM7Q2X", steps: [] }).proof;
+  const hello = (name, extra) => ({
+    v: 1,
+    t: "hello",
+    s: 1,
+    b: {
+      device: `dev-${name}`,
+      epoch: "e",
+      role: "viewer",
+      space,
+      name,
+      version: 1,
+      ...extra,
+    },
+  });
+  const step = "1:vega";
+  const result = nightShareScript({
+    code: "KM7Q2X",
+    label: "Soirée",
+    deviceId: "dev-host",
+    epoch: "run-host",
+    steps: [
+      { guided: { v: 2, rule: "race", evening: { index: 0 } } },
+      { connect: "lea" },
+      {
+        receive: {
+          from: "lea",
+          message: hello("Léa", { avatar: "comet", guided: 2 }),
+        },
+      },
+      { connect: "old" },
+      { receive: { from: "old", message: hello("", {}) } },
+      {
+        receive: {
+          from: "old",
+          message: { v: 1, t: "seen", s: 2, b: { v: 1, step } },
+        },
+      },
+      {
+        receive: {
+          from: "lea",
+          message: {
+            v: 1,
+            t: "seen",
+            s: 2,
+            b: { v: 2, step, at: 5, kind: "seen" },
+          },
+        },
+      },
+      { turn: { v: 2, step, by: { name: "Max" }, since: 9 } },
+    ],
+  });
+  const guidedTo = (index, peer) =>
+    result.steps[index].find(
+      (action) => action.send === peer && action.message.t === "guided",
+    ).message.b;
+  assert.deepEqual(guidedTo(2, "lea"), {
+    v: 2,
+    evening: { index: 0 },
+    rule: "race",
+  });
+  assert.deepEqual(guidedTo(4, "old"), { v: 1, evening: { index: 0 } });
+  assert.deepEqual(result.steps[5], [{ seen: "old", step, kind: "found" }]);
+  assert.deepEqual(result.steps[6], [{ seen: "lea", step, kind: "seen" }]);
+  assert.deepEqual(
+    result.steps[7].map((action) => action.send),
+    ["lea"],
+  );
+  assert.deepEqual(result.steps[7][0].message.b, {
+    v: 2,
+    step,
+    by: { name: "Max" },
+    since: 9,
+  });
 });

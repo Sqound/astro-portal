@@ -372,7 +372,9 @@ export function eyepieceRenderFromVerdict(verdict, render) {
   );
   if (verdict.status !== "unlikely")
     cutoff = Math.min(cutoff, v.visibleCutoffMaximum);
-  else cutoff = Math.max(cutoff, v.difficultCutoffMinimum);
+  // « Peu probable » (TARGET-VISIBILITY-02, Q10): the nebulosity is gone,
+  // only the stars' peaks pass.
+  else cutoff = v.cutoffMaximum;
   let gain = clamp(
     v.gainAtZero + v.gainSlope * (margin - penalty + v.gainMarginOffset),
     v.gainMinimum,

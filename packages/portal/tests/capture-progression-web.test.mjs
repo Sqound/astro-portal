@@ -53,8 +53,10 @@ test("« Progression de la nuit »: the milestones in a strip, from the first to
   );
   assert.ok(markup.includes('alt="Jalon 1 — 1 pose"'), markup);
   assert.ok(markup.includes('alt="Jalon 4 — 68 poses"'), markup);
-  // A milestone without its thumbnail yet keeps its place and its frames.
-  assert.equal((markup.match(/<img /g) ?? []).length, 4);
+  // A milestone without its thumbnail yet asks for it all the same: the
+  // route stands the shared copy in, or the frame « Vignette en
+  // préparation » does (`PendingThumbnail.js`).
+  assert.equal((markup.match(/<img /g) ?? []).length, 5);
 });
 
 test("no progression: no zone", () => {

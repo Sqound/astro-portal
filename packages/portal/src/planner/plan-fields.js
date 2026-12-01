@@ -206,6 +206,9 @@ function comparable(rowId, values) {
         elevation: place.elevation,
         timeZone: place.timeZone,
         horizonMask: place.horizonMask,
+        // The one horizon the plan observes from, as the person knows it: its
+        // name (its id is bookkeeping, like the place's own).
+        horizon: isObject(place.horizon) ? place.horizon.name : undefined,
       };
     }
     case "mountSafety": {

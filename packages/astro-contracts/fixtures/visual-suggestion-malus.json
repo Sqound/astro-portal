@@ -89,6 +89,47 @@
       ],
       "id": "difficult-generic-pair-pays-both",
       "result": { "difficult": 12.5, "malus": 23.5, "size": 3 }
+    },
+    {
+      "args": [
+        { "sizeShare": 0, "status": "unknown", "visible": true },
+        {
+          "id": "x",
+          "skyTarget": { "typeKey": "Nébuleuse en émission" },
+          "tags": []
+        }
+      ],
+      "id": "unknown-nebula-without-magnitude-pays-difficult",
+      "result": { "difficult": 10, "malus": 10, "size": 0 }
+    },
+    {
+      "args": [
+        { "sizeShare": 0, "status": "unknown", "visible": true },
+        { "id": "x", "skyTarget": { "typeKey": "Galaxie" }, "tags": [] }
+      ],
+      "id": "unknown-galaxy-without-magnitude-pays-difficult",
+      "result": { "difficult": 10, "malus": 10, "size": 0 }
+    },
+    {
+      "args": [
+        { "sizeShare": 0, "status": "unknown", "visible": true },
+        { "id": "x", "skyTarget": { "typeKey": "Amas ouvert" }, "tags": [] }
+      ],
+      "id": "unknown-cluster-without-magnitude-pays-nothing",
+      "result": { "difficult": 0, "malus": 0, "size": 0 }
+    },
+    {
+      "args": [{ "sizeShare": 0, "status": "unknown", "visible": true }, null],
+      "id": "unknown-without-target-pays-nothing",
+      "result": { "difficult": 0, "malus": 0, "size": 0 }
+    },
+    {
+      "args": [
+        { "magnitudeMargin": -0.92, "sizeShare": 0, "status": "difficult" },
+        { "id": "x", "skyTarget": { "typeKey": "Galaxie" }, "tags": [] }
+      ],
+      "id": "difficult-with-target-unchanged",
+      "result": { "difficult": 14.6, "malus": 14.6, "size": 0 }
     }
   ],
   "generatedFrom": "planner@1.0.0",

@@ -56,6 +56,7 @@ import {
   targetFilterCompatibility,
 } from "./filters.js";
 import {
+  visualDataLink,
   visualFilterGain,
   visualStructureRule,
   visualTargetStructure,
@@ -114,55 +115,51 @@ const apparentSizesArcmin = {
   Sadr: [150, 100],
 };
 
+// The planets' pictures are the portal's own (`examples/target-library-images/`,
+// served by `/target-library-images/`): the visitor's browser never asks the
+// pictures' origin for them.
 export const plannerPlanetDefinitions = [
   {
     body: Body.Mercury,
     name: "Mercure",
     apparentSizeArcmin: [0.2, 0.2],
-    imageUrl:
-      "https://images-assets.nasa.gov/image/PIA13823/PIA13823~thumb.jpg",
+    imageUrl: "/target-library-images/solar-system-mercury.jpg",
   },
   {
     body: Body.Venus,
     name: "Vénus",
     apparentSizeArcmin: [0.8, 0.8],
-    imageUrl:
-      "https://images-assets.nasa.gov/image/PIA23791/PIA23791~thumb.jpg",
+    imageUrl: "/target-library-images/solar-system-venus.jpg",
   },
   {
     body: Body.Mars,
     name: "Mars",
     apparentSizeArcmin: [0.4, 0.4],
-    imageUrl:
-      "https://images-assets.nasa.gov/image/PIA00407/PIA00407~thumb.jpg",
+    imageUrl: "/target-library-images/solar-system-mars.jpg",
   },
   {
     body: Body.Jupiter,
     name: "Jupiter",
     apparentSizeArcmin: [0.8, 0.8],
-    imageUrl:
-      "https://images-assets.nasa.gov/image/PIA01509/PIA01509~thumb.jpg",
+    imageUrl: "/target-library-images/solar-system-jupiter.jpg",
   },
   {
     body: Body.Saturn,
     name: "Saturne",
     apparentSizeArcmin: [0.5, 0.5],
-    imageUrl:
-      "https://images-assets.nasa.gov/image/PIA02225/PIA02225~thumb.jpg",
+    imageUrl: "/target-library-images/solar-system-saturn.jpg",
   },
   {
     body: Body.Uranus,
     name: "Uranus",
     apparentSizeArcmin: [0.1, 0.1],
-    imageUrl:
-      "https://images-assets.nasa.gov/image/PIA18182/PIA18182~thumb.jpg",
+    imageUrl: "/target-library-images/solar-system-uranus.jpg",
   },
   {
     body: Body.Neptune,
     name: "Neptune",
     apparentSizeArcmin: [0.05, 0.05],
-    imageUrl:
-      "https://images-assets.nasa.gov/image/PIA01492/PIA01492~thumb.jpg",
+    imageUrl: "/target-library-images/solar-system-neptune.jpg",
   },
 ];
 
@@ -1172,15 +1169,6 @@ export function planningTargets(
     String(source || "")
       .toLowerCase()
       .replaceAll(/[^a-z0-9]+/g, "");
-  const capturedBySource = new Map();
-  for (const target of capturedTargets) {
-    for (const source of [
-      target.stellarium?.source,
-      ...(target.objects || []),
-    ]) {
-      if (source) capturedBySource.set(sourceKey(source), target);
-    }
-  }
   const catalogue = Array.isArray(references.catalogue)
     ? references.catalogue
     : plannerCatalogue;
@@ -1204,26 +1192,22 @@ export function planningTargets(
   const curatedBySource = new Map(
     localizedCatalogue.map((target) => [sourceKey(target.source), target]),
   );
-  const curated = localizedCatalogue.map((target) => {
-    return {
-      ...target,
-      plannerSource: "catalogue",
-      hasCapture: capturedBySource.has(sourceKey(target.source)),
-    };
-  });
+  const curated = localizedCatalogue.map((target) => ({
+    ...target,
+    plannerSource: "catalogue",
+  }));
   const captures = capturedTargets.map((target) => {
     const source = target.stellarium?.source || target.objects?.[0];
     const curatedTarget = source
       ? curatedBySource.get(sourceKey(source))
       : null;
     if (!curatedTarget) {
-      return { ...target, plannerSource: "capture", hasCapture: true };
+      return { ...target, plannerSource: "capture" };
     }
     return {
       ...curatedTarget,
       ...target,
       plannerSource: "capture",
-      hasCapture: true,
       source: curatedTarget.source,
       coordinate: curatedTarget.coordinate,
       catalogue: curatedTarget.catalogue,
@@ -1606,6 +1590,20 @@ export function visualTargetKind(target) {
   return "general";
 }
 
+// The diffuse kinds of `visualTargetKind` (a galaxy, a nebula, a remnant, a
+// planetary nebula): without a magnitude, such a target is never said visible
+// at the eyepiece. One list for the preview's verdict (`target-preview.js`)
+// and the visual suggestions (`suggestion-ranking.js`).
+const visualDiffuseKinds = new Set([
+  "galaxy",
+  "nebula",
+  "faint-nebula",
+  "planetary",
+]);
+export function visualTargetDiffuse(target) {
+  return visualDiffuseKinds.has(visualTargetKind(target));
+}
+
 // The share (0 to 1) of the size penalty: too small for the magnification,
 // or too large for the true field (`visualSuitabilityRule`, 3.).
 function visualSizeFit(
@@ -1682,7 +1680,12 @@ export function visualSuitability(
   const rule = visualSuitabilityRule;
   const apertureMm = Number(profile?.apertureMm);
   const magnitude = visualFinite(target?.integratedMagnitude);
-  const size = target?.apparentSizeArcmin;
+  // A nebula catalogued with its cluster's size is read at the nebula's
+  // size, and is never « suitable » (`visual-model.js`, 3.).
+  const dataLink = visualDataLink(target);
+  const size = dataLink
+    ? dataLink.apparentSizeArcmin
+    : target?.apparentSizeArcmin;
   const targetDiameter = Array.isArray(size)
     ? Math.max(Number(size[0]) || 0, Number(size[1]) || 0) / 60
     : 0;
@@ -1783,6 +1786,7 @@ export function visualSuitability(
     fillingFactor,
     filterFamily: filterFamilyUsed,
     filterGain,
+    ...(dataLink ? { dataUncertain: dataLink.reason } : {}),
   };
   if (!Number.isFinite(magnitudeMargin)) {
     return {
@@ -1805,6 +1809,7 @@ export function visualSuitability(
     status:
       magnitudeMargin < 0 ||
       !exitPupilComfortable ||
+      dataLink !== null ||
       (structureClass === "filamentary" &&
         magnitudeMargin < visualStructureRule.filamentarySuitableMargin)
         ? "difficult"
@@ -2518,10 +2523,26 @@ export function restoredActivePlanId({ plans, activePlanId, date }) {
     : pendingForRememberedDate?.id || null;
 }
 
-// The altitude selector only ever offers this range; a stored value outside
-// it comes from an edited document, never from the UI.
-export const plannerMinAltitudeRange = [20, 40];
-export const plannerMoonSeparationRange = [10, 60];
+// F5 (RESTRICTIONS-THEMES-02, David 25/11/2026): the physical ranges — a
+// height from 0° to 90°, a distance to the Moon from 0° to 180°. A plan made
+// on the phone (whose choices cover them) is read as it was written, so a
+// later save of the plan never writes a narrower value back (they were 20–40°
+// and 10–60°).
+export const plannerMinAltitudeRange = [0, 90];
+export const plannerMoonSeparationRange = [0, 180];
+
+// The steps the menus offer; the plan's own value is added when it is not one
+// of them (`plannerConstraintOptions`), never swapped for the nearest step.
+export const plannerMinAltitudeSteps = [20, 25, 30, 35, 40];
+export const plannerMoonSeparationSteps = [15, 20, 25, 30, 35, 40, 45];
+
+/** [steps] with [value] among them, sorted, when it is a number not in them. */
+export function plannerConstraintOptions(steps, value) {
+  const number = Number(value);
+  if (value === null || value === undefined || value === "") return steps;
+  if (!Number.isFinite(number) || steps.includes(number)) return steps;
+  return [...steps, number].sort((a, b) => a - b);
+}
 
 function clampConstraint(value, [minimum, maximum]) {
   return Math.min(maximum, Math.max(minimum, value));

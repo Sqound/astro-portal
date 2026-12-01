@@ -1,7 +1,10 @@
 import { authEnabled, authService } from "../../../../lib/auth.server.js";
 import { spaceSignIn } from "../../../../lib/space-sign-in.server.js";
-import { deviceOrSessionReadV1Access } from "../../../../lib/v1/access.js";
-import { v1Error, v1Json, v1Unavailable } from "../../../../lib/v1/response.js";
+import {
+  deviceOrSessionReadV1Access,
+  sessionCheckFailure,
+} from "../../../../lib/v1/access.js";
+import { v1Json, v1Unavailable } from "../../../../lib/v1/response.js";
 
 /**
  * GET /v1/devices. Wherever a person signs in by e-mail code, « Mes appareils »
@@ -22,10 +25,6 @@ export async function GET(request) {
     const session = await auth.requireSession(request.headers);
     return v1Json(await auth.listDevices({ session }));
   } catch (error) {
-    return v1Error(error, {
-      code: "authentication_required",
-      message: "Authentication required.",
-      status: 401,
-    });
+    return sessionCheckFailure(error, request);
   }
 }

@@ -1,6 +1,9 @@
 import { getAccountExtensions } from "portal/account/extensions.js";
+import { TargetNights } from "./TargetNights.js";
 import { message } from "portal/i18n.js";
 import { JournalStatisticsDialog } from "./JournalStatisticsDialog.js";
+import { capturesCopyFor } from "../manage/captures-copy.js";
+import { PendingThumbnail } from "../manage/PendingThumbnail.js";
 import {
   counted,
   durationOf,
@@ -166,8 +169,9 @@ function BestCaptures({ captures, locale }) {
               href={`/${locale}/manage/captures/${encodeURIComponent(capture.captureId)}`}
               data-testid={`journal-statistics-capture-${capture.captureId}`}
             >
-              <img
+              <PendingThumbnail
                 src={`/api/v1/manage/captures/${encodeURIComponent(capture.captureId)}/media?variant=thumbnail`}
+                text={capturesCopyFor(locale).thumbnailPending}
                 alt=""
                 loading="lazy"
                 width="120"
@@ -637,6 +641,8 @@ export function JournalStatistics({ locale, statistics, filters }) {
           ) : (
             <p>{message(locale, "journalStatisticsTargetEmpty")}</p>
           )}
+          {/* C3: free of the statistics' right, it reads its own route. */}
+          <TargetNights targetId={filters.statsTarget} locale={locale} />
         </JournalStatisticsDialog>
       ) : null}
       {filters.statsInstrument ? (

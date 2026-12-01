@@ -167,6 +167,41 @@ test("isValidHealpixPix bounds pix to [0, 12*4^order)", () => {
   assert.ok(!isValidHealpixPix(0, -1));
 });
 
+test("parseSkyTileRequestPath accepts the whole-sky preview of an order up to 3, in the survey's format", () => {
+  assert.deepEqual(
+    parseSkyTileRequestPath(
+      ["Norder3", "Allsky.jpg"],
+      survey,
+      archiveChunkDelta,
+    ),
+    { kind: "allsky", order: 3, extension: "jpg" },
+  );
+  assert.equal(
+    parseSkyTileRequestPath(
+      ["Norder4", "Allsky.jpg"],
+      survey,
+      archiveChunkDelta,
+    ),
+    null,
+  );
+  assert.equal(
+    parseSkyTileRequestPath(
+      ["Norder3", "Allsky.png"],
+      survey,
+      archiveChunkDelta,
+    ),
+    null,
+  );
+  assert.equal(
+    parseSkyTileRequestPath(
+      ["Norder3", "..", "Allsky.jpg"],
+      survey,
+      archiveChunkDelta,
+    ),
+    null,
+  );
+});
+
 test("parseSkyTileRequestPath accepts a well-formed tile path", () => {
   assert.deepEqual(
     parseSkyTileRequestPath(

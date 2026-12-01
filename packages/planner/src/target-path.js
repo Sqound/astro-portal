@@ -1,5 +1,5 @@
 import {
-  horizonAltitude,
+  horizonVisibilityAltitude,
   normaliseHorizonMask,
 } from "portal/planner/horizon-mask.js";
 import {
@@ -7,6 +7,7 @@ import {
   plannerPointConstraint,
   visibilityWindows,
 } from "./constraints.js";
+import { carriedMeasuredZones, withMeasuredZones } from "./measured-limits.js";
 
 // A target's night, intersected with the place's horizon mask: the one
 // computation behind the three presentations (the
@@ -363,7 +364,7 @@ export function targetNightPath({
   const normalizedMask = normaliseHorizonMask(mask);
   const maskEnabled = normalizedMask.enabled;
   const profile = (azimuth) =>
-    maskEnabled ? horizonAltitude(normalizedMask, azimuth) : 0;
+    maskEnabled ? horizonVisibilityAltitude(normalizedMask, azimuth) : 0;
   const minimum = finite(Number(minAltitude)) ? Number(minAltitude) : 0;
   const moonMinimum = finite(Number(moonSeparationMinimum))
     ? Number(moonSeparationMinimum)
@@ -377,7 +378,12 @@ export function targetNightPath({
     maskEnabled,
     minAltitude: minimum,
     moonSeparationMinimum: moonMinimum,
-    mountSafety: normaliseMountSafety(mountSafety ?? {}),
+    // The zones measured with the set-up, carried for the computation, stay
+    // through the normalisation (C1).
+    mountSafety: withMeasuredZones(normaliseMountSafety(mountSafety ?? {}), {
+      zones: carriedMeasuredZones(mountSafety),
+      latitude: mountSafety?.measuredLatitude,
+    }),
   });
   const bestWindow = bestWindowOf(windows, culmination);
   const separation = culmination

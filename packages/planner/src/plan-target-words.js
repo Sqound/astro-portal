@@ -2,11 +2,13 @@
 // details view and its dialog. Kept apart from the components so they are
 // tested without rendering.
 import { message } from "portal/i18n.js";
+import { withReducedNote } from "portal/target-image-variants.js";
 import { knowledgeSections } from "portal/knowledge-sections.js";
 import { durationText, scoreOn100 } from "portal/written-forms.js";
 import { planTargetTrend } from "./tonight-plan-targets.js";
 import { targetArcminLabel } from "./target-facts-model.js";
 import { fill } from "./wind-section.js";
+import { magnitudeReading, magnitudeValueKey } from "./magnitude-band.js";
 
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 
@@ -75,9 +77,7 @@ export function planTargetSheetWords({
   const source = { ...target, ...(knowledge || {}) };
   const say = (key, values = {}) => fill(message(locale, key), values);
   const size = targetArcminLabel(target.apparentSizeArcmin, locale);
-  const magnitude = Number(
-    target.integratedMagnitude ?? knowledge?.magnitude ?? Number.NaN,
-  );
+  const magnitude = magnitudeReading(target, knowledge);
   const type = target.skyTarget?.type || knowledge?.type || "";
   const score = night?.score ? scoreOn100(night.score) : null;
   const start = item?.start ? Date.parse(item.start) : null;
@@ -163,7 +163,14 @@ export function planTargetSheetWords({
   // the page of the detail page, folded; the others keep their flat text.
   const page = knowledgeSections(source).length > 0 ? source : null;
   const guide = source.observingGuide;
-  const credit = String(source.photoImageCredit || "").trim();
+  // A selected photograph is served reduced: said after its credit.
+  const credit = String(
+    withReducedNote(
+      String(source.photoImageCredit || "").trim(),
+      source.photoThumbnailUrl,
+      message(locale, "targetImageReducedNote"),
+    ) || "",
+  );
   const sourceUrl = String(source.photoImageSourceUrl || "").trim();
   return {
     title: item?.name
@@ -173,8 +180,10 @@ export function planTargetSheetWords({
     facts: [
       type,
       size ? say("targetScoreSizeApprox", { size }) : "",
-      Number.isFinite(magnitude)
-        ? say("targetScoreMagnitude", { value: decimal(magnitude, locale) })
+      magnitude
+        ? say(magnitudeValueKey(magnitude, "targetScoreMagnitude"), {
+            value: decimal(magnitude.value, locale),
+          })
         : "",
     ]
       .filter(Boolean)

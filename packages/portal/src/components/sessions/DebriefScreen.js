@@ -35,6 +35,7 @@ import {
   repairPlaceTimeZone,
 } from "./PlaceTimeZoneNotice.js";
 import { say } from "./night-detail-view.js";
+import { NightImagesCard, uploadDraftImages } from "./NightImagesCard.js";
 import { ImageOrPictogram } from "../ObjectPictogram.js";
 import { pictogramTargetOf } from "./journal-list-view.js";
 import {
@@ -62,6 +63,8 @@ import { SessionInstrument } from "./SessionInstrument.js";
 import { sessionDeviceLines } from "./session-device-lines.js";
 import { ReasonChips, RemoveTargetDialog } from "./RemoveTargetDialog.js";
 import { AddEventDialog, MoveReportDialog } from "./SessionReworkDialogs.js";
+import { ConditionsFields } from "./ConditionsFields.js";
+import { conditionsEvent, emptyConditions } from "./condition-facts.js";
 import {
   addedEventsBody,
   draftEventId,
@@ -233,6 +236,7 @@ function MomentTargetRow({
   reports,
   reportActions = () => null,
   visual = false,
+  withExtras = false,
   onChange,
   onRemove,
   onRestore,
@@ -415,9 +419,59 @@ function MomentTargetRow({
           >
             <BinGlyph />
           </button>
+          {withExtras ? (
+            <TargetExtras locale={locale} row={row} onChange={onChange} />
+          ) : null}
         </>
       )}
     </li>
+  );
+}
+
+/**
+ * The note of a target (300 characters) and « À refaire » with its short
+ * reason, under a target of the debriefing: with « Exécuté en partie » and,
+ * for the targets of the plan, with « Exécuté tel quel ».
+ */
+function TargetExtras({ locale, row, onChange }) {
+  return (
+    <div className="debrief-moment-extra" data-testid="debrief-extras">
+      <textarea
+        className="debrief-target-note"
+        rows={2}
+        maxLength={300}
+        value={row.note ?? ""}
+        placeholder={message(locale, "targetNoteHint")}
+        aria-label={message(locale, "targetNoteHint")}
+        data-testid="debrief-target-note"
+        onChange={(event) => onChange({ note: event.target.value })}
+      />
+      {row.kind === "planned" || row.kind === "added" ? (
+        <>
+          <button
+            type="button"
+            className={`condition-choice debrief-redo${row.redo ? " is-selected" : ""}`}
+            aria-pressed={row.redo === true}
+            data-testid="debrief-redo"
+            onClick={() => onChange({ redo: !row.redo })}
+          >
+            {message(locale, "redoButton")}
+          </button>
+          {row.redo ? (
+            <input
+              type="text"
+              className="debrief-redo-reason"
+              maxLength={120}
+              value={row.redoReason ?? ""}
+              placeholder={message(locale, "redoReasonHint")}
+              aria-label={message(locale, "redoReasonHint")}
+              data-testid="debrief-redo-reason"
+              onChange={(event) => onChange({ redoReason: event.target.value })}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -534,6 +588,8 @@ export function DebriefScreen({
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [draftImages, setDraftImages] = useState([]);
+  const [imageFailures, setImageFailures] = useState(null);
   const [error, setError] = useState("");
   const [replaying, setReplaying] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -548,6 +604,9 @@ export function DebriefScreen({
     replacements: {},
   });
   const [eventDialog, setEventDialog] = useState(null);
+  // « Conditions de la nuit »: five optional touches, sent as one `condition`
+  // event of the night with « Exécuté en partie ».
+  const [conditions, setConditions] = useState(emptyConditions);
 
   const versions = queueEntry?.versions || null;
   const summary = useMemo(
@@ -676,6 +735,12 @@ export function DebriefScreen({
   const canAddEvent =
     Number.isFinite(Date.parse(eventWindow.start)) &&
     Number.isFinite(Date.parse(eventWindow.end));
+  // The conditions of the night are posed at the first whole minute of the
+  // night, inside its window.
+  const conditionsInstant = Math.min(
+    Math.ceil(Date.parse(eventWindow.start) / 60_000) * 60_000,
+    Date.parse(eventWindow.end),
+  );
   const reportActions = (report) =>
     report.draft || summaryMode ? (
       <span className="session-report-actions">
@@ -807,6 +872,21 @@ export function DebriefScreen({
         ),
         message(locale, "debriefErrorGeneric"),
       );
+      // The images kept in the page leave now that the night exists. What
+      // does not go is said, and the night is shown from there.
+      const sessionId = payload?.session?.id;
+      if (sessionId && draftImages.length) {
+        const failures = await uploadDraftImages(
+          sessionId,
+          draftImages,
+          locale,
+        );
+        if (failures.length) {
+          setImageFailures({ payload, failures });
+          setSubmitting(false);
+          return;
+        }
+      }
       goToSession(payload);
     } catch (submitError) {
       setError(localizedErrorMessage(submitError, locale));
@@ -835,7 +915,12 @@ export function DebriefScreen({
         reason,
         // Only « Exécuté en partie » shows the events: the other answers do
         // not carry them.
-        addedEvents: outcome === "partial" ? addedEventsBody(eventDraft) : [],
+        addedEvents: [
+          ...(canAddEvent
+            ? [conditionsEvent(conditions, conditionsInstant)].filter(Boolean)
+            : []),
+          ...(outcome === "partial" ? addedEventsBody(eventDraft) : []),
+        ],
         eventMoves: outcome === "partial" ? eventMovesBody(eventDraft) : [],
         eventReplacements:
           outcome === "partial" ? eventReplacementsBody(eventDraft) : [],
@@ -1045,6 +1130,23 @@ export function DebriefScreen({
           ) : null}
         </section>
 
+        {canAddEvent ? (
+          <section
+            className="night-card debrief-conditions"
+            data-testid="debrief-conditions"
+          >
+            <h2>{message(locale, "nightCondTitle")}</h2>
+            <p className="condition-hint">{message(locale, "nightCondHint")}</p>
+            <ConditionsFields
+              locale={locale}
+              value={conditions}
+              onChange={(patch) =>
+                setConditions((current) => ({ ...current, ...patch }))
+              }
+            />
+          </section>
+        ) : null}
+
         {shownFrise && outcome !== "abandoned" ? (
           <>
             <SessionFrise
@@ -1104,6 +1206,11 @@ export function DebriefScreen({
                           {plannedLine(row)}
                         </span>
                       ) : null}
+                      <TargetExtras
+                        locale={locale}
+                        row={row}
+                        onChange={(patch) => changeRow(row.key, patch)}
+                      />
                     </li>
                   ))}
               </ul>
@@ -1123,6 +1230,7 @@ export function DebriefScreen({
                         : null
                     }
                     visual={visual}
+                    withExtras={outcome === "partial"}
                     noTime={noTimeItems.has(row.itemId)}
                     reports={reportsOf(row)}
                     reportActions={reportActions}
@@ -1223,6 +1331,30 @@ export function DebriefScreen({
             ) : null}
           </section>
         )}
+
+        <NightImagesCard
+          locale={locale}
+          draft={draftImages}
+          onDraftChange={setDraftImages}
+        />
+
+        {imageFailures ? (
+          <div className="debrief-error" role="alert">
+            <p>{message(locale, "nightImagesDraftFailed")}</p>
+            <ul>
+              {[...new Set(imageFailures.failures)].map((sentence) => (
+                <li key={sentence}>{sentence}</li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => goToSession(imageFailures.payload)}
+            >
+              {message(locale, "debriefSuccessViewSession")}
+            </button>
+          </div>
+        ) : null}
 
         <section className="night-card session-astro-sync">
           <span className="session-astro-sync-glyph">

@@ -99,7 +99,12 @@ qu'il était — avec `Cache-Control: no-cache` et
 `X-Offline-Pack-Freshness: stale` (`fresh` sinon). Seul un portail qui n'a
 jamais calculé de manifeste répond `503` avec `Retry-After` (la durée du
 dernier calcul, de 5 à 120 s) et `offline_pack_preparing`, dans l'enveloppe
-d'erreur et en tête du corps. Pour rendre cette réponse rare, un service
+d'erreur et en tête du corps. Les vérifications qu'une requête de manifeste
+fait sur les fichiers de données (une soixantaine de `stat`, chacun une
+ouverture facturée sur un partage réseau) sont gardées en mémoire 30 s et
+partagées par les requêtes simultanées : un fichier remplacé sur le disque est
+vu au plus tard après ce délai. `ASTRO_PORTAL_FILE_CHECK_CACHE_MS` en règle la
+durée (`0` ne garde rien). Pour rendre cette réponse rare, un service
 demande une fois son manifeste à lui-même une fois prêt, en arrière-plan
 (redemandé après chaque `Retry-After`, chaque essai dans le journal, jamais en
 développement ; `ASTRO_PORTAL_OFFLINE_PACK_WARMUP=off` le désactive) : le
@@ -384,6 +389,24 @@ astronexus.com, CC BY-SA 4.0). Un portail le liste, et sert
 octets, `Range` honoré), quand `<données statiques>/solve-catalogue/stars.bin`
 est installé. HYG v4.1 est sous CC BY-SA 4.0 : le fichier converti est une
 adaptation sous la même licence.
+
+### `place-names` (`kind: "file-set"`) — facultatif
+
+Les villes et villages du monde (GeoNames `cities500` : tout lieu de plus de 500
+habitants) avec leurs noms dans les dix langues, une position, un pays, une région,
+une population et un fuseau, dans un seul fichier SQLite en lecture seule
+(`place-names.sqlite`, format dans `packages/portal/src/places/place-names.js`).
+Avec lui un téléphone retrouve un lieu par son nom et nomme une position par le lieu
+le plus proche, sans réseau. `required: false` ; `revision` et le `checksum` du
+fichier sont des empreintes des octets ; `places`, `locales` et `sourceDate` le
+décrivent ; `attribution` et `license` créditent GeoNames (CC BY 4.0). Un portail le
+liste, et sert `GET /v1/offline-pack/place-names/place-names.sqlite` (ETag = le
+SHA-256 des octets, `Range` honoré), quand `<données statiques>/place-names/place-names.sqlite`
+(ou le fichier que nomme `ASTRO_PORTAL_PLACE_NAMES_DB`) est installé et est bien un
+fichier de noms de lieux. Le service lit le même fichier comme dernier étage de la
+recherche d’adresse. Un client qui ne connaît pas le composant l’ignore. Le
+construire et le déposer :
+[STATIC_DATA.md § The place names](../STATIC_DATA.md#the-place-names-place-names).
 
 ### `camera-catalogue` (`kind: "file-set"`) — facultatif, à la demande
 

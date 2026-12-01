@@ -82,6 +82,9 @@ const SCHEMA_FILE_BY_TYPE = {
   // GUIDED-EVENING-04: a guided evening that ran under the night ended —
   // its route, way of observing, steps seen, duration (versioned).
   guided_evening: "guided-evening",
+  // METEO-SESSION-01: the night's weather frozen in the session — the
+  // forecast read at the launch and the weather lived, read from the archive.
+  weather_snapshot: "weather-snapshot",
 };
 
 export const SESSION_EVENT_TYPES = Object.freeze(

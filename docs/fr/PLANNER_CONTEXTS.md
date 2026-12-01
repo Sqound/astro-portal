@@ -77,11 +77,19 @@ visuelle parallèle.
 ## Services géographiques
 
 Leaflet affiche les tuiles interactives OpenStreetMap avec attribution. La recherche
-d’adresse et le géocodage inverse optionnel passent par Photon via
-`/api/planner-location`, uniquement sur recherche explicite ou choix d’un point.
-Les requêtes sont bornées, sérialisées et brièvement conservées en mémoire.
-`ASTRO_PORTAL_GEOCODER_URL` permet une instance Photon auto-hébergée. Les recherches
-et les coordonnées à géocoder sont transmises à ce service ; les tuiles révèlent
+d’adresse et le géocodage inverse optionnel passent par `/api/planner-location`,
+uniquement sur recherche explicite ou choix d’un point, et essaient trois étages à la
+suite : Photon, puis le Nominatim public d’OpenStreetMap quand Photon échoue (erreur,
+délai de trois secondes ou disjoncteur ouvert), puis une base locale de villes et
+villages (`place-names.sqlite`, GeoNames) quand celui-ci échoue aussi. Chaque étage a
+sa propre file, son cache et son disjoncteur (trois échecs de suite, plus d’appel
+pendant une minute) : un étage lent ne retient jamais les autres.
+`ASTRO_PORTAL_GEOCODER_URL` permet une instance Photon auto-hébergée,
+`ASTRO_PORTAL_GEOCODER_FALLBACK=disabled` éteint Nominatim
+(`ASTRO_PORTAL_GEOCODER_FALLBACK_URL` le pointe ailleurs), `ASTRO_PORTAL_PLACE_NAMES=disabled`
+l’étage local, et `ASTRO_PORTAL_GEOCODER_TIMEOUT_MS` change les trois secondes. Les
+recherches et les coordonnées à géocoder sont transmises à l’étage qui répond
+(Nominatim reçoit une position arrondie à trois décimales) ; les tuiles révèlent
 la zone consultée au fournisseur cartographique. Le fuseau est résolu localement
 par `geo-tz`, jamais à partir de celui de l’ordinateur ou d’un décalage UTC fixe.
 L’autorisation GPS est facultative : carte et coordonnées manuelles restent

@@ -720,3 +720,66 @@ onEmptyBackends(
     await checkNew(driver, tenantId);
   },
 );
+
+onBothBackends(
+  "the declared lines check the migrations of a database once, not at every debriefing or rework",
+  async (driver) => {
+    await withServices(driver, {}, async ({ space }) => {
+      const projectId = await seedProject(driver, space);
+      const night = await seedDebriefedNight(driver, space);
+      await attachBySession(driver, night.sessionId, projectId);
+      // The same database behind a driver this process has not met: what it
+      // sends is counted.
+      const sent = [];
+      const counted = {
+        dialect: driver.dialect,
+        query: (sql, params) => (sent.push(sql), driver.query(sql, params)),
+        run: (sql, params) => (sent.push(sql), driver.run(sql, params)),
+        transaction: (fn) => driver.transaction(fn),
+        close: async () => {},
+      };
+      const checks = () =>
+        sent.filter((sql) => sql.includes("schema_migrations")).length;
+      const first = await writeDeclaredIntegrationsForSession(
+        counted,
+        space.tenantId,
+        night.sessionId,
+      );
+      const checked = checks();
+      assert.ok(checked >= 1, "the first call checks the migrations");
+      assert.equal(first.written, 1);
+      const again = await writeDeclaredIntegrationsForSession(
+        counted,
+        space.tenantId,
+        night.sessionId,
+      );
+      assert.equal(checks(), checked, "the second call does not");
+      assert.deepEqual(again.projectIds, first.projectIds);
+
+      // A check that fails is asked again by the next call.
+      let failing = true;
+      const flaky = {
+        ...counted,
+        query: (sql, params) =>
+          failing && sql.includes("schema_migrations")
+            ? Promise.reject(new Error("the database is away"))
+            : counted.query(sql, params),
+      };
+      await assert.rejects(
+        writeDeclaredIntegrationsForSession(
+          flaky,
+          space.tenantId,
+          night.sessionId,
+        ),
+        /the database is away/,
+      );
+      failing = false;
+      const back = await writeDeclaredIntegrationsForSession(
+        flaky,
+        space.tenantId,
+        night.sessionId,
+      );
+      assert.deepEqual(back.projectIds, first.projectIds);
+    });
+  },
+);

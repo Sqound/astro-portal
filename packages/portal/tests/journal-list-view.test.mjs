@@ -12,6 +12,7 @@ import {
   journalMonths,
   journalRows,
   groupsOfLine,
+  journalRequestQuery,
   journalServiceQuery,
   lineKey,
   hoursText,
@@ -92,6 +93,37 @@ test("the filters of the address are the service's query: every case of the shar
     "/fr/sessions?year=2026&view=calendar",
   );
   assert.equal(journalHref("fr", journalFilters({})), "/fr/sessions");
+});
+
+test("B22: the search, the target, the place and the view stay in the address; the service's query only holds the parameters of the contract", () => {
+  const filters = journalFilters({
+    q: "M31",
+    target: "m31",
+    place: "home",
+    view: "statistics",
+    statsTarget: "m31",
+    year: "2026",
+    outcome: "executed,partial",
+    state: "executed",
+  });
+  assert.equal(filters.q, "M31");
+  const contract = [
+    "year",
+    "instrument",
+    "season",
+    "outcome",
+    "multiNightOnly",
+    "cursor",
+    "limit",
+  ];
+  for (const query of [
+    journalServiceQuery(filters),
+    journalRequestQuery(filters),
+    journalRequestQuery(journalFilters({})),
+  ])
+    for (const key of query.keys())
+      assert.ok(contract.includes(key), `${key} is not one of the contract's`);
+  assert.equal(journalServiceQuery(filters).get("outcome"), "executed,partial");
 });
 
 test("the shared fixture: a group stands in the place of its most recent session and every line is drawn once, the nights in order", () => {

@@ -1,7 +1,7 @@
 // Versioned, portable planner state. A night owns its geographic context;
 // each plan owns its equipment, constraints and browsing preferences.
 import { civilDateLabel, civilNightRangeLabel } from "./day-words.js";
-import { defaultHorizonMask } from "./horizon-mask.js";
+import { defaultHorizonMask, planPlaceCopy } from "./horizon-mask.js";
 import { normalizeSkyEntered } from "../sky-brightness-source.js";
 import { planAcquisitionDefaults } from "./plan-acquisition.js";
 
@@ -636,8 +636,13 @@ export function patchPlannerPlan(state, patch) {
   };
   return selectPlannerPlan(next, state.activePlanId);
 }
-export function applyNightPlace(state, location) {
-  const place = normalizePlace(location);
+// The place is the plan's copy (`planPlaceCopy`, HORIZONS-01-MODEL): a place
+// of the library is copied with the horizon `horizonId` (the first one when
+// none is chosen), a copy already made is kept as it is.
+export function applyNightPlace(state, location, horizonId = null) {
+  const place = normalizePlace(
+    plain(location) ? planPlaceCopy(location, horizonId) : location,
+  );
   if (!place) throw new Error("Valid place coordinates are required.");
   const nightId = state.activeNightId;
   const changed = placeFingerprint(state.location) !== placeFingerprint(place);

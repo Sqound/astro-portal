@@ -19,6 +19,7 @@ import {
   telescopeProfiles,
   visualSkySqm,
   visualSuitability,
+  visualTargetDiffuse,
 } from "./planner.js";
 import {
   eyepieceSolarSystemTarget,
@@ -334,6 +335,13 @@ export function targetPreviewShown({
 export function targetPreviewDraftWith(shownEquipment, key, value) {
   return { ...(shownEquipment || {}), [key]: value };
 }
+
+/**
+ * How long the preview waits for the place's sky values before it draws the
+ * disc with what it has: the wait is for a value being read, never
+ * for ever.
+ */
+export const targetPreviewSkyWaitMs = 6000;
 
 /**
  * The preferences after « Appliquer » on `draft` in `mode`: the draft is the
@@ -825,15 +833,41 @@ export function targetPreviewVerdict({ target, resolved, sky }) {
 }
 
 /**
- * The notice under the disc (visual, never a planet, only under a known
- * sky): `{ status: "difficult" | "unlikely", title, limit, best, advice,
- * adviceText }` from `visualBestPair` for the target, the visual equipment
- * (`resolved`), the eyepieces and filters of « Mon matériel »
- * (`inventory`: `{ eyepieces, filters }`) and `sky` — the very evaluation of
- * the suggestions (`visualCardVerdict`) — or `null` when the target is fine
- * or the sky unknown. `status` is the one of the pair chosen; `best` the best
- * pair and `advice` what to change (`visualBestPair`), `adviceText` its line
- * (« Visible au 32 mm »). `forced` says « … sous ce ciel forcé ».
+ * The tier of the chip under the disc from a `visualSuitability`
+ * verdict: `{ tier: "visible" | "difficult" | "unlikely", uncertain }`.
+ * « suitable » is visible, « difficult » difficult, « unlikely » unlikely;
+ * a nebula read at a linked size (`dataUncertain`) is « difficult » at best,
+ * and says it (`uncertain: "cluster-magnitude"`); a diffuse target without a
+ * magnitude (`unknown`: a galaxy, a nebula) is never said visible: difficult,
+ * `uncertain: "no-magnitude"`. `null` for anything else (no verdict, a star
+ * or a cluster without a magnitude, a planet).
+ */
+export function targetPreviewVerdictTier(verdict, target = null) {
+  const status = verdict?.status;
+  if (status === "suitable") return { tier: "visible", uncertain: null };
+  if (status === "difficult")
+    return { tier: "difficult", uncertain: verdict.dataUncertain ?? null };
+  if (status === "unlikely") return { tier: "unlikely", uncertain: null };
+  if (status === "unknown" && visualTargetDiffuse(target))
+    return { tier: "difficult", uncertain: "no-magnitude" };
+  return null;
+}
+
+/**
+ * The verdict under the disc (visual, never a planet, only under a known
+ * sky): `{ tier, status, uncertain, title, limit, best, advice, adviceText,
+ * ownChosen }` from `visualBestPair` for the target, the visual equipment
+ * (`resolved`: the eyepiece and the filters really chosen), the eyepieces and
+ * filters of « Mon matériel » (`inventory`: `{ eyepieces, filters }`) and
+ * `sky` — the very evaluation of the suggestions (`visualCardVerdict`) — or
+ * `null` when the sky is unknown or no tier is given
+ * (`targetPreviewVerdictTier`). `tier` and `status` are the ones of the pair
+ * chosen; `best` the best pair and `advice` what to change (`visualBestPair`),
+ * `adviceText` its line (« Visible au 32 mm »); `ownChosen` says that the
+ * pair chosen is the best of « Mon matériel » (the badge « Meilleur réglage
+ * de votre matériel »). `title` and `limit` are the notice's words for a
+ * difficult or unlikely tier (`null` when visible); `forced` says « … sous ce
+ * ciel forcé ».
  */
 export function targetPreviewVisibility({
   target,
@@ -844,39 +878,47 @@ export function targetPreviewVisibility({
   inventory = null,
 }) {
   if (!target || !sky || resolved?.mode !== "visual") return null;
+  const seen = verdictTarget(target);
   const pairs = visualBestPair({
-    target: verdictTarget(target),
+    target: seen,
     profile: resolved,
     eyepieces: inventory?.eyepieces || [],
     filters: inventory?.filters || [],
     sky,
   });
   const verdict = pairs?.chosen;
-  if (verdict?.status !== "difficult" && verdict?.status !== "unlikely")
-    return null;
+  const tier = targetPreviewVerdictTier(verdict, seen);
+  if (!tier) return null;
   const limit = Number(verdict.magnitudeLimit);
+  const visible = tier.tier === "visible";
   return {
+    tier: tier.tier,
+    status: verdict.status,
+    uncertain: tier.uncertain,
     best: pairs.best,
     advice: pairs.advice,
     adviceText: visualBestPairText(locale, pairs.advice),
-    status: verdict.status,
-    title: message(
-      locale,
-      verdict.status === "difficult"
-        ? "targetPreviewVisibilityDifficult"
-        : "targetPreviewVisibilityUnlikely",
-    ),
-    limit: Number.isFinite(limit)
-      ? fill(
-          message(
-            locale,
-            forced
-              ? "targetPreviewVisibilityLimitForced"
-              : "targetPreviewVisibilityLimit",
-          ),
-          { magnitude: decimalOne(limit, locale) },
-        )
-      : null,
+    ownChosen: pairs.own?.chosen === true,
+    title: visible
+      ? null
+      : message(
+          locale,
+          tier.tier === "difficult"
+            ? "targetPreviewVisibilityDifficult"
+            : "targetPreviewVisibilityUnlikely",
+        ),
+    limit:
+      !visible && Number.isFinite(limit)
+        ? fill(
+            message(
+              locale,
+              forced
+                ? "targetPreviewVisibilityLimitForced"
+                : "targetPreviewVisibilityLimit",
+            ),
+            { magnitude: decimalOne(limit, locale) },
+          )
+        : null,
   };
 }
 

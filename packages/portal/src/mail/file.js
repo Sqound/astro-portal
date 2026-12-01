@@ -15,13 +15,15 @@ import { MailDeliveryError } from "./errors.js";
  * a directory of the runtime (ASTRO_PORTAL_MAIL_FILE_DIR, by default
  * `<runtime directory>/mailbox`). Nothing leaves the machine. The file holds
  * what a mail client would receive (`to`, `subject`, `text`, `html`) and,
- * for the tools that read it, the `code` and the `link` of the message.
+ * for the tools that read it, the `code` and the `link` of the message. A
+ * blind copy is kept apart as `bcc`, the envelope's recipient, never in the
+ * message itself.
  */
 export function createFileSender({ directory, clock = () => new Date() }) {
   return {
     kind: "file",
     directory,
-    async send({ to, subject, text, html, meta = {} }) {
+    async send({ to, bcc, subject, text, html, meta = {} }) {
       const sentAt = clock().toISOString();
       const id = randomUUID();
       const name = `${sentAt.replace(/[:.]/g, "-")}-${id}.json`;
@@ -34,7 +36,7 @@ export function createFileSender({ directory, clock = () => new Date() }) {
         await mkdir(directory, { recursive: true, mode: 0o700 });
         await writeFile(
           part,
-          `${JSON.stringify({ id, sentAt, to, subject, text, html, ...meta }, null, 2)}\n`,
+          `${JSON.stringify({ id, sentAt, to, ...(bcc ? { bcc } : {}), subject, text, html, ...meta }, null, 2)}\n`,
           { mode: 0o600, flag: "wx" },
         );
         await rename(part, join(directory, name));

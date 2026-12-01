@@ -7,7 +7,10 @@
 // returns a distance: the page computes it from its own, unrounded reference.
 // Licence: every screen that shows a suggestion or a detail shows the
 // OpenStreetMap attribution; nothing here is shipped with the page.
-import { horizonMaskHasProfile } from "portal/planner/horizon-mask.js";
+import {
+  horizonMaskHasProfile,
+  placeHorizons,
+} from "portal/planner/horizon-mask.js";
 import {
   knownPlaceTypes,
   normalizeKnownPlaceLink,
@@ -408,15 +411,37 @@ export function placesReferenceOf(place, name = placeLabel(place)) {
  * marked "à vérifier" and at least one point of its mask rises above 0°. A
  * mask "enabled" whose points are all 0° (the horizon step crossed without
  * tracing anything) records nothing, so the list and the sheet never say
- * "Horizon relevé" for it.
+ * "Horizon relevé" for it. A place with several horizons reads each of them.
  */
 export const placeHorizonRecorded = (place) =>
   Boolean(place) &&
   place.horizonStatus !== "unverified" &&
-  horizonMaskHasProfile(place.horizonMask);
+  (horizonMaskHasProfile(place.horizonMask) ||
+    // Two horizons whose obstacles stand apart combine into a flat mask: the
+    // place still holds recorded horizons.
+    placeHorizons(place).some((horizon) =>
+      horizonMaskHasProfile(horizon.mask),
+    ));
+
+/**
+ * The horizon tag of a card of « Mes lieux »: « Horizon à relever »
+ * (`toRecord`), « Horizon relevé » (`recorded`), or, for a place that holds
+ * several horizons, « N horizons » (`several`, the same success tag).
+ */
+export function placeHorizonTag(place) {
+  if (!placeHorizonRecorded(place)) return { kind: "toRecord", count: 0 };
+  const count = placeHorizons(place).length;
+  return count >= 2 ? { kind: "several", count } : { kind: "recorded", count };
+}
 
 /** The distance below which two places of mine are possible duplicates, in metres (strictly). */
 export const placeDuplicateMetres = 100;
+/**
+ * The distance below which two places of mine are one place to merge
+ * (« 2 lieux à 12 m », PLACES-MERGE-01), in metres (strictly): fixed, never
+ * a setting. Such a pair is always a possible duplicate too.
+ */
+export const placeNearbyMetres = 20;
 const duplicateEarthRadiusMetres = 6371008.8;
 
 /**
@@ -456,10 +481,13 @@ function haversineMetres(left, right) {
  * The possible duplicates of a list of places: every pair whose names are
  * equal once folded, or that lie strictly less than `placeDuplicateMetres`
  * apart, in the order of the list (the first place of the pair first), with
- * whether the names are equal and the distance rounded to the metre; and the
- * ids that carry the pill "Doublon possible", in the order of the list.
- * Flagged, never blocked, never merged. A place without a position is never
- * flagged by distance.
+ * whether the names are equal, the distance rounded to the metre and whether
+ * the pair lies strictly less than `placeNearbyMetres` apart (`nearby`: the
+ * mention « 2 lieux à N m » and the sheet « Fusionner ces lieux »); the ids
+ * that carry the pill "Doublon possible", and those that carry the mention,
+ * in the order of the list. Flagged, never blocked, never merged on its own:
+ * only the person merges. A place without a position is never flagged by
+ * distance.
  */
 export function placeDuplicates(places) {
   const list = Array.isArray(places) ? places : [];
@@ -475,18 +503,36 @@ export function placeDuplicates(places) {
           ids: [left.id, right.id],
           sameName,
           distanceMetres: Number.isFinite(distance) ? Math.round(distance) : 0,
+          nearby: distance < placeNearbyMetres,
         });
     }
   });
-  const flagged = list
-    .filter((place) => duplicates.some((pair) => pair.ids.includes(place.id)))
-    .map((place) => place.id);
-  return { duplicates, flagged };
+  const carrying = (pairs) =>
+    list
+      .filter((place) => pairs.some((pair) => pair.ids.includes(place.id)))
+      .map((place) => place.id);
+  return {
+    duplicates,
+    flagged: carrying(duplicates),
+    nearby: carrying(duplicates.filter((pair) => pair.nearby)),
+  };
+}
+
+/**
+ * The places to merge with [place] among [places] (itself left out), the
+ * nearest first (then in the order of the list): `{ other, distanceMetres }`.
+ * What the mention « 2 lieux à 12 m · Fusionner avec … » of a place names.
+ */
+export function nearbyPlacesOf(place, places) {
+  return duplicatesOfPlace(place, places)
+    .filter((pair) => pair.nearby)
+    .map(({ other, distanceMetres }) => ({ other, distanceMetres }))
+    .sort((a, b) => a.distanceMetres - b.distanceMetres);
 }
 
 /**
  * The places that look like [place] among [places] (itself left out): `{ other,
- * sameName, distanceMetres }`, in the order of the list. Used by the line of the
+ * sameName, distanceMetres, nearby }`, in the order of the list. Used by the line of the
  * editor's step "Enregistrement" and by the sheet of a place.
  */
 export function duplicatesOfPlace(place, places) {
@@ -500,5 +546,6 @@ export function duplicatesOfPlace(place, places) {
       other: list.find((entry) => entry.id === pair.ids[1]),
       sameName: pair.sameName,
       distanceMetres: pair.distanceMetres,
+      nearby: pair.nearby,
     }));
 }

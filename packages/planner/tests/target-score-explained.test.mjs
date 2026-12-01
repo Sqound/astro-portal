@@ -713,3 +713,69 @@ test("FRAMING-FROM-PREVIEW-01: « Créer un cadrage » is a secondary above « C
     /preview-create-framing/,
   );
 });
+
+// VISUAL-SUGGEST-VERDICT-02: the dialog opened from a visual suggestion writes
+// the line's note and the line of the malus; opened without one, neither.
+test("the dialog shows the line's note and the visual malus line", () => {
+  const draw = (visualMalus) =>
+    renderToStaticMarkup(
+      createElement(TargetScoreExplained, {
+        score: { ...score, total: 78 },
+        visualMalus,
+        card: card({}),
+        date: "2026-10-14",
+        locale: "fr",
+        placeName: "Camping du Lac Noir",
+        timeZone: "UTC",
+        onClose: () => {},
+      }),
+    );
+  const hard = draw(10);
+  assert.match(hard, /<span>68<\/span>/);
+  assert.match(
+    hard,
+    /data-testid="target-score-visual-malus">À l’observation visuelle : −10 sur la note de la nuit \(78\)\.<\/p>/,
+  );
+  const plain = draw(0);
+  assert.match(plain, /<span>78<\/span>/);
+  assert.doesNotMatch(plain, /target-score-visual-malus/);
+});
+
+// VISUAL-SUGGEST-VERDICT-03: the title of the dialog of a hard visual
+// suggestion is the line's mention, in the amber class; a suitable one and a
+// photo list keep the night's verdict.
+test("the dialog of a hard visual suggestion is titled « Difficile sous ce ciel »", () => {
+  const draw = (extra) =>
+    renderToStaticMarkup(
+      createElement(TargetScoreExplained, {
+        score: { ...score, total: 78 },
+        visualMalus: 10,
+        card: card({}),
+        date: "2026-10-14",
+        locale: "fr",
+        placeName: "Camping du Lac Noir",
+        timeZone: "UTC",
+        onClose: () => {},
+        ...extra,
+      }),
+    );
+  const hard = draw({ visualMode: true, visualDifficult: true });
+  assert.match(
+    hard,
+    /class="planner-target-score-verdict is-hard" data-testid="target-score-verdict">Difficile sous ce ciel<\/p>/,
+  );
+  assert.doesNotMatch(hard, /Bonne cible pour ce soir/);
+  assert.match(hard, /target-score-visual-malus/);
+  assert.match(hard, /<span>68<\/span>/);
+  for (const extra of [
+    { visualMode: true, visualDifficult: false },
+    { visualMode: false, visualDifficult: true },
+  ]) {
+    const other = draw(extra);
+    assert.match(
+      other,
+      /class="planner-target-score-verdict" data-testid="target-score-verdict">Bonne cible pour ce soir<\/p>/,
+      JSON.stringify(extra),
+    );
+  }
+});

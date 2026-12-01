@@ -79,12 +79,32 @@ export class DerivedImageError extends Error {
   }
 }
 
-async function loadSharp() {
+const SHARP_CONFIGURED = Symbol.for("astro-portal.sharp-configured");
+
+/**
+ * `sharp` as the image work of the server uses it: no cache of decoded
+ * images or open files (`cache(false)`: each image is read once, and libvips'
+ * cache kept hundreds of megabytes of the last large TIFF), and one libvips
+ * thread per image (`concurrency(1)`: the processing handles one image at a
+ * time, on a container of half a CPU and 1 GiB where more threads only add
+ * their buffers). Both are libvips' process-wide settings, so the sky check
+ * and the requests that write a shared copy run under them too; set once,
+ * on the first load. Every decoding names its pixel limit
+ * (`limitInputPixels`: `SOURCE_OPTIONS` here, the check's `maxPixels`).
+ */
+export async function loadSharp() {
+  let sharp;
   try {
-    return (await import("sharp")).default;
+    sharp = (await import("sharp")).default;
   } catch {
     throw new DerivedImageError("sharp_unavailable", "sharp is not installed");
   }
+  if (!sharp[SHARP_CONFIGURED]) {
+    sharp.cache(false);
+    sharp.concurrency(1);
+    sharp[SHARP_CONFIGURED] = true;
+  }
+  return sharp;
 }
 
 const exists = async (files, reference) => Boolean(await files.stat(reference));

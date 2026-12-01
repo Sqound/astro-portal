@@ -53,34 +53,11 @@ export const targetPreviewPlanets = Object.freeze({
 });
 
 /**
- * Where the disc is in the bundled illustrations of the planets (NASA,
- * `plannerPlanetDefinitions`), keyed by their PIA number: its centre (`x`,
- * `y`, shares of the width and the height) and its diameter (`side`, a
- * share of the width), measured on the thumbnails on 2026-10-29 (pixels
- * above 40 of 255). Mercury's is a mosaic of its surface, not a disc: its
- * mean colour (`fill`) stands in. The browser cannot read these pictures
- * (another origin, no CORS), so their disc is not found at run time.
- */
-export const targetPreviewIllustrationCrops = Object.freeze({
-  PIA13823: { fill: "#9d958a" },
-  PIA23791: { x: 0.285, y: 0.5, side: 0.486 },
-  PIA00407: { x: 0.5, y: 0.5, side: 1 },
-  PIA01509: { x: 0.536, y: 0.495, side: 0.765 },
-  PIA18182: { x: 0.495, y: 0.495, side: 0.81 },
-  PIA01492: { x: 0.44, y: 0.485, side: 0.79 },
-});
-
-/** The crop of a bundled illustration by its address, or `null`. */
-export function targetPreviewIllustrationCrop(url) {
-  const id = /PIA\d+/.exec(String(url ?? ""))?.[0];
-  return (id && targetPreviewIllustrationCrops[id]) || null;
-}
-
-/**
  * The disc of a picture the page may read, from its pixels (`rgba`, drawn
  * at `width` × `height`) and its own size (`naturalWidth` ×
  * `naturalHeight`): the box of the pixels brighter than `threshold`, as a
- * square crop (`x`, `y`, `side`, as `targetPreviewIllustrationCrops`), or
+ * square crop (`x`, `y`, `side`: its centre and its diameter, shares of the
+ * width and the height), or
  * `null` when nothing is bright.
  */
 export function targetPreviewDiscCrop(

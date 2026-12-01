@@ -246,6 +246,48 @@ file that feeds the table of pronunciations. They are erased with the other
 answers of the beta, thirty days after its end at the latest, or on request.
 The clips themselves are deposited for the beta and removed after it.
 
+## Following a tester's beta
+
+Towards the hosted service only, and only for a person who signed up for the
+closed beta and accepted it, at the sign-up and again in the application.
+Following the beta is a condition of the beta: the diagnostic logs of the
+application and of the connected devices (smart telescopes and mounts) are
+sent to the hosted service, so that problems can be diagnosed. They hold the
+model, the version, the commands sent and the answers received, never a
+name, a serial number or a network address, and the position to the whole
+degree. The application also records the screens the tester opened and the
+features the tester tried, from a closed list of keys: per key the first and
+last day (UTC) and a count, with the platform, the application's version and the installation's
+diagnostic token, never a content, a place, a target or a time finer than the
+day. Nothing leaves for the follow-up before the agreement in the
+application. Nothing is recorded in the demo mode or towards a private
+server.
+
+- **Linked to.** The device logs (purpose `beta`) to the space, so to the
+  address of the sign-up. The record of the screens to the sign-up. Through
+  the installation's diagnostic token, the application's errors and the
+  device incidents of that installation are linked to the sign-up too,
+  including those received before the agreement. A beta note that carries
+  the token links them the same way.
+- **When.** The record of the screens stops at the end of the tester's beta
+  (day 30, the service refuses it afterwards). The device logs stop the
+  same day (the service keeps none afterwards and the application stops
+  sending them), and until then do not depend on the switch of the
+  application's diagnostics.
+- **Who reads it.** The project's team only.
+- **How long.** The device logs are kept 30 days, the application's errors
+  30 days, the device incidents 90 days. The sign-up, the beta's device
+  logs, the record of the screens, the installations and the link with the
+  token are erased together: 60 days after the tester's first sign-in from
+  the application (60 days after its last step for a tester who never signed
+  in), or earlier on request to the contact address. The errors and
+  incidents still kept are then no longer linked to the sign-up. The lines of
+  a trial under the sky are another purpose and are not touched by that
+  erasure.
+- **Withdrawal.** By writing to the contact address: the sign-up is erased
+  with this data. The application has no switch to withdraw it.
+- **Not sold, not shared.**
+
 ## The application's diagnostics
 
 « Envoyer les diagnostics de l’application », in the Réglages → « Données »
@@ -309,7 +351,9 @@ person was doing, and a feedback that carries the token is tied to the
 incidents. The person can also hand the token over (Réglages → « Copier », or
 the box « Joindre mon jeton de diagnostic » of the problem report, checked by
 default). A phone without a space sends them too, to the service it uses,
-under its anonymous identity. They are read by the administrator alone.
+under its anonymous identity. For a tester of the closed beta who accepted
+its follow-up, the token is linked to the sign-up (see « Following a tester's
+beta » above). They are read by the administrator alone.
 
 **Erasure.** On request: the person writes with the identifier and the
 incidents of that identifier are erased. With the space: the incidents tied to

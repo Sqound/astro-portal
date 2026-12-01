@@ -14,6 +14,7 @@ import { eyepieceProfiles } from "../src/planner.js";
 import {
   targetPreviewEquipmentLines,
   targetPreviewPreferenceKey,
+  targetPreviewSampleEquipment,
   targetPreviewResolve,
   targetPreviewShown,
   targetPreviewVisibility,
@@ -208,7 +209,9 @@ test("« Essayer » puts the pair in the preview: the line says it, the verdict 
     targetPreviewEquipmentLines({ shown, profiles, locale: "fr" }).name,
     "Sky-Watcher Newton 250/1200 (BK P250/1200) · Plössl 32 mm · UHC",
   );
-  assert.equal(visibilityOf(tried), null);
+  // TARGET-VISIBILITY-02: the verdict stays, at the tier « visible ».
+  assert.equal(visibilityOf(tried).tier, "visible");
+  assert.equal(visibilityOf(tried).title, null);
 
   // A generic filter tried is found by its id: « · OIII ».
   const generic = targetPreviewTrialEquipment(
@@ -645,4 +648,41 @@ test("the sheet: a filter selector, « Aucun », the owner's filters and the gen
     markup,
     /<option value="generic-filter-oiii">OIII · pas dans votre matériel<\/option>/,
   );
+});
+
+// The example equipment is not the person's: its sentences never say
+// « votre » (fr) nor « your » (en); « le matériel par défaut » instead.
+test("the photo advice of the app's default equipment never says « votre »", () => {
+  const target = {
+    ...m51,
+    apparentSizeArcmin: [23, 12],
+    skyTarget: { typeKey: "Galaxie" },
+  };
+  const resolved = targetPreviewResolve(
+    targetPreviewSampleEquipment("imaging"),
+    "imaging",
+    null,
+  );
+  const lines = (locale, defaultEquipment) => {
+    const advice = targetPreviewPhotoAdvice({
+      target,
+      resolved,
+      telescopes: [],
+      telescopeName: "Seestar S50",
+      integratedCamera: true,
+      defaultEquipment,
+      locale,
+    });
+    return [advice.focal?.title, advice.focal?.detail, advice.aperture?.detail]
+      .filter(Boolean)
+      .map(plain)
+      .join(" | ");
+  };
+  assert.match(lines("fr", false), /votre|Votre/);
+  const fr = lines("fr", true);
+  assert.doesNotMatch(fr, /votre|Votre/);
+  assert.match(fr, /matériel par défaut/);
+  const en = lines("en", true);
+  assert.doesNotMatch(en, /[Yy]our/);
+  assert.match(en, /default equipment/);
 });

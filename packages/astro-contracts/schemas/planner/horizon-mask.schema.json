@@ -28,6 +28,24 @@
                 "description": "The instant this 10° sector was last surveyed (augmented reality, or moved by hand); absent: « à relever ». Kept only on the 10° grid.",
                 "type": "string",
                 "format": "date-time"
+              },
+              "surveyMethod": {
+                "description": "Additive (HORIZON-PROVENANCE-01): `manual`, `auto-hand`, `auto-mount`, `auto-telescope` or `still-image`; absent: `manual`.",
+                "enum": [
+                  "manual",
+                  "auto-hand",
+                  "auto-mount",
+                  "auto-telescope",
+                  "still-image"
+                ]
+              },
+              "surveyQuality": {
+                "description": "Additive (HORIZON-PROVENANCE-01): `sure`, `uncertain` or `to-survey`; absent: `sure` with `surveyedAt`, else `to-survey`.",
+                "enum": ["sure", "uncertain", "to-survey"]
+              },
+              "atLeast": {
+                "description": "Additive (HORIZON-OBSTACLE-HAUT-CODE-02): `true` when `altitude` is only a lower bound, the obstacle going past the top of every image that saw it (« au-delà de l'image, hauteur au moins »); absent: an altitude as read. Kept on the 10° grid only. A visibility calculation counts such a sector as hidden up to 90° (hidden to the bound, unknown above: never clear sky); the drawings of the line show the bound.",
+                "type": "boolean"
               }
             },
             "additionalProperties": true

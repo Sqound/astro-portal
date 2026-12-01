@@ -501,9 +501,9 @@ export function AccountPage({ locale = "en", billing = null }) {
           <div>
             <h2 id="pairing-heading">{copy.pairNewDevice}</h2>
             <p>
-              {/* The app on the device is PlanAstro; « Astro Portal » is this
+              {/* The app on the device is OmnAstro; « Astro Portal » is this
                   server. */}
-              {placeholder(copy.pairingIntro, "productName", "PlanAstro")}
+              {placeholder(copy.pairingIntro, "productName", "OmnAstro")}
             </p>
           </div>
           <button

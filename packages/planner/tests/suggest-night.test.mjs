@@ -59,37 +59,34 @@ test("done is excluded with the latest capture date", () => {
   assert.ok(!ids(r).includes("t00"));
   assert.equal(r.captured[0].date, "2026-10-03");
 });
-test("by default a done target stays in the pool and pays its malus; excludeCaptured gives back the exclusion", () => {
+// A target already done is no longer weighed
+// down in the ranking. It stays in the pool by its note, with its last time
+// (`previous`, `malus` 0); « Exclure les cibles déjà faites » leaves it out.
+test("by default a done target stays in the pool with its last time and is not weighed down; excludeCaptured gives back the exclusion", () => {
   const stay = run("captured-stay-in");
   assert.equal(stay.captured.length, 1);
-  assert.ok(!ids(stay).includes("t00"), "done in October: sent far down");
+  assert.ok(ids(stay).includes("t00"), "done in October: ranks by its note");
   const list = run("malus-done-yesterday-drops-to-the-end");
-  assert.equal(list.items.at(-1).target.id, "t00");
-  assert.ok(list.items.at(-1).previous.malus > 30);
+  const done = list.items.find((item) => item.target.id === "t00");
+  assert.equal(done.previous.outcome, "done");
+  assert.equal(done.previous.malus, 0);
   const excluded = run("exclude-captured-gives-back-the-exclusion");
   assert.ok(!ids(excluded).includes("t00"), "done: left out");
   assert.ok(ids(excluded).includes("t01"), "partial: stays");
   assert.ok(excluded.items.every((item) => !item.previous));
   assert.equal(excluded.captured.length, 1);
 });
-test("tonight's better note lifts the malus, an unknown note gives no credit, partial counts at what was done", () => {
-  assert.equal(
-    run("malus-lifted-by-a-much-better-night").items[0].target.id,
-    "t00",
-  );
-  assert.equal(
-    run("malus-lifted-by-a-much-better-night").items[0].previous.malus,
-    0,
-  );
-  const unknown = run("malus-without-a-known-note-gives-no-credit");
-  assert.equal(unknown.items.at(-1).previous.noteNow, null);
-  assert.equal(unknown.items.at(-1).previous.noteThen, null);
+test("the last time's line keeps its facts: tonight's note, an unknown note, a partial row; nothing is taken off", () => {
+  const t00 = (id) =>
+    run(id).items.find((item) => item.target.id === "t00").previous;
+  assert.equal(t00("malus-lifted-by-a-much-better-night").malus, 0);
+  const unknown = t00("malus-without-a-known-note-gives-no-credit");
+  assert.equal(unknown.noteNow, null);
+  assert.equal(unknown.noteThen, null);
+  assert.equal(unknown.malus, 0);
   const partial = run("malus-partial-counts-at-what-was-done");
-  assert.equal(partial.items.at(-1).previous.outcome, "partial");
-  assert.ok(
-    partial.items.at(-1).previous.malus <
-      run("malus-done-yesterday-drops-to-the-end").items.at(-1).previous.malus,
-  );
+  assert.equal(t00("malus-partial-counts-at-what-was-done").outcome, "partial");
+  assert.equal(t00("malus-partial-counts-at-what-was-done").malus, 0);
   assert.equal(partial.captured.length, 0);
 });
 test("a visual target forgets faster; a request over the ticked targets and the continuing group are exempt", () => {
@@ -118,9 +115,17 @@ test("continuing target is selected before higher scored targets", () => {
   assert.equal(i.group, "continue");
   assert.equal(i.progress.acquiredMinutes, 250);
 });
-test("list selection has no more than three per type", () => {
+test("a list ignores « Varier les types »: the note alone orders it", () => {
   const r = run("variety");
   assert.equal(r.placed, 10);
+  assert.deepEqual(
+    r.items.map((i) => i.target.id).sort(),
+    Array.from({ length: 10 }, (_, i) => `v${i}`).sort(),
+  );
+});
+test("a plan built from the same pool keeps the cap of three per type", () => {
+  const args = { ...suggestionCases.find((c) => c.id === "variety").args[0] };
+  const r = suggestNight({ ...args, layout: "night", count: 10 });
   for (const type of new Set(r.items.map((i) => i.type)))
     assert.ok(r.items.filter((i) => i.type === type).length <= 3);
 });

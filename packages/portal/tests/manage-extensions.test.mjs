@@ -43,7 +43,7 @@ test("without a registered tab, « Mon espace » draws the core's tabs alone, wh
     "Plans",
     "Sessions",
     "Matériel",
-    "Galerie privée",
+    "Galeries privées",
     "Appareils",
     "Exports",
     "Réglages",
@@ -66,7 +66,7 @@ test("a registered tab is drawn last only when the request names it, its panel w
     "Plans",
     "Sessions",
     "Matériel",
-    "Galerie privée",
+    "Galeries privées",
     "Appareils",
     "Exports",
     "Réglages",
@@ -81,7 +81,7 @@ test("a registered tab is drawn last only when the request names it, its panel w
     "Plans",
     "Sessions",
     "Matériel",
-    "Galerie privée",
+    "Galeries privées",
     "Appareils",
     "Exports",
     "Réglages",
@@ -136,11 +136,29 @@ test("a tab that names the one it follows is drawn after it, in the order it was
     "Plans",
     "Sessions",
     "Matériel",
-    "Galerie privée",
+    "Galeries privées",
     "Appareils",
     "Après",
     "Après bis",
     "Exports",
     "Réglages",
   ]);
+});
+
+test("a tab that gives a mark draws it before its label, hidden from assistive technology; the other tabs draw none", async () => {
+  const { BrandStar } = await import("portal/components/BrandStar.js");
+  registerManageTab("marked", { label: () => "Marked", mark: BrandStar });
+  registerManageTab("plain", { label: () => "Plain" });
+  const html = view({ tab: "settings", extraTabs: ["marked", "plain"] });
+  const tabs = [...html.matchAll(/<a [^>]*role="tab"[^>]*>(.*?)<\/a>/g)].map(
+    (match) => match[1],
+  );
+  const marked = tabs.find((tab) => tab.endsWith("Marked"));
+  assert.match(marked, /^<svg [^>]*aria-hidden="true"[^>]*focusable="false"/);
+  assert.match(marked, /fill="#d7a24e"/);
+  assert.equal(tabs.filter((tab) => tab.includes("<svg")).length, 1);
+  assert.equal(
+    tabs.find((tab) => tab.endsWith("Plain")),
+    "Plain",
+  );
 });

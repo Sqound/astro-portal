@@ -1,10 +1,11 @@
 {
   "contract": "place.schema.json",
-  "description": "The rule of possible duplicates, computed on the device over the whole list of places, the same on the web and the phone; flagged, never blocked, never merged. Two places are possible duplicates when their names are equal once folded, or when they are less than 100 m apart (strictly). Folding: Unicode NFD, the combining marks U+0300–U+036F removed, lower case, white space trimmed and every run of white space read as one space; nothing else (« ß » stays « ß »). Distance: haversine on a sphere of radius 6 371 008.8 m. `duplicates` lists every flagged pair once, in the order of the list (the first place of the pair first), with whether the names are equal and the distance rounded to the metre (the message « Deux lieux semblent identiques : « X » et « Y », à N m l'un de l'autre. »); `flagged` lists the places that carry the pill « Doublon possible », in the order of the list.",
+  "description": "The rule of possible duplicates, computed on the device over the whole list of places, the same on the web and the phone; flagged, never blocked, never merged. Two places are possible duplicates when their names are equal once folded, or when they are less than 100 m apart (strictly); a pair less than 20 m apart (strictly, `nearby`) is also one place to merge: the mention « 2 lieux à N m » on each place of the pair and the sheet « Fusionner ces lieux » (PLACES-MERGE-01), the same 20 m fixed on the web and the phone, never a setting. Folding: Unicode NFD, the combining marks U+0300–U+036F removed, lower case, white space trimmed and every run of white space read as one space; nothing else (« ß » stays « ß »). Distance: haversine on a sphere of radius 6 371 008.8 m. `duplicates` lists every flagged pair once, in the order of the list (the first place of the pair first), with whether the names are equal and the distance rounded to the metre (the message « Deux lieux semblent identiques : « X » et « Y », à N m l'un de l'autre. »); `flagged` lists the places that carry the pill « Doublon possible », `nearby` the places that carry the mention « 2 lieux à N m », both in the order of the list.",
   "rule": {
     "thresholdMetres": 100,
     "earthRadiusMetres": 6371008.8,
-    "combiningMarks": "U+0300-U+036F"
+    "combiningMarks": "U+0300-U+036F",
+    "nearbyMetres": 20
   },
   "cases": [
     {
@@ -34,20 +35,24 @@
         {
           "ids": ["a", "b"],
           "sameName": true,
-          "distanceMetres": 50
+          "distanceMetres": 50,
+          "nearby": false
         },
         {
           "ids": ["a", "c"],
           "sameName": true,
-          "distanceMetres": 5004
+          "distanceMetres": 5004,
+          "nearby": false
         },
         {
           "ids": ["b", "c"],
           "sameName": true,
-          "distanceMetres": 4954
+          "distanceMetres": 4954,
+          "nearby": false
         }
       ],
-      "flagged": ["a", "b", "c"]
+      "flagged": ["a", "b", "c"],
+      "nearby": []
     },
     {
       "id": "accents-and-case",
@@ -70,10 +75,12 @@
         {
           "ids": ["a", "b"],
           "sameName": true,
-          "distanceMetres": 27221
+          "distanceMetres": 27221,
+          "nearby": false
         }
       ],
-      "flagged": ["a", "b"]
+      "flagged": ["a", "b"],
+      "nearby": []
     },
     {
       "id": "white-space",
@@ -96,10 +103,12 @@
         {
           "ids": ["a", "b"],
           "sameName": true,
-          "distanceMetres": 27221
+          "distanceMetres": 27221,
+          "nearby": false
         }
       ],
-      "flagged": ["a", "b"]
+      "flagged": ["a", "b"],
+      "nearby": []
     },
     {
       "id": "close-different-names",
@@ -122,10 +131,12 @@
         {
           "ids": ["a", "b"],
           "sameName": false,
-          "distanceMetres": 60
+          "distanceMetres": 60,
+          "nearby": false
         }
       ],
-      "flagged": ["a", "b"]
+      "flagged": ["a", "b"],
+      "nearby": []
     },
     {
       "id": "just-under-100-m",
@@ -148,10 +159,12 @@
         {
           "ids": ["a", "b"],
           "sameName": false,
-          "distanceMetres": 99
+          "distanceMetres": 99,
+          "nearby": false
         }
       ],
-      "flagged": ["a", "b"]
+      "flagged": ["a", "b"],
+      "nearby": []
     },
     {
       "id": "just-over-100-m",
@@ -171,7 +184,8 @@
         }
       ],
       "duplicates": [],
-      "flagged": []
+      "flagged": [],
+      "nearby": []
     },
     {
       "id": "east-west",
@@ -194,10 +208,12 @@
         {
           "ids": ["a", "b"],
           "sameName": false,
-          "distanceMetres": 60
+          "distanceMetres": 60,
+          "nearby": false
         }
       ],
-      "flagged": ["a", "b"]
+      "flagged": ["a", "b"],
+      "nearby": []
     },
     {
       "id": "japanese",
@@ -226,10 +242,12 @@
         {
           "ids": ["a", "b"],
           "sameName": true,
-          "distanceMetres": 40820
+          "distanceMetres": 40820,
+          "nearby": false
         }
       ],
-      "flagged": ["a", "b"]
+      "flagged": ["a", "b"],
+      "nearby": []
     },
     {
       "id": "sharp-s-not-folded",
@@ -249,7 +267,8 @@
         }
       ],
       "duplicates": [],
-      "flagged": []
+      "flagged": [],
+      "nearby": []
     },
     {
       "id": "far-and-different",
@@ -269,7 +288,190 @@
         }
       ],
       "duplicates": [],
-      "flagged": []
+      "flagged": [],
+      "nearby": []
+    },
+    {
+      "id": "merge-pair-12-m",
+      "description": "Two names 12 m apart (a place by GPS and the same one clicked on the map): a duplicate, and a pair to merge.",
+      "places": [
+        {
+          "id": "a",
+          "name": "Col des Mélèzes",
+          "latitude": 45,
+          "longitude": 6.5
+        },
+        {
+          "id": "b",
+          "name": "Mélèzes (clic sur la carte)",
+          "latitude": 45.0001079,
+          "longitude": 6.5
+        }
+      ],
+      "duplicates": [
+        {
+          "ids": ["a", "b"],
+          "sameName": false,
+          "distanceMetres": 12,
+          "nearby": true
+        }
+      ],
+      "flagged": ["a", "b"],
+      "nearby": ["a", "b"]
+    },
+    {
+      "id": "just-under-20-m",
+      "description": "19 m apart: to merge.",
+      "places": [
+        {
+          "id": "a",
+          "name": "Balcon",
+          "latitude": 45,
+          "longitude": -30
+        },
+        {
+          "id": "b",
+          "name": "Jardin de la maison",
+          "latitude": 45.0001736,
+          "longitude": -30
+        }
+      ],
+      "duplicates": [
+        {
+          "ids": ["a", "b"],
+          "sameName": false,
+          "distanceMetres": 19,
+          "nearby": true
+        }
+      ],
+      "flagged": ["a", "b"],
+      "nearby": ["a", "b"]
+    },
+    {
+      "id": "just-over-20-m",
+      "description": "21 m apart: a possible duplicate only, nothing to merge.",
+      "places": [
+        {
+          "id": "a",
+          "name": "Balcon",
+          "latitude": 45,
+          "longitude": -30
+        },
+        {
+          "id": "b",
+          "name": "Jardin de la maison",
+          "latitude": 45.0001862,
+          "longitude": -30
+        }
+      ],
+      "duplicates": [
+        {
+          "ids": ["a", "b"],
+          "sameName": false,
+          "distanceMetres": 21,
+          "nearby": false
+        }
+      ],
+      "flagged": ["a", "b"],
+      "nearby": []
+    },
+    {
+      "id": "three-within-20-m",
+      "description": "Three places within 20 m of one another, a fourth 60 m away: every close pair is to merge, the far one is a duplicate only.",
+      "places": [
+        {
+          "id": "a",
+          "name": "Terrasse",
+          "latitude": 45,
+          "longitude": -30
+        },
+        {
+          "id": "b",
+          "name": "Balcon",
+          "latitude": 45.0000719,
+          "longitude": -30
+        },
+        {
+          "id": "c",
+          "name": "Jardin",
+          "latitude": 45.0001349,
+          "longitude": -30
+        },
+        {
+          "id": "d",
+          "name": "Parking",
+          "latitude": 45.0005396,
+          "longitude": -30
+        }
+      ],
+      "duplicates": [
+        {
+          "ids": ["a", "b"],
+          "sameName": false,
+          "distanceMetres": 8,
+          "nearby": true
+        },
+        {
+          "ids": ["a", "c"],
+          "sameName": false,
+          "distanceMetres": 15,
+          "nearby": true
+        },
+        {
+          "ids": ["a", "d"],
+          "sameName": false,
+          "distanceMetres": 60,
+          "nearby": false
+        },
+        {
+          "ids": ["b", "c"],
+          "sameName": false,
+          "distanceMetres": 7,
+          "nearby": true
+        },
+        {
+          "ids": ["b", "d"],
+          "sameName": false,
+          "distanceMetres": 52,
+          "nearby": false
+        },
+        {
+          "ids": ["c", "d"],
+          "sameName": false,
+          "distanceMetres": 45,
+          "nearby": false
+        }
+      ],
+      "flagged": ["a", "b", "c", "d"],
+      "nearby": ["a", "b", "c"]
+    },
+    {
+      "id": "same-name-far-not-to-merge",
+      "description": "The same name kilometres apart: a duplicate by name, never to merge.",
+      "places": [
+        {
+          "id": "a",
+          "name": "Jardin",
+          "latitude": 45,
+          "longitude": -30
+        },
+        {
+          "id": "b",
+          "name": "jardin",
+          "latitude": 45.1,
+          "longitude": -30
+        }
+      ],
+      "duplicates": [
+        {
+          "ids": ["a", "b"],
+          "sameName": true,
+          "distanceMetres": 11120,
+          "nearby": false
+        }
+      ],
+      "flagged": ["a", "b"],
+      "nearby": []
     },
     {
       "id": "one-place",
@@ -283,14 +485,16 @@
         }
       ],
       "duplicates": [],
-      "flagged": []
+      "flagged": [],
+      "nearby": []
     },
     {
       "id": "no-place",
       "description": "An empty list.",
       "places": [],
       "duplicates": [],
-      "flagged": []
+      "flagged": [],
+      "nearby": []
     }
   ]
 }

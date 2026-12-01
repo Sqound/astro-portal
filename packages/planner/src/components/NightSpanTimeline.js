@@ -9,6 +9,7 @@ import {
   nightSpanForecastSummary,
   nightSpanMoonIntervals,
   nightSpanRainLimits,
+  nightSpanWholeNightUsable,
   steppedNightSpan,
 } from "../night-span.js";
 import {
@@ -746,7 +747,13 @@ export function NightSpanTimeline({
               </>
             ) : (
               <>
-                {message(locale, "plannerNightSpanWholeNight")} ·{" "}
+                {message(
+                  locale,
+                  nightSpanWholeNightUsable(summary)
+                    ? "plannerNightSpanWholeNight"
+                    : "plannerNightSpanWholeDark",
+                )}{" "}
+                ·{" "}
                 <span className="planner-night-span-nowrap">
                   {range} · <span>{duration}</span>
                 </span>

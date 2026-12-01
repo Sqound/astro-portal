@@ -14,10 +14,26 @@
 //     = 18:09 → 01:08), « Début + Fin » two stretches. The engine places a
 //     target only inside them (`spans` of `autoFillNight`), cut by the
 //     person's own window (« Nuit en cours », a plan's span).
-//   - « Ignorer le masque d'horizon »: the candidates are made without the
-//     place's mask (the mask itself is never touched); the time a target
-//     spends behind it is kept on its card (`maskHidden`) so that its line
-//     can say « Derrière le masque de 19:10 à 20:25 ».
+//   - constellation (several, « ou »), magnitude (« plus brillante que »),
+//     apparent size (« plus grande que », « plus petite que »)
+//     (SEARCH-CRITERIA-CODE-01, `astro-core/target-value-filters.js`): the
+//     same three as the Catalogue and the Planifier, kept under `values`; a
+//     target without the value of a criterion that is set is left out, and a
+//     setting kept before them reads as none.
+//   - the mask of the horizon is no longer a filter (« Ignorer le masque » is
+//     gone): `maskHiddenWindows` and the cards' `maskHidden` stay for the
+//     choice of the horizon of the place.
+//
+// 1.4: the same object, one per mode, also holds the
+// rules that used to be silent, each with a default that is today's
+// behaviour: `sortBy` (the order a list shows, `suggestSortKeys`; the plan's
+// own construction keeps the note's order), `doneTargets` (a target already
+// done: shown, put after the others, or hidden), `diversify` (`false` lifts
+// both the cap of three per type in ten and the sky's diversity),
+// `otherPlans` (the targets another plan of the night holds: hidden, or shown
+// with `takenBy`) and `visualDifficult` (a target hard to see with the
+// instrument: after the others, as the others, or hidden). They are written
+// only when they depart from the default.
 //
 // The catalogue and type filters are laid on the pool **before** its cut to
 // the first 48 (`filterSuggestionPool`): after the cut, a rare catalogue
@@ -25,6 +41,12 @@
 // holds the same rules, pinned by the fixtures
 // `suggest-filter-matches`, `suggest-period-spans`, `suggest-mask-hidden`
 // and `suggest-filtered-count`.
+import {
+  normalizeTargetValues,
+  targetValuesActiveCount,
+  targetValuesMatchCandidate,
+} from "astro-core/target-value-filters.js";
+import { suggestionSpanFrom } from "./suggest-span.js";
 import {
   recommendationCataloguesFor,
   recommendationTypeFor,
@@ -47,6 +69,33 @@ export const suggestFilterFamilies = Object.freeze([
 ]);
 
 export const suggestFilterPeriods = Object.freeze(["start", "middle", "end"]);
+
+// The keys of `sortBy`, those of the list of step 4 (`plannerSort*`); the
+// first is the default of each setting.
+export const suggestSortKeys = Object.freeze([
+  "score",
+  "altitude",
+  "margin",
+  "window",
+  "early",
+]);
+export const suggestDoneTargets = Object.freeze(["show", "after", "hide"]);
+export const suggestOtherPlans = Object.freeze(["hide", "show"]);
+export const suggestVisualDifficult = Object.freeze(["after", "same", "hide"]);
+export const suggestModes = Object.freeze(["photo", "visual"]);
+
+const oneOf = (value, offered) =>
+  offered.includes(value) ? value : offered[0];
+
+/**
+ * The settings a mode starts from, and « Réinitialiser » comes back to. The
+ * two modes share today's behaviour; the mode is the place where they may
+ * part.
+ */
+export function suggestFilterDefaults(mode) {
+  void mode;
+  return normalizeSuggestFilters(null);
+}
 
 // The family of each type of the taxonomy (`catalog-taxonomy.ts`).
 const familyOfType = Object.freeze({
@@ -80,8 +129,10 @@ function chosen(values, offered) {
 
 /**
  * The filters as stored, made whole: `{ catalogues, families, periods,
- * ignoreMask }`, each list in the order the sheet offers it, an unknown value
- * dropped. Nothing chosen is the default (no filter).
+ * values }`, each list in the order the sheet offers it, an
+ * unknown value dropped; `values` is the three criteria (constellations,
+ * magnitudeMax, sizeMinArcmin, sizeMaxArcmin). Nothing chosen is the default
+ * (no filter).
  */
 export function normalizeSuggestFilters(raw) {
   const value = raw && typeof raw === "object" ? raw : {};
@@ -89,18 +140,60 @@ export function normalizeSuggestFilters(raw) {
     catalogues: chosen(value.catalogues, suggestFilterCatalogues),
     families: chosen(value.families, suggestFilterFamilies),
     periods: chosen(value.periods, suggestFilterPeriods),
-    ignoreMask: value.ignoreMask === true,
+    values: normalizeTargetValues(value.values),
+    ...(oneOf(value.sortBy, suggestSortKeys) !== "score"
+      ? { sortBy: value.sortBy }
+      : {}),
+    ...(oneOf(value.doneTargets, suggestDoneTargets) !== "show"
+      ? { doneTargets: value.doneTargets }
+      : {}),
+    ...(value.diversify === false ? { diversify: false } : {}),
+    ...(oneOf(value.otherPlans, suggestOtherPlans) !== "hide"
+      ? { otherPlans: value.otherPlans }
+      : {}),
+    ...(oneOf(value.visualDifficult, suggestVisualDifficult) !== "after"
+      ? { visualDifficult: value.visualDifficult }
+      : {}),
   };
 }
 
-/** The number of categories in use (the badge on the filter icon). */
-export function suggestFiltersActiveCount(raw) {
+/**
+ * The options of `autoFillNight` these settings stand for, only the ones that
+ * depart from the default: absent, the engine's behaviour is today's. A
+ * setting is read here as `normalizeSuggestFilters` makes it whole.
+ */
+export function suggestEngineOptions(raw) {
+  const { sortBy, doneTargets, diversify, otherPlans, visualDifficult } =
+    normalizeSuggestFilters(raw);
+  return {
+    ...(sortBy ? { sortBy } : {}),
+    ...(doneTargets ? { doneTargets } : {}),
+    ...(diversify === false ? { diversify: false } : {}),
+    ...(otherPlans ? { otherPlans } : {}),
+    ...(visualDifficult ? { visualDifficult } : {}),
+  };
+}
+
+/**
+ * The number of categories in use (the badge on the filter icon): the three
+ * criteria of `values` count one each, and each of the settings of 1.4 that
+ * departs from the default of the `mode` counts one.
+ */
+export function suggestFiltersActiveCount(raw, mode = "photo") {
   const filters = normalizeSuggestFilters(raw);
+  const base = suggestFilterDefaults(mode);
+  const differs = (key, fallback) =>
+    (filters[key] ?? fallback) !== (base[key] ?? fallback);
   return (
     (filters.catalogues.length ? 1 : 0) +
     (filters.families.length ? 1 : 0) +
+    targetValuesActiveCount(filters.values) +
     (filters.periods.length ? 1 : 0) +
-    (filters.ignoreMask ? 1 : 0)
+    (differs("sortBy", "score") ? 1 : 0) +
+    (differs("doneTargets", "show") ? 1 : 0) +
+    (differs("diversify", true) ? 1 : 0) +
+    (differs("otherPlans", "hide") ? 1 : 0) +
+    (differs("visualDifficult", "after") ? 1 : 0)
   );
 }
 
@@ -110,8 +203,9 @@ export function suggestionTargetFamily(target) {
 }
 
 /**
- * Whether `target` passes the catalogue and type filters of `filters` (the
- * period and the mask are the engine's and the candidates' own).
+ * Whether `target` passes the catalogue, type, constellation, magnitude and
+ * size filters of `filters` (the period and the mask are the engine's and the
+ * candidates' own).
  */
 export function suggestionTargetMatches(target, raw) {
   const filters = normalizeSuggestFilters(raw);
@@ -124,6 +218,7 @@ export function suggestionTargetMatches(target, raw) {
     const family = suggestionTargetFamily(target);
     if (!family || !filters.families.includes(family)) return false;
   }
+  if (!targetValuesMatchCandidate(filters.values, target)) return false;
   return true;
 }
 
@@ -203,6 +298,27 @@ export function suggestionPeriodSpans(night, periods) {
     else spans.push({ start: third.start, end: third.end });
   }
   return spans;
+}
+
+/**
+ * The stretches the list of tonight is made in at `now` (epoch ms or ISO): the
+ * periods chosen (`suggestionPeriodSpans`), else the whole night, each narrowed
+ * to begin at `now` by `suggestionSpanFrom` once the night has started and
+ * until it ends; a stretch that is over is dropped (an empty list: nothing is
+ * left of the periods chosen). Before the night starts, and once it is over,
+ * exactly `suggestionPeriodSpans`: a night to come is not cut short, a night
+ * that is over is not suggested from a moment that has gone.
+ */
+export function suggestionPeriodSpansFromNow(night, periods, now) {
+  const base = suggestionPeriodSpans(night, periods);
+  const start = instant(night?.start);
+  const end = instant(night?.end);
+  const at = instant(now);
+  if (start === null || end === null || at === null) return base;
+  if (!(at > start) || !(at < end)) return base;
+  return (base ?? [{ start: iso(start), end: iso(end) }])
+    .map((span) => suggestionSpanFrom(span, night, at))
+    .filter((span) => Date.parse(span.end) > Date.parse(span.start));
 }
 
 // `[{ start, end }]` in epoch ms, earliest first, overlaps merged.

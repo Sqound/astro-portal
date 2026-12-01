@@ -13,7 +13,7 @@ import { refuse } from "./refusal.js";
  *   installation signing in again to the space keeps its row and its name,
  *   and gets a new token;
  * - two devices of one model are told apart by their names;
- * - « Mes appareils » lists them (the caller first, PlanAstro before Astro
+ * - « Mes appareils » lists them (the caller first, OmnAstro before Astro
  *   Sync, the most recently seen first), renames and detaches them;
  * - Astro Sync (`sync`) is a device like the others.
  *
@@ -39,7 +39,7 @@ function uniqueViolation(error) {
 /**
  * A spaceDevice of space-devices.schema.json. A device paired by code (a
  * private server in the `password` mode, before it moved to `email-code`)
- * has no application of its own: it is listed as PlanAstro.
+ * has no application of its own: it is listed as OmnAstro.
  */
 export function spaceDevice(row, currentDeviceId = null) {
   return {
@@ -58,7 +58,7 @@ export function spaceDevice(row, currentDeviceId = null) {
   };
 }
 
-/** « Mes appareils »: the caller first, PlanAstro before Astro Sync, the most recently seen first. */
+/** « Mes appareils »: the caller first, OmnAstro before Astro Sync, the most recently seen first. */
 function listOrder(currentDeviceId) {
   const rank = (device) =>
     device.id === currentDeviceId ? 0 : device.application === "sync" ? 2 : 1;

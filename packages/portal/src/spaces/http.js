@@ -1,5 +1,6 @@
 import { clientOrigin } from "../api/client-origin.js";
 import { readJsonBody } from "../api/json-body.js";
+import { isAuthenticationRefusal } from "../auth/auth-service.js";
 import { SignInRefusal, isDatabaseUnavailable } from "./service.js";
 
 /**
@@ -75,8 +76,35 @@ export function createSignInResponder({
    * `authentication_required`.
    */
   async function credentialOf(request, { csrf = false } = {}) {
-    const refusal = (error) => {
-      if (isDatabaseUnavailable(error)) return error;
+    // A credential the service could not check — its database did not
+    // answer, or any error that is no refusal (`isAuthenticationRefusal`) —
+    // is never answered as a signed-out one: a `401` erases the
+    // application's copy of the space. The request
+    // stops here with `503` `service_starting`, counted by one line of
+    // the log that names neither the credential nor the person.
+    const uncheckable = (error, check) => {
+      log(
+        `auth.uncheckable: ${JSON.stringify({
+          check,
+          error: error?.name || typeof error,
+          code:
+            typeof error?.code === "string" ? error.code.slice(0, 40) : null,
+          database: isDatabaseUnavailable(error),
+        })}`,
+      );
+      return new SignInRefusal(
+        "service_starting",
+        "The service is starting. Try again in a moment.",
+        503,
+        {
+          retryAt: new Date(
+            clock().getTime() + STARTING_RETRY_SECONDS * 1000,
+          ).toISOString(),
+        },
+      );
+    };
+    const refusal = (error, check) => {
+      if (!isAuthenticationRefusal(error)) return uncheckable(error, check);
       // The two refusals after which the application erases its copy of
       // the space: its space was deleted, or this device was detached.
       if (["space_deleted", "device_detached"].includes(error?.code))
@@ -92,7 +120,7 @@ export function createSignInResponder({
       try {
         device = await auth.requireDeviceAuth(request.headers);
       } catch (error) {
-        throw refusal(error);
+        throw refusal(error, "device");
       }
       return {
         device,
@@ -105,12 +133,13 @@ export function createSignInResponder({
     try {
       session = await auth.requireSession(request.headers);
     } catch (error) {
-      throw refusal(error);
+      throw refusal(error, "session");
     }
     if (csrf)
       try {
         await auth.verifyCsrf(request.headers, session);
-      } catch {
+      } catch (error) {
+        if (!isAuthenticationRefusal(error)) throw uncheckable(error, "csrf");
         throw new SignInRefusal(
           "csrf_invalid",
           "A valid CSRF token is required.",

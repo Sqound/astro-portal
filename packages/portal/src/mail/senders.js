@@ -1,5 +1,6 @@
 import { MailDeliveryError } from "./errors.js";
 import { createFileSender } from "./file.js";
+import { withMailQueue } from "./queue.js";
 import { registeredMailSender } from "./registry.js";
 import { createSmtpSender } from "./smtp.js";
 import { withTestInbox } from "./test-inbox.js";
@@ -13,11 +14,20 @@ export { MailDeliveryError };
  * (disabled or incomplete settings): the request for a code then answers
  * `sign_in_unavailable` before anything is written.
  *
+ * Every sender but the fake mailbox is queued (queue.js,
+ * ASTRO_PORTAL_MAIL_QUEUE): `send` writes the message to the database
+ * (`options.driver`, else the process's) and returns; the transport takes
+ * it right after, out of the request.
+ *
  * This module loads the mail library; the service's start (server.mjs)
  * reads the settings only (settings.js) and never imports it.
  */
 export function createMailSender(configuration, options = {}) {
-  const sender = createRealMailSender(configuration, options);
+  const sender = withMailQueue(
+    createRealMailSender(configuration, options),
+    configuration,
+    options,
+  );
   // Test deployments only (test-inbox.js): the addresses of the reserved test domain
   // are written to a directory, every other message goes to `sender` as it
   // is. Never with a setting the start refuses.

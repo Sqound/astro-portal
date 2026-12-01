@@ -34,7 +34,7 @@ Look at the terminator.
 - NASA Science, « The Moon » — https://science.nasa.gov/moon/ — consulted on 17 October 2026
 - Wikidata — Moon (Q405), CC0 — https://www.wikidata.org/wiki/Q405
 
-Data under CC0. Observing advice is PlanAstro's own.
+Data under CC0. Observing advice is OmnAstro's own.
 `;
 
 test("a page is read into its title, lede, sections, sources and note", () => {
@@ -63,7 +63,7 @@ test("a page is read into its title, lede, sections, sources and note", () => {
   ]);
   assert.equal(
     read.note,
-    "Data under CC0. Observing advice is PlanAstro's own.",
+    "Data under CC0. Observing advice is OmnAstro's own.",
   );
 });
 

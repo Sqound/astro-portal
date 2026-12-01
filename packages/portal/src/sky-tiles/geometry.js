@@ -208,6 +208,10 @@ export function tierArchiveAddresses(maxOrder, archiveChunkDelta) {
 const tilePathPattern = /^Norder(\d+)\/Dir(\d+)\/Npix(\d+)\.([A-Za-z0-9]+)$/;
 const archivePathPattern = /^Norder(\d+)\/Chunk(\d+)\/(\d+)\.tar$/;
 const propertiesPathPattern = /^properties$/;
+// HiPS's whole-sky preview of one order, a grid of shrunken tiles: what a
+// HiPS viewer (the web map's Stellarium engine) reads for the widest views.
+const allskyPathPattern = /^Norder(\d+)\/Allsky\.([A-Za-z0-9]+)$/;
+const allskyMaxOrder = 3;
 
 /**
  * Parses and fully validates a request's `[...path]` segments against one
@@ -217,8 +221,9 @@ const propertiesPathPattern = /^properties$/;
  * per-survey field — kept as an explicit parameter here rather than an
  * expected `survey.archiveChunkDelta` property precisely so a caller can
  * never silently pass a survey object that lacks it). Returns `null` for
- * anything not exactly matching one of the three shapes the mirror serves:
- * a tile, an archive, or the survey's `properties` file. This is the single
+ * anything not exactly matching one of the shapes the mirror serves: a
+ * tile, an archive, the survey's `properties` file, or its `Allsky` preview
+ * of an order up to 3 (in the survey's own format). This is the single
  * choke point path traversal, an out-of-range order, a mismatched `Dir`, an
  * out-of-bounds `pix`/`chunkPix`, or a wrong extension must pass through.
  */
@@ -230,6 +235,15 @@ export function parseSkyTileRequestPath(
   const path = (pathSegments || []).join("/");
 
   if (propertiesPathPattern.test(path)) return { kind: "properties" };
+
+  const allskyMatch = allskyPathPattern.exec(path);
+  if (allskyMatch) {
+    const order = Number(allskyMatch[1]);
+    const extension = allskyMatch[2];
+    if (order > Math.min(allskyMaxOrder, survey.maxOrder)) return null;
+    if (extension !== survey.format) return null;
+    return { kind: "allsky", order, extension };
+  }
 
   const tileMatch = tilePathPattern.exec(path);
   if (tileMatch) {

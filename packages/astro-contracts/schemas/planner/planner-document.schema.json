@@ -57,6 +57,24 @@
                 "description": "The instant this 10° sector was last surveyed (augmented reality, or moved by hand); absent: « à relever ». Kept only on the 10° grid.",
                 "type": "string",
                 "format": "date-time"
+              },
+              "surveyMethod": {
+                "description": "Additive (HORIZON-PROVENANCE-01): how this sector was surveyed; absent: `manual`.",
+                "enum": [
+                  "manual",
+                  "auto-hand",
+                  "auto-mount",
+                  "auto-telescope",
+                  "still-image"
+                ]
+              },
+              "surveyQuality": {
+                "description": "Additive (HORIZON-PROVENANCE-01): `sure`, `uncertain` or `to-survey`; absent: `sure` when `surveyedAt` is present, else `to-survey`.",
+                "enum": ["sure", "uncertain", "to-survey"]
+              },
+              "atLeast": {
+                "description": "Additive (HORIZON-OBSTACLE-HAUT-CODE-02): `true` when `altitude` is only a lower bound, the obstacle going past the top of every image that saw it (« au-delà de l'image, hauteur au moins »); absent: an altitude as read. Kept on the 10° grid only. A visibility calculation counts such a sector as hidden up to 90° (hidden to the bound, unknown above: never clear sky); the drawings of the line show the bound.",
+                "type": "boolean"
               }
             },
             "additionalProperties": true
@@ -64,6 +82,49 @@
         }
       },
       "additionalProperties": true
+    },
+    "placeHorizon": {
+      "description": "Additive (HORIZONS-01-MODEL): one horizon of a place of the library, `{ id, name, mask }` (place.schema.json `placeHorizon`). Never in a plan's copy.",
+      "type": "object",
+      "required": ["id", "name", "mask"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,160}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "mask": { "$ref": "#/$defs/horizonMask" },
+        "lastSurvey": {
+          "description": "Additive (HORIZON-PROVENANCE-01): `{ at, method, panels, azimuthSource? }` (place.schema.json `lastSurvey`).",
+          "type": "object",
+          "required": ["at", "method", "panels"],
+          "properties": {
+            "at": { "type": "string", "format": "date-time" },
+            "method": {
+              "enum": [
+                "manual",
+                "auto-hand",
+                "auto-mount",
+                "auto-telescope",
+                "still-image"
+              ]
+            },
+            "panels": { "type": "integer", "minimum": 0 },
+            "azimuthSource": {
+              "enum": ["compass", "sun-moon", "stars", "mount"]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "planHorizon": {
+      "description": "Additive (HORIZONS-01-MODEL): the one horizon of its place a plan observes from, chosen with the place (the first one when none was chosen); the copy's `horizonMask` is that horizon's mask, frozen like the rest of the copy. Absent on a copy written before the field: « the only horizon of the place at the time of the plan »; nothing rewrites it.",
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,160}$" },
+        "name": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
     },
     "knownPlace": {
       "description": "Additive: the link of a personal place to the known place it was added from. Normalised by state.js normalizeKnownPlaceLink; anything else is dropped. The details of the known place are read through GET /v1/places/known when shown, never stored here.",
@@ -106,6 +167,13 @@
           "anyOf": [{ "$ref": "#/$defs/horizonMask" }, { "type": "null" }]
         },
         "horizonStatus": { "enum": ["verified", "unverified"] },
+        "horizon": { "$ref": "#/$defs/planHorizon" },
+        "horizons": {
+          "description": "A place of the library only (`knownLocations`): its horizons, at most 6; its `horizonMask` is then their combined mask. A plan's copy never carries them (it names one `horizon`).",
+          "type": "array",
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/placeHorizon" }
+        },
         "knownPlace": { "$ref": "#/$defs/knownPlace" },
         "skyEntered": { "$ref": "#/$defs/skyEntered" }
       },
@@ -215,6 +283,10 @@
         "catalogue": { "type": "string" },
         "plan": { "type": "string" },
         "query": { "type": "string" },
+        "done": {
+          "description": "ALREADY-CAPTURED-FILTER-01: the « Déjà faite » filter of the list of targets, written by the web planner and the mobile planner: `photo`, `visual`, `both`, `none`, or empty for every target. Additive.",
+          "enum": ["", "photo", "visual", "both", "none"]
+        },
         "source": { "type": "string" },
         "sort": { "type": "string" },
         "view": { "type": "string" },

@@ -18,7 +18,7 @@ test("the calendar event names the publisher and the product", () => {
   const ics = planCalendarIcs({ plan, night, targets: [] });
   assert.match(
     ics,
-    /\r\nPRODID:-\/\/Sqound\/\/PlanAstro Observation planner\/\/EN\r\n/,
+    /\r\nPRODID:-\/\/Sqound\/\/OmnAstro Observation planner\/\/EN\r\n/,
   );
   assert.doesNotMatch(ics, /PRODID:[^\r]*Astro Portal/);
   assert.match(ics, /\r\nUID:astro-portal-plan-1\r\n/);
@@ -28,7 +28,7 @@ test("the weather reminder names the publisher and the product", () => {
   const ics = weatherReminderIcs({ plan, night });
   assert.match(
     ics,
-    /\r\nPRODID:-\/\/Sqound\/\/PlanAstro Weather reminder\/\/EN\r\n/,
+    /\r\nPRODID:-\/\/Sqound\/\/OmnAstro Weather reminder\/\/EN\r\n/,
   );
   assert.doesNotMatch(ics, /PRODID:[^\r]*Astro Portal/);
 });

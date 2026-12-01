@@ -62,6 +62,54 @@ export function productName() {
  * plain, unconditional `replaceAll`: every other message has no such
  * placeholder and passes through untouched.
  */
+/**
+ * `{productName}` → the name of the deployment, in a sentence of `locale`.
+ * French elides « de » before a name that starts with a vowel (« d’Astro
+ * Portal ») and not before a consonant (« de Mon Portail »). A sentence
+ * without the placeholder passes through untouched.
+ */
+export function withProductName(text, locale, name = runtimeProductName) {
+  if (typeof text !== "string" || !text.includes("{productName}")) return text;
+  const shown =
+    typeof name === "string" && name.trim() ? name.trim() : "Astro Portal";
+  const elides = /^[aeiouyhàâäéèêëîïôöùûüœ]/i.test(shown);
+  const written =
+    locale === "fr" && !elides
+      ? text.replace(/([dD])’\{productName\}/g, "$1e {productName}")
+      : text;
+  // German joins a compound with hyphens (« Astro-Portal-Bereich »).
+  const hyphenated =
+    locale === "de"
+      ? written.replaceAll("{productName}-", `${shown.replaceAll(" ", "-")}-`)
+      : written;
+  return hyphenated.replaceAll("{productName}", shown);
+}
+
+/**
+ * A table of words (strings, lists of strings, functions that return a
+ * string) with the product name written in. Used by the copy tables that
+ * are read outside `message()`.
+ */
+export function tableWithProductName(table, locale, name = runtimeProductName) {
+  return Object.fromEntries(
+    Object.entries(table).map(([key, value]) => [
+      key,
+      typeof value === "function"
+        ? (...args) => {
+            const result = value(...args);
+            return typeof result === "string"
+              ? withProductName(result, locale, name)
+              : result;
+          }
+        : Array.isArray(value)
+          ? value.map((item) => withProductName(item, locale, name))
+          : typeof value === "string"
+            ? withProductName(value, locale, name)
+            : value,
+    ]),
+  );
+}
+
 export function message(locale, key) {
   const override = runtimeOverrides?.[locale]?.[key];
   const template =
@@ -70,9 +118,7 @@ export function message(locale, key) {
       : copyFor(messages, locale, "i18n.messages")[key] ||
         messages.en[key] ||
         key;
-  return template.includes("{productName}")
-    ? template.replaceAll("{productName}", runtimeProductName)
-    : template;
+  return withProductName(template, locale);
 }
 /**
  * What separates two sentences written one after the other: nothing for the

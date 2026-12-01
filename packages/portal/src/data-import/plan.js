@@ -1,10 +1,7 @@
 import { createHash } from "node:crypto";
 import { isMosaicFramingPayload } from "../api/framing-resources.js";
-import {
-  pendingPlanPermission,
-  planStatusCountsTowardNight,
-} from "../capabilities/provider.js";
-import { DATA_EXPORT_PARTS } from "../data-export/rules.js";
+import { pendingPlanPermission } from "../capabilities/provider.js";
+import { DATA_EXPORT_FIRST_PARTS } from "../data-export/rules.js";
 import {
   dehydratePlanItems,
   referencedFramingIds,
@@ -327,7 +324,7 @@ export function dataImportPlan({
   const mosaicsOpen = !capabilities || capabilities["planner.mosaic"] === true;
   const documents = file?.documents || {};
   const tally = Object.fromEntries(
-    DATA_EXPORT_PARTS.map((part) => [
+    DATA_EXPORT_FIRST_PARTS.map((part) => [
       part,
       { present: Boolean(documents[part]), toImport: 0, alreadyThere: 0 },
     ]),
@@ -649,11 +646,12 @@ export function dataImportPlan({
 /**
  * The plans of the file that the offer would not let the space create as
  * pending are marked `archive`: the same two rules the plan service
- * enforces on a write -- one plan per night (a plan that was run still
- * fills its night) and the numeric guard on pending plans -- applied with
- * `pendingPlanPermission`, the function the service itself calls. The plans
- * that were run (a debriefing says executed or partial) enter as they are,
- * history; they take their night first. The pending ones follow in the
+ * enforces on a write -- one plan at a time for a night (only a plan still
+ * planned or running holds it: a plan that was run, or one closed on a
+ * device, `payload.closedAs`, frees it) and the numeric guard on pending
+ * plans -- applied with `pendingPlanPermission`, the function the service
+ * itself calls. The plans that were run (a debriefing says executed or
+ * partial) enter as they are, history. The pending ones follow in the
  * file's order, each counted once it is accepted. The internal plan of a
  * guided evening (`payload.guidedEvening`) is outside both rules: it neither
  * takes a night nor is archived for one.
@@ -666,20 +664,21 @@ function archiveBeyondOffer(plans, existing, capabilities, notes) {
   // The internal plan of a guided evening is outside both rules.
   const guided = (record) => record.payload?.guidedEvening === true;
   for (const record of plans) {
-    const status = effective(record);
-    if (guided(record)) continue;
-    if (status !== "pending" && planStatusCountsTowardNight(status))
-      held.push({ id: key(record), date: dateOf(record), status });
-  }
-  for (const record of plans) {
     if (effective(record) !== "pending" || guided(record)) continue;
+    const closedAs = record.payload?.closedAs;
     const verdict = pendingPlanPermission({
       capabilities,
       plans: held,
       date: dateOf(record),
+      closedAs,
     });
     if (verdict === "allowed")
-      held.push({ id: key(record), date: dateOf(record), status: "pending" });
+      held.push({
+        id: key(record),
+        date: dateOf(record),
+        status: "pending",
+        closedAs,
+      });
     else {
       record.archive = true;
       if (verdict === "night") notes.archivedForNight += 1;

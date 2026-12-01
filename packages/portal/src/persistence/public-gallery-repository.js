@@ -1,4 +1,5 @@
 import { arrivalRanks } from "../captures/capture-variants.js";
+import { targetMainCaptureId } from "../captures/capture-series.js";
 import {
   generatedTexts,
   generatedTextsOfRow,
@@ -51,11 +52,21 @@ const ELIGIBLE = `
 
 const COLUMNS = `
   c.id, c.tenant_id, c.session_id, c.plan_id, c.sha256, c.original_name,
-  c.created_at, c.plan_json, o.public_name, s.started_at AS session_started_at,
+  c.created_at, c.orientation, c.plan_json, c.series_json, c.target_main,
+  c.project_id, o.public_name, s.started_at AS session_started_at,
   s.plan_id AS session_plan_id,
   COALESCE(s.started_at, c.created_at) AS night_at`;
 
 const CHUNK = 400;
+
+const seriesOf = (text) => {
+  try {
+    const value = text ? JSON.parse(text) : null;
+    return value && typeof value === "object" ? value : null;
+  } catch {
+    return null;
+  }
+};
 
 /** Runs `query(placeholders, values)` over `values` in chunks; the rows. */
 async function inChunks(values, query) {
@@ -77,10 +88,18 @@ const row = (value, nightDates = []) => ({
   originalName: value.original_name,
   createdAt: value.created_at,
   nightAt: value.night_at,
+  // The owner's quarter turns of the capture, clockwise (0, 90, 180, 270).
+  orientation: [90, 180, 270].includes(Number(value.orientation))
+    ? Number(value.orientation)
+    : 0,
   // The evenings of the nights the image of a multi-night plan combines
   // (none for a capture of one night).
   nightDates,
   publicName: value.public_name ?? null,
+  // What the one-tile-per-target rule reads (`oneTilePerTarget`).
+  series: seriesOf(value.series_json),
+  targetMain: Number(value.target_main) === 1,
+  projectId: value.project_id ?? null,
 });
 
 export async function createPublicGalleryRepository({
@@ -129,6 +148,55 @@ export async function createPublicGalleryRepository({
     }));
   };
 
+  /**
+   * One tile per target and night. A target with several captures in a
+   * session (one per series of poses) shows only its main capture, among the
+   * public ones: the owner's choice, else the longest series
+   * (`targetMainCaptureId`). The others stay reachable by their own address.
+   * Only a session's captures that include a series are grouped; a capture
+   * of a plan, without session or target, or of no series, is its own tile.
+   */
+  const oneTilePerTarget = async (listed) => {
+    const candidates = listed.filter(
+      (entry) => entry.sessionId && !entry.projectId,
+    );
+    const firstTarget = new Map();
+    for (const found of await inChunks(
+      candidates.map((entry) => entry.id),
+      async (placeholders, values) =>
+        (
+          await db.query(
+            `SELECT capture_id, target_id FROM capture_targets
+             WHERE capture_id IN (${placeholders}) AND position = 0`,
+            values,
+          )
+        ).rows,
+    ))
+      firstTarget.set(found.capture_id, found.target_id);
+    const groups = new Map();
+    for (const entry of candidates) {
+      const target = firstTarget.get(entry.id);
+      if (!target) continue;
+      const key = `${entry.sessionId}\u0000${target}`;
+      groups.set(key, [...(groups.get(key) ?? []), entry]);
+    }
+    const hidden = new Set();
+    for (const members of groups.values()) {
+      if (members.length < 2 || !members.some((entry) => entry.series))
+        continue;
+      const main = targetMainCaptureId(
+        members.map((entry) => ({
+          id: entry.id,
+          createdAt: entry.createdAt,
+          series: entry.series,
+          targetMain: entry.targetMain,
+        })),
+      );
+      for (const entry of members) if (entry.id !== main) hidden.add(entry.id);
+    }
+    return listed.filter((entry) => !hidden.has(entry.id));
+  };
+
   /** The capture's row with the evenings of the nights it combines. */
   const withNights = async (found) =>
     row(found, await combinedEveningDates(db, found.tenant_id, found));
@@ -145,6 +213,7 @@ export async function createPublicGalleryRepository({
      * the service, a few hundred rows.
      */
     async listPublic({ newestFirst = true } = {}) {
+      // One tile per target and night: see `oneTilePerTarget`.
       const direction = newestFirst ? "DESC" : "ASC";
       const rows = (
         await db.query(
@@ -155,7 +224,7 @@ export async function createPublicGalleryRepository({
       ).rows;
       const listed = [];
       for (const found of rows) listed.push(await withNights(found));
-      return listed;
+      return await oneTilePerTarget(listed);
     },
 
     /** One public capture, or `null` — whatever the reason it is not. */

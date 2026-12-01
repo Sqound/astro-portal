@@ -190,7 +190,9 @@ function journalOf(events) {
           !isDeviceEventType(event.type) &&
           event.type !== "plan_edited" &&
           // GUIDED-EVENING-04: neither is a guided evening's summary.
-          event.type !== "guided_evening",
+          event.type !== "guided_evening" &&
+          // METEO-SESSION-01: nor is the weather frozen in the session.
+          event.type !== "weather_snapshot",
       )
       .sort(compareEvents)
   );
@@ -652,6 +654,12 @@ export function debriefSummary({
         end: isoOf(target.slotSpan[target.slotSpan.length - 1][1]),
       };
     if (skipReason) entry.skipReason = skipReason;
+    // « À refaire » (additive): the mark the debriefing stored for the target.
+    if (target.adjustment?.redo === true) {
+      entry.redo = true;
+      if (target.adjustment.redoReason)
+        entry.redoReason = target.adjustment.redoReason;
+    }
     perTarget.push(entry);
 
     // --- the lost minutes of this target, by cause ---

@@ -1,4 +1,7 @@
 import { capturesCopyFor } from "../manage/captures-copy.js";
+import { managePath } from "../manage/manage-copy.js";
+import { galleryQuery } from "../manage/galleries-client.js";
+import { portalCopyFor } from "../manage/portal-copy.js";
 import { privateGalleryCopyFor } from "./private-gallery-copy.js";
 import { PrivateGalleryGrid } from "./PrivateGalleryGrid.js";
 import { EmptyState } from "../empty/EmptyState.js";
@@ -37,12 +40,90 @@ const QuestionIcon = (props) => (
     <path d="M12 16.8h.01" />
   </Icon>
 );
-function GalleryHeader({ copy, portalName, publicName }) {
+/**
+ * The line under the title for the owner: the mode of the gallery in bold,
+ * then who sees it, in the words of the tab « Galerie privée » of « Mon
+ * espace » (`portal-copy.js`). The mode a composition adds (`invited`) brings
+ * its own words (`audienceWords`: `{ title, galleryHelp }`); without them the
+ * line is not drawn rather than naming a mode this server does not have.
+ */
+function ownerLine({ locale, mode, audienceWords }) {
+  const tab = portalCopyFor(locale);
+  if (tab.modes[mode])
+    return { title: tab.modes[mode], help: tab.modeHelp[mode] };
+  if (audienceWords?.title && audienceWords?.galleryHelp)
+    return { title: audienceWords.title, help: audienceWords.galleryHelp };
+  return null;
+}
+
+/**
+ * The header. The title is the gallery's name, « Galerie privée » when it
+ * has none. For its owner the title without a name is « Votre galerie
+ * privée » (without « par … »: it is theirs) and, with a name, that
+ * introduction goes above the name in small, the name signed as before;
+ * under it, the mode in bold and who sees it, and the discreet link to
+ * where it is changed (never to an offer, so no padlock). A person who
+ * opens it by its address or by an invitation reads « Partagée avec vous »
+ * above the title and why they see it, never the mode.
+ */
+function GalleryHeader({
+  copy,
+  locale,
+  portalName,
+  publicName,
+  audience,
+  audienceWords,
+  ownerGalleryId = null,
+}) {
+  const role = audience?.role;
+  const owner = role === "owner";
+  const line = owner
+    ? ownerLine({ locale, mode: audience.mode, audienceWords })
+    : null;
+  const why =
+    role === "invited"
+      ? copy.viewerInvited
+      : role === "visitor"
+        ? copy.viewerByAddress
+        : null;
+  const kicker = owner
+    ? portalName
+      ? copy.intro
+      : null
+    : role
+      ? copy.sharedWithYou
+      : null;
+  const title = portalName || (owner ? copy.intro : copy.defaultTitle);
   return (
-    <header className="account-header private-gallery-header">
-      <h1>{portalName || copy.defaultTitle}</h1>
-      {publicName ? (
+    <header
+      className={`account-header private-gallery-header${role ? " has-audience" : ""}`}
+    >
+      {kicker ? <p className="private-gallery-kicker">{kicker}</p> : null}
+      <h1>{title}</h1>
+      {publicName && !(owner && !portalName) ? (
         <p className="private-gallery-signature">{copy.by(publicName)}</p>
+      ) : null}
+      {line ? (
+        <p className="private-gallery-audience">
+          <strong>
+            {line.title}
+            {copy.stop}
+          </strong>{" "}
+          {line.help}
+        </p>
+      ) : null}
+      {why ? <p className="private-gallery-audience">{why}</p> : null}
+      {owner ? (
+        <p className="private-gallery-change">
+          <a
+            className="btn-link"
+            href={`${managePath(locale, "portal")}${
+              ownerGalleryId ? galleryQuery(ownerGalleryId) : ""
+            }`}
+          >
+            {copy.changeWho}
+          </a>
+        </p>
       ) : null}
     </header>
   );
@@ -58,6 +139,8 @@ export function PrivateGalleryView({
   token,
   view,
   arrival = null,
+  audienceWords = null,
+  ownerGalleryId = null,
 }) {
   const copy = privateGalleryCopyFor(locale);
   const captures = view.captures ?? [];
@@ -68,8 +151,12 @@ export function PrivateGalleryView({
       {view.arrival === "created" ? arrival : null}
       <GalleryHeader
         copy={copy}
+        locale={locale}
         portalName={view.portalName}
         publicName={view.publicName}
+        audience={view.audience}
+        audienceWords={audienceWords}
+        ownerGalleryId={ownerGalleryId}
       />
       {captures.length ? (
         <PrivateGalleryGrid locale={locale} token={token} view={view} />

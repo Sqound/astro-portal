@@ -2,7 +2,8 @@
 
 import { DetectedMention } from "./DetectedMention.js";
 import { message } from "portal/i18n.js";
-import { CapturePills } from "../manage/CapturesTab.js";
+import { CapturePills, SeriesRolePill } from "../manage/CapturesTab.js";
+import { generatedTitleOf, seriesLine } from "../../captures/capture-series.js";
 import { captureMediaPath } from "../manage/captures-client.js";
 import { capturesCopyFor } from "../manage/captures-copy.js";
 import { managePath } from "../manage/manage-copy.js";
@@ -175,11 +176,15 @@ export function SessionTargetCard({
   const lines = cardLines(card, locale, timeZone, { visual });
   const removed = card.state === "removed";
   const capture = card.capture;
+  const others = card.otherCaptures ?? [];
   const href = capture ? managePath(locale, "captures", capture.id) : null;
   const image =
     card.hasThumbnail && capture?.thumbnail ? (
       <img
-        src={captureMediaPath(capture.id, { thumbnail: true })}
+        src={captureMediaPath(capture.id, {
+          thumbnail: true,
+          turn: capture.orientation,
+        })}
         alt=""
         loading="lazy"
         decoding="async"
@@ -355,7 +360,7 @@ export function SessionTargetCard({
             ) : null}
           </p>
         ) : null}
-        {capture ? (
+        {capture && !others.length ? (
           <p className="session-card-photo">
             <span className="session-card-photo-label">
               {message(locale, "sessionPageFinalPhoto")}
@@ -367,6 +372,26 @@ export function SessionTargetCard({
               </a>
             ) : null}
           </p>
+        ) : null}
+        {/* Several captures of the target (one per series of poses,
+            CAPTURES-SERIES-2): one line each, the main capture of the target
+            first — its title, its pill, its series, « Photo finale » and its
+            pills, « Voir la fiche ». */}
+        {capture && others.length ? (
+          <ul
+            className="session-card-captures"
+            data-testid="session-card-captures"
+          >
+            {[capture, ...others].map((entry) => (
+              <SeriesCaptureLine
+                key={entry.id}
+                capture={entry}
+                card={card}
+                copy={copy}
+                locale={locale}
+              />
+            ))}
+          </ul>
         ) : null}
         {sentence ? (
           <p className="session-card-sentence" role="status">
@@ -402,6 +427,40 @@ export function SessionTargetCard({
           </p>
         ) : null}
       </div>
+    </li>
+  );
+}
+
+/**
+ * One capture of a target that has several (one per series of poses): the
+ * owner's title, else the title generated from its series, else the target's
+ * name; the pill « Principale de la cible » / « Série secondaire »; its series
+ * (« 429 × 30 s · 3 h 34 »); « Photo finale », its pills and « Voir la
+ * fiche ».
+ */
+function SeriesCaptureLine({ capture, card, copy, locale }) {
+  const href = managePath(locale, "captures", capture.id);
+  const title =
+    capture.title ?? generatedTitleOf(capture, locale) ?? card.label;
+  // The series under an owner's title; the generated title already says it.
+  const line =
+    capture.series && capture.title ? seriesLine(capture.series, locale) : null;
+  return (
+    <li className="session-card-capture" data-capture-id={capture.id}>
+      <p className="session-card-capture-head">
+        <strong className="session-card-capture-title">{title}</strong>
+        <SeriesRolePill capture={capture} copy={copy} />
+      </p>
+      {line ? <p className="session-card-line is-frames">{line}</p> : null}
+      <p className="session-card-photo">
+        <span className="session-card-photo-label">
+          {message(locale, "sessionPageFinalPhoto")}
+        </span>
+        <CapturePills capture={capture} copy={copy} />
+        <a className="btn-link" href={href}>
+          {message(locale, "sessionPageSeeCapture")}
+        </a>
+      </p>
     </li>
   );
 }

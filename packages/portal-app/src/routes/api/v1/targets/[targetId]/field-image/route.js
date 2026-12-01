@@ -14,9 +14,19 @@ import { targetKnowledgeFor } from "../../../../../../lib/target-library.server.
 // shared. No device authentication: like the thumbnails, nothing here is
 // personal. An image nobody could cut answers 503 and the application keeps
 // the target's thumbnail.
+//
+// `fallback=allowed`: the client takes an image it must not keep when the
+// survey's complete cut cannot be had: our own cut with a tile missing
+// (`X-Astro-Answer: partial`), or the service's last recourse (the red
+// plates cut by SkyView, `X-Astro-Answer: fallback`). Such an answer is
+// never immutable: it carries a JPEG comment
+// (`targetFieldImageFallbackMarker`) for a client that caches by address,
+// and lives an hour in a shared cache. Without the parameter (the
+// applications published before it), nothing changes.
 
 const targetIdPattern = /^[a-z0-9][a-z0-9 .:_-]{0,199}$/i;
 const immutable = "public, max-age=31536000, immutable";
+const fallbackCacheControl = "public, max-age=3600";
 const fields = new Map(
   eyepieceViewConstants.fieldImage.fieldsDegrees.map((field) => [
     String(field),
@@ -50,8 +60,18 @@ export async function GET(request, { params }) {
       "Field images are disabled on this portal.",
     );
   const { targetId } = await params;
-  const id = decodeURIComponent(targetId || "").trim();
-  const field = fields.get(new URL(request.url).searchParams.get("fov") ?? "");
+  // Every failure is a v1 error (`no-store`), never an exception: the edge
+  // keeps this route's answers as they say (deploy/cloudflare/front.json),
+  // and an unhandled one carries no `Cache-Control` at all.
+  let id;
+  try {
+    id = decodeURIComponent(targetId || "").trim();
+  } catch {
+    return failure(404, "target_not_found", "Target was not found.");
+  }
+  const query = new URL(request.url).searchParams;
+  const field = fields.get(query.get("fov") ?? "");
+  const allowFallback = query.get("fallback") === "allowed";
   if (!targetIdPattern.test(id))
     return failure(404, "target_not_found", "Target was not found.");
   if (field === undefined)
@@ -78,11 +98,17 @@ export async function GET(request, { params }) {
   if (!direction)
     return failure(404, "target_not_found", "Target was not found.");
 
-  const result = await targetFieldImageService().ensure({
-    targetId: knowledge.id || id,
-    ...direction,
-    fieldDegrees: field,
-  });
+  let result;
+  try {
+    result = await targetFieldImageService().ensure({
+      targetId: knowledge.id || id,
+      ...direction,
+      fieldDegrees: field,
+      allowFallback,
+    });
+  } catch {
+    result = { status: "unavailable", retryAfterSeconds: 60 };
+  }
   if (result.status !== "ready")
     return failure(
       503,
@@ -90,17 +116,19 @@ export async function GET(request, { params }) {
       "The survey could not be reached for this field.",
       { "Retry-After": String(result.retryAfterSeconds || 60) },
     );
+  const fallback = result.source === "fallback" || result.source === "partial";
+  const kept = {
+    ETag: result.etag,
+    "Cache-Control": fallback ? fallbackCacheControl : immutable,
+    ...(fallback ? { "X-Astro-Answer": result.source } : {}),
+  };
   if (request.headers.get("if-none-match") === result.etag)
-    return new Response(null, {
-      status: 304,
-      headers: { ETag: result.etag, "Cache-Control": immutable },
-    });
+    return new Response(null, { status: 304, headers: kept });
   return new Response(request.method === "HEAD" ? null : result.bytes, {
     headers: {
       "Content-Type": "image/jpeg",
       "Content-Length": String(result.bytes.length),
-      "Cache-Control": immutable,
-      ETag: result.etag,
+      ...kept,
     },
   });
 }

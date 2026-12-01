@@ -24,12 +24,14 @@ const gateCopy = (locale) =>
 // frames, never a file — with the total by filter, then the image of the plan
 // Astro Sync made from them, with the nights it combines and the one it leaves
 // out. Read from `GET /api/v1/projects/{id}` (reading never needs a
-// capability). Without "Synchronisation avancée+" (`analysis.progression`) the
-// lines stay, greyed, with the lock card; with it and nothing sent yet, the
+// capability). Without "Planification avancée" (`planner.mosaic`, held by
+// every subscription: the plan's own right, the same as for attaching its
+// nights) the lines stay, greyed, with the lock card; with it and nothing
+// sent yet, the
 // empty state leads to Astro Sync's download page. Red mode is the page's night
 // filter.
 
-const CAPABILITY = "analysis.progression";
+const CAPABILITY = "planner.mosaic";
 
 /** "4 h 54", "4 h 00", "45 min": seconds of integration. */
 const duration = (locale, seconds) => integrationText(seconds, locale);
@@ -59,8 +61,8 @@ export const isDeclared = (line) => line?.source === "declared";
 /**
  * The lines, declared by the sessions then measured by Astro Sync: the line,
  * its session, and what it comes from. A declared line is readable by everyone;
- * a measured line is greyed without "Synchronisation avancée+"
- * (`analysis.progression`), where the lock card stands.
+ * a measured line is greyed without "Planification avancée"
+ * (`planner.mosaic`), where the lock card stands.
  */
 function IntegrationsList({ locale, integrations, locked }) {
   const ordered = [
@@ -222,32 +224,27 @@ function PlanImage({ locale, project, planCapture, count, integrations }) {
 
 /**
  * The lock card ("Every locked place"): the tag, the sentence, and what buys.
- * This is a feature of a subscription alone: the primary is "S'abonner — … par
- * an" (the annual one, which includes the one-time purchases, said inside the
- * button), "Passer à Synchronisation avancée+" for a subscriber of the lower
- * subscription (it replaces the current one, never a second), and "Voir les
- * offres" a link to the monthly one. Where nothing is sold (the space of an
- * administrator) there is no primary.
+ * The plan's integrations and its final image are "Planification avancée"
+ * (bought once, or held by every subscription): the primary buys it, and
+ * "Voir les offres" leads to the subscriptions. Where nothing is sold (the
+ * space of an administrator) there is no primary.
  */
 function LockCard({ host }) {
   const { locale } = host;
-  // A subscriber of "Synchronisation avancée": the capability its
-  // subscription gives and the "+" does not take away.
-  const subscribed = host.capabilities?.["portal.invitations"] === true;
   return (
     <div
       className="multi-night-panel multi-night-integrations-lock"
       data-multi-night-sync="locked"
     >
-      <HeldChip offer="synchronizationAdvanced" locale={locale} />
+      <HeldChip offer="planning" kind="locked" locale={locale} />
       <p className="multi-night-integrations-lock-title">
         {say(locale, "lockTitle")}
       </p>
       <p className="multi-night-help">{say(locale, "lockSentence")}</p>
       <PurchasePrimary
         locale={locale}
-        offer="synchronizationAdvanced"
-        kind={subscribed ? "switch" : "subscribe"}
+        offer="planning"
+        kind="buy"
         signedIn={Boolean(host.signedIn)}
         signInHref={host.signInHref}
         className="multi-night-integrations-buy"
@@ -343,7 +340,7 @@ export function planImageMetadata(detail, project) {
  * the sessions, then, once every session is done (`allSessionsDone`), the
  * action — "Envoyer l'image du plan" (the only primary of the page) beside
  * "Faire l'image avec Astro Sync". The image and its sending keep
- * `analysis.progression`: without it the lock card below says so and the action
+ * `planner.mosaic`: without it the lock card below says so and the action
  * is not offered.
  */
 function PlanImageAction({ locale, project, detail, active, onSent, upload }) {

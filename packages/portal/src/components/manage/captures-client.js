@@ -22,13 +22,24 @@ const one = (id) => `${base}/${encodeURIComponent(id)}`;
  */
 export function captureMediaPath(
   id,
-  { thumbnail = false, preview = false, download = false, imageId = null } = {},
+  {
+    thumbnail = false,
+    preview = false,
+    download = false,
+    imageId = null,
+    turn = 0,
+  } = {},
 ) {
   const query = new URLSearchParams();
   if (thumbnail) query.set("variant", "thumbnail");
   else if (preview) query.set("variant", "preview");
   if (download && !thumbnail && !preview) query.set("download", "1");
   if (imageId) query.set("imageId", imageId);
+  // The capture's quarter turns: not read by the service (it turns the files
+  // by the capture's own `orientation`), it only makes a turned image
+  // another address, so the page loads it again.
+  if ([90, 180, 270].includes(turn) && (thumbnail || preview))
+    query.set("o", String(turn));
   const text = query.toString();
   return `${one(id)}/media${text ? `?${text}` : ""}`;
 }
@@ -140,6 +151,32 @@ export async function syncCaptureAcquisition(
   );
 }
 
+/**
+ * The gestures of a capture of a series of poses (CAPTURES-SERIES-2), each a
+ * `POST /api/v1/manage/captures/{id}/<gesture>` with no body: `target-main`
+ * (« Faire de cette capture la principale de la cible »), `separate`
+ * (« Séparer par série ») and `regroup` (« Regrouper »). Answers the
+ * capture (`{ kind: "ok", capture }`), `refused` with the service's code.
+ */
+export async function seriesGesture(fetcher, { id, gesture, locale, csrf }) {
+  if (!["target-main", "separate", "regroup"].includes(gesture))
+    throw new Error(`Unknown gesture ${gesture}.`);
+  const answer = await callService(
+    fetcher,
+    `${one(id)}/${gesture}?${new URLSearchParams({ locale })}`,
+    { method: "POST", csrf, headers: writeHeaders() },
+  );
+  // `target-main` answers the capture itself, the two others `{ capture,
+  // captureIds, changed }`.
+  const capture =
+    answer.body?.capture ?? (answer.body?.id ? answer.body : null);
+  if (answer.status === 200 && capture) return { kind: "ok", capture };
+  if (answer.status === 404) return { kind: "not-found" };
+  if ([400, 403, 409].includes(answer.status) && answer.code !== "csrf_invalid")
+    return { kind: "refused", code: answer.code };
+  return failureKind(answer);
+}
+
 /** `DELETE /api/v1/manage/captures/{id}`: « Supprimer la capture ». */
 export async function deleteCapture(fetcher, { id, csrf }) {
   const answer = await callService(fetcher, one(id), {
@@ -248,6 +285,34 @@ export async function changeImage(
     change
       ? { method: "PATCH", body: change, csrf, headers: writeHeaders() }
       : { method: "DELETE", csrf, headers: writeHeaders() },
+  );
+  if (answer.status === 200 && answer.body?.capture)
+    return { kind: "ok", capture: answer.body.capture };
+  if (answer.status === 404) return { kind: "not-found" };
+  if ([400, 403, 409].includes(answer.status) && answer.code !== "csrf_invalid")
+    return { kind: "refused", code: answer.code };
+  return failureKind(answer);
+}
+
+/**
+ * The address of a file attached to a capture (the linear file), served as
+ * a download to its owner: `GET /api/v1/captures/{id}/attachments/{fileId}`.
+ */
+export const attachmentPath = (id, attachmentId) =>
+  `/api/v1/captures/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`;
+
+/**
+ * « Supprimer ce fichier »: `DELETE
+ * /api/v1/manage/captures/{id}/attachments/{fileId}`. Answers the capture.
+ */
+export async function deleteAttachment(
+  fetcher,
+  { id, attachmentId, locale, csrf },
+) {
+  const answer = await callService(
+    fetcher,
+    `${one(id)}/attachments/${encodeURIComponent(attachmentId)}?${new URLSearchParams({ locale })}`,
+    { method: "DELETE", csrf, headers: writeHeaders() },
   );
   if (answer.status === 200 && answer.body?.capture)
     return { kind: "ok", capture: answer.body.capture };

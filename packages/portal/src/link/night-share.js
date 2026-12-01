@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { planHorizonRef } from "../planner/horizon-mask.js";
 
 /**
  * Sharing the night in progress: a reference implementation of the
@@ -19,11 +20,29 @@ import { createHash } from "node:crypto";
  * - GUIDED-EVENING-04: the host's guided evening (`guided`, versioned) goes
  *   to every viewer when its step changes, and to a newcomer after the
  *   target.
+ * - GUIDED-PARTY-01 (« les chercheurs d'étoiles »), the guided messages'
+ *   version 2: a viewer says its name, its avatar and the version it reads
+ *   (`guided`) in its `hello`; each viewer gets the evening in that version
+ *   (version 1: without the rule of the game); `turn` (whose turn it is) and
+ *   `found` (who found, in order) go only to viewers of version 2; a `seen`
+ *   says `kind` (`found` or `seen`) and `at`, and one without a kind
+ *   (version 1) counts as `found`. The first touch of a step counts.
  */
 
 export const NIGHT_SHARE_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-export const NIGHT_SHARE_LINK_HOST = "www.planastro.space";
+/** The host of every link written (QR code, shared text). */
+export const NIGHT_SHARE_LINK_HOST = "www.omnastro.space";
+/**
+ * The hosts a link is read on: the one written, and the one the versions up
+ * to 1.3.x wrote, which stays in service. With or without `www.`.
+ */
+export const NIGHT_SHARE_LINK_HOSTS = Object.freeze([
+  NIGHT_SHARE_LINK_HOST,
+  "www.planastro.space",
+]);
 const PROTOCOL_VERSION = 1;
+const GUIDED_VERSION = 2;
+const SEEN_KINDS = new Set(["found", "seen"]);
 
 export function normalizeNightShareCode(input) {
   if (typeof input !== "string") return null;
@@ -61,8 +80,8 @@ export function nightShareCodeOfLink(link) {
   if (scheme !== "https:" && scheme !== "http:") return null;
   const host = url.hostname.toLowerCase();
   if (
-    host !== NIGHT_SHARE_LINK_HOST &&
-    `www.${host}` !== NIGHT_SHARE_LINK_HOST
+    !NIGHT_SHARE_LINK_HOSTS.includes(host) &&
+    !NIGHT_SHARE_LINK_HOSTS.includes(`www.${host}`)
   ) {
     return null;
   }
@@ -94,6 +113,9 @@ const SHARED_PLACE_FIELDS = new Set([
   "elevation",
   "horizonMask",
   "horizonStatus",
+  // The one horizon the plan observes from (HORIZONS-01-MODEL): the viewer
+  // reads the same `horizonMask` and can name the post.
+  "horizon",
   "utcOffsetMinutes",
 ]);
 // The four kinds Astro Sync detects describe the equipment: private too.
@@ -156,7 +178,9 @@ function sharedPlace(place) {
         ? tenth(value)
         : key === "elevation"
           ? hundred(value)
-          : value;
+          : key === "horizon"
+            ? planHorizonRef(place)
+            : value;
     if (kept !== null && kept !== undefined) shared[key] = kept;
   }
   return shared;
@@ -245,9 +269,17 @@ class HostCore {
     this.events = [];
     this.target = null;
     this.guided = null;
+    this.turn = null;
     this.seen = new Map();
     this.seq = 0;
     this.stopped = false;
+    this.demo = null;
+  }
+
+  /** DEMO-JOIN-AUTO: the host runs the demo mode; its `hello` says its demo « now ». */
+  setDemo(demo) {
+    this.demo = demo ?? null;
+    return [];
   }
 
   next() {
@@ -258,6 +290,16 @@ class HostCore {
   watching() {
     return [...this.viewers.values()]
       .filter((viewer) => viewer.hello)
+      .map((viewer) => viewer.peerId);
+  }
+
+  reads(viewer) {
+    return Number.isInteger(viewer.hello?.guided) ? viewer.hello.guided : 1;
+  }
+
+  partyViewers() {
+    return [...this.viewers.values()]
+      .filter((viewer) => viewer.hello && this.reads(viewer) >= 2)
       .map((viewer) => viewer.peerId);
   }
 
@@ -350,12 +392,44 @@ class HostCore {
   }
 
   setGuided(guided) {
-    const body = { v: guided?.v ?? 1, evening: guided?.evening ?? null };
+    const body = {
+      v: guided?.v ?? 1,
+      evening: guided?.evening ?? null,
+      ...(guided?.rule && (guided?.v ?? 1) >= 2 ? { rule: guided.rule } : {}),
+    };
     if (this.guided && JSON.stringify(this.guided) === JSON.stringify(body))
       return [];
     this.guided = body;
     if (this.stopped) return [];
-    return this.broadcast(() => this.message("guided", this.next(), body));
+    const viewers = [...this.viewers.values()].filter((viewer) => viewer.hello);
+    if (viewers.length === 0) return [];
+    const s = this.next();
+    return viewers.map((viewer) => ({
+      send: viewer.peerId,
+      message: this.message("guided", s, guidedFor(body, this.reads(viewer))),
+    }));
+  }
+
+  toPartyViewers(build) {
+    const peers = this.partyViewers();
+    if (peers.length === 0) return [];
+    const message = build();
+    return peers.map((peerId) => ({ send: peerId, message }));
+  }
+
+  setTurn(turn) {
+    const body = turnBody(turn);
+    if (this.turn && JSON.stringify(this.turn) === JSON.stringify(body))
+      return [];
+    this.turn = body;
+    if (this.stopped) return [];
+    return this.toPartyViewers(() => this.message("turn", this.next(), body));
+  }
+
+  setFound(found) {
+    if (this.stopped) return [];
+    const body = foundBody(found);
+    return this.toPartyViewers(() => this.message("found", this.next(), body));
   }
 
   seenBy(step) {
@@ -428,7 +502,8 @@ class HostCore {
       const viewers = this.seen.get(step);
       if (viewers.has(peerId)) return [];
       viewers.add(peerId);
-      return [{ seen: peerId, step }];
+      const kind = SEEN_KINDS.has(message.b?.kind) ? message.b.kind : "found";
+      return [{ seen: peerId, step, kind }];
     }
     return this.onHello(viewer, message.b ?? {});
   }
@@ -473,6 +548,7 @@ class HostCore {
           name: this.label,
           version: PROTOCOL_VERSION,
           ...(this.plan ? { plan: this.plan.ref } : {}),
+          ...(this.demo ? { demo: demoBody(this.demo) } : {}),
         }),
       },
     ];
@@ -498,11 +574,72 @@ class HostCore {
     if (this.guided) {
       actions.push({
         send: peerId,
-        message: this.message("guided", this.next(), this.guided),
+        message: this.message(
+          "guided",
+          this.next(),
+          guidedFor(this.guided, this.reads(viewer)),
+        ),
+      });
+    }
+    if (this.turn && this.guided?.evening && this.reads(viewer) >= 2) {
+      actions.push({
+        send: peerId,
+        message: this.message("turn", this.next(), this.turn),
       });
     }
     return actions;
   }
+}
+
+/** The evening's message for a viewer that reads version [reads]. */
+function guidedFor(body, reads) {
+  const v = Math.min(body.v, reads);
+  if (v === body.v) return body;
+  return {
+    v,
+    evening: body.evening,
+    ...(v >= 2 && body.rule ? { rule: body.rule } : {}),
+  };
+}
+
+const AVATAR = /^[a-z][a-z-]{0,23}$/;
+
+function memberBody(member) {
+  return {
+    ...(typeof member.device === "string" ? { device: member.device } : {}),
+    name: member.name ?? "",
+    ...(typeof member.avatar === "string" && AVATAR.test(member.avatar)
+      ? { avatar: member.avatar }
+      : {}),
+  };
+}
+
+function turnBody(turn) {
+  return {
+    v: turn?.v ?? GUIDED_VERSION,
+    step: turn.step,
+    by: turn.by ? memberBody(turn.by) : null,
+    ...(Number.isInteger(turn.since) ? { since: turn.since } : {}),
+  };
+}
+
+function foundBody(found) {
+  return {
+    v: found?.v ?? GUIDED_VERSION,
+    step: found.step,
+    by: (found.by ?? []).map((finder) => ({
+      ...memberBody(finder),
+      ms: finder.ms,
+    })),
+  };
+}
+
+function demoBody(demo) {
+  return {
+    at: demo.at,
+    ...(demo.real === true ? { real: true } : {}),
+    ...(typeof demo.device === "string" ? { device: demo.device } : {}),
+  };
 }
 
 function targetBody(target) {
@@ -521,8 +658,11 @@ function targetBody(target) {
  *
  * A step is one of `{plan}`, `{night: {session, events}}`, `{target}`,
  * `{connect}`, `{receive: {from, message}}`, `{leave}`, `{stop: true}`,
- * `{guided: {v, evening}}` (GUIDED-EVENING-04). A `seen` received answers
- * `{seen, step}`.
+ * `{guided: {v, evening, rule?}}` (GUIDED-EVENING-04, GUIDED-PARTY-01),
+ * `{turn: {v, step, by, since?}}` and `{found: {v, step, by}}`
+ * (GUIDED-PARTY-01), `{demo: {at, real?, device?}}` (DEMO-JOIN-AUTO: the
+ * host runs the demo mode, its `hello` says its demo « now »). A `seen`
+ * received answers `{seen, step, kind}`.
  */
 export function nightShareScript({
   code,
@@ -538,6 +678,9 @@ export function nightShareScript({
     if (step.night) return host.setNight(step.night.session, step.night.events);
     if (step.target) return host.setTarget(step.target);
     if (step.guided) return host.setGuided(step.guided);
+    if (step.turn) return host.setTurn(step.turn);
+    if (step.found) return host.setFound(step.found);
+    if (step.demo) return host.setDemo(step.demo);
     if (step.connect) return host.connected(step.connect);
     if (step.receive)
       return host.received(step.receive.from, step.receive.message);

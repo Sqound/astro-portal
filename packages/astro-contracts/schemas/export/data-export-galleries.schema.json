@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astroportal.invalid/schemas/export/data-export-galleries.schema.json",
+  "title": "Data export — galleries.json",
+  "description": "« Galeries »: the private galleries of the space, the default one (« Toutes mes captures ») first, then by creation. Each by its name, its content (`all`, every capture; `selection`, its chosen captures), its mode (who may see it), its dates and, for a selection, its captures in their order, each by its id with what reads it beside the rest of the file (its title, its first target, the session of journal.json and the plan of plans.json it comes from). Never the gallery's address: a file passed on opens no gallery. The images stay in the space. Added to format version 1 after its first boxes: the README names it on its line `addedParts:`, and a reader of before ignores this file. `GET /v1/data-export/galleries` answers this document alone.",
+  "type": "object",
+  "required": ["formatVersion", "part", "exportedAt", "galleries"],
+  "properties": {
+    "formatVersion": {
+      "const": 1
+    },
+    "part": {
+      "const": "galleries"
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "galleries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "default",
+          "name",
+          "content",
+          "mode",
+          "createdAt",
+          "updatedAt",
+          "captures"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "content": {
+            "enum": ["all", "selection"]
+          },
+          "mode": {
+            "enum": ["none", "link", "open", "invited"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "captures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "addedAt"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": ["string", "null"]
+                },
+                "targetId": {
+                  "type": ["string", "null"]
+                },
+                "sessionId": {
+                  "type": ["string", "null"]
+                },
+                "planId": {
+                  "type": ["string", "null"]
+                },
+                "createdAt": {
+                  "type": ["string", "null"]
+                },
+                "addedAt": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

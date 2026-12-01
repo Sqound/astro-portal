@@ -9,6 +9,7 @@ import {
 } from "../../../../../lib/v1/observation-session-service.js";
 import { v1Error, v1Json } from "../../../../../lib/v1/response.js";
 import { readBodyText } from "portal/api/json-body.js";
+import { asksForWeather } from "../../../../../lib/v1/include-weather.js";
 import { sessionDetailBody } from "../../../../../lib/v1/session-detail.js";
 import {
   requireSessionTrashService,
@@ -36,6 +37,7 @@ export async function GET(request, { params }) {
         sessionId: id,
         includeReplaced:
           new URL(request.url).searchParams.get("includeReplaced") === "true",
+        includeWeather: asksForWeather(new URL(request.url)),
       }),
     );
   } catch (error) {

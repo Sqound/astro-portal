@@ -1,3 +1,4 @@
+import { MULTI_NIGHT_CAPABILITY } from "./multi-night-capability.js";
 import {
   createProjectIntegrationRepository,
   totalsByFilterOf,
@@ -12,8 +13,8 @@ import {
  * - `list` never needs a capability, on any service.
  * - `put` adds or replaces lines (idempotent per night, target and family).
  *   It needs the multi-night plans of Astro Sync: `multiNightActive(userId)`
- *   decides (the capability `analysis.progression`; always on a private
- *   server), else
+ *   decides (the capability `planner.mosaic`, « Planification avancée »,
+ *   held by every subscription; always on a private server), else
  *   `403 multi_night_not_active`. A line for a night that does not belong
  *   to the plan is `409 integration_night_not_in_project`, and a line whose
  *   `eveningDate` is not
@@ -28,7 +29,10 @@ import {
  *   none removed, so an older client never erases what it did not send.
  */
 
-export const MULTI_NIGHT_CAPABILITY = "analysis.progression";
+export {
+  MULTI_NIGHT_ATTACH_CAPABILITY,
+  MULTI_NIGHT_CAPABILITY,
+} from "./multi-night-capability.js";
 const MAX_LINES = 200;
 
 export class ProjectIntegrationError extends Error {
@@ -43,14 +47,6 @@ export class ProjectIntegrationError extends Error {
 
 const invalid = (message) =>
   new ProjectIntegrationError("invalid_request", message);
-
-/**
- * The capability of the gestures on the plan itself: attaching, detaching
- * and creating a multi-night plan with nights are part of « Planification
- * avancée » (`planner.mosaic`). The integrations of a plan and its image stay under
- * `MULTI_NIGHT_CAPABILITY`.
- */
-export const MULTI_NIGHT_ATTACH_CAPABILITY = "planner.mosaic";
 
 /** The refusal of a space without the multi-night plans of Astro Sync. */
 export const multiNightNotActive = () =>

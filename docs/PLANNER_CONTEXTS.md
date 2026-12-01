@@ -67,11 +67,18 @@ windows, so the map is a rendering of the calculation rather than a separate rul
 ## Geographic services
 
 Leaflet displays interactive OpenStreetMap tiles with attribution. Address search
-and optional reverse geocoding use Photon through `/api/planner-location`, only on
-explicit search or position selection. Searches are bounded, cached briefly in
-memory and serialized. `ASTRO_PORTAL_GEOCODER_URL` can point to a self-hosted Photon
-instance. Address queries and reverse-geocoded coordinates are sent to that service;
-map tiles disclose the viewed area to the tile provider. Time zones are resolved
+and optional reverse geocoding go through `/api/planner-location`, only on
+explicit search or position selection, and try three stages in turn: Photon, then
+the public OpenStreetMap Nominatim when Photon fails (error, three-second timeout or
+open circuit breaker), then a local gazetteer of towns and villages
+(`place-names.sqlite`, GeoNames) when that fails too. Each stage has its own queue,
+cache and circuit breaker (three failures in a row, no call for a minute), so a slow
+one never holds up the others. `ASTRO_PORTAL_GEOCODER_URL` can point to a self-hosted
+Photon instance, `ASTRO_PORTAL_GEOCODER_FALLBACK=disabled` switches Nominatim off
+(`ASTRO_PORTAL_GEOCODER_FALLBACK_URL` points it elsewhere), `ASTRO_PORTAL_PLACE_NAMES=disabled`
+the local stage, and `ASTRO_PORTAL_GEOCODER_TIMEOUT_MS` changes the three seconds.
+Address queries and reverse-geocoded coordinates are sent to the stage that answers
+(Nominatim receives a position rounded to three decimals); map tiles disclose the viewed area to the tile provider. Time zones are resolved
 locally using `geo-tz`, not the computer's zone or a fixed UTC offset. GPS permission
 is optional: map clicks and manual coordinates remain available. A geocoder outage
 does not prevent saving valid coordinates. Third-party availability is not guaranteed.

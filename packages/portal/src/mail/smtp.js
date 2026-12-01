@@ -11,6 +11,8 @@ import { parseSmtpUrl } from "./smtp-settings.js";
  *   required — a server that does not offer it receives nothing — unless
  *   `allowInsecure` (ASTRO_PORTAL_SMTP_ALLOW_INSECURE=1), which also accepts
  *   a certificate that cannot be verified.
+ * - A blind copy (`bcc`, one address) is a recipient of the envelope only:
+ *   nodemailer never writes a `Bcc` header into the message it hands over.
  * - A failure never repeats the address of the server (it holds the
  *   password), nor what the server answered: only the error's code and the
  *   SMTP status, as a MailDeliveryError. The request for a code then fails
@@ -47,11 +49,12 @@ export function createSmtpSender({
     kind: "smtp",
     host: server.host,
     port: server.port,
-    async send({ to, subject, text, html }) {
+    async send({ to, bcc, subject, text, html }) {
       try {
         await transport.sendMail({
           from,
           to,
+          ...(bcc ? { bcc } : {}),
           subject,
           text,
           html,

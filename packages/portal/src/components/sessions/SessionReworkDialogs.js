@@ -6,6 +6,8 @@ import { WebDialog } from "../dialog/WebDialog.js";
 import { clockValue, instantOfClock } from "./debrief-moment.js";
 import { causeLabel } from "./night-summary-view.js";
 import { editableKinds } from "./session-rework.js";
+import { ConditionsFields } from "./ConditionsFields.js";
+import { emptyConditions } from "./condition-facts.js";
 import { DetectedMention } from "./DetectedMention.js";
 import { ReportGlyph } from "./SessionFrise.js";
 import {
@@ -341,6 +343,14 @@ export function AddEventDialog({
   const [text, setText] = useState(initial?.text ?? "");
   const [sky, setSky] = useState(initial?.sky ?? "hazy");
   const [cause, setCause] = useState(initial?.cause ?? "");
+  // « Conditions de la nuit » (B2): what an « État du ciel » can say more.
+  const [conditions, setConditions] = useState({
+    ...emptyConditions(),
+    transparency: initial?.transparency ?? null,
+    seeing: initial?.seeing ?? null,
+    wind: initial?.wind ?? null,
+    dew: initial?.dew ?? null,
+  });
   const at = instantOfClock(when, windowStart, null, timeZone);
   const untilAt = until
     ? instantOfClock(until, windowStart, at, timeZone)
@@ -390,6 +400,14 @@ export function AddEventDialog({
               sky: kind === "sky" ? sky : null,
               cause:
                 (kind === "pause" || kind === "sky") && cause ? cause : null,
+              ...(kind === "sky"
+                ? {
+                    transparency: conditions.transparency,
+                    seeing: conditions.seeing,
+                    wind: conditions.wind,
+                    dew: conditions.dew,
+                  }
+                : {}),
             })
           }
         >
@@ -487,6 +505,22 @@ export function AddEventDialog({
               ))}
             </select>
           </label>
+        ) : null}
+        {kind === "sky" ? (
+          <div
+            className="session-rework-wide"
+            data-testid="session-rework-conditions"
+          >
+            <p className="condition-hint">{message(locale, "nightCondHint")}</p>
+            <ConditionsFields
+              locale={locale}
+              value={conditions}
+              showSky={false}
+              onChange={(patch) =>
+                setConditions((current) => ({ ...current, ...patch }))
+              }
+            />
+          </div>
         ) : null}
         <label className="session-rework-wide">
           <span>

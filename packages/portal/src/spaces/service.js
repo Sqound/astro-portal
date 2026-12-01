@@ -414,6 +414,20 @@ export function createSpaceSignIn({
     );
   }
 
+  /**
+   * What follows a device's registration in a space, by a verified code or
+   * by « Rattacher cet appareil » alike (the policy's seam): a failure is
+   * logged and never changes the answer.
+   */
+  async function afterDeviceSignedIn({ email, tenantId, userId, created }) {
+    if (typeof policy.afterDeviceSignIn !== "function") return;
+    try {
+      await policy.afterDeviceSignIn({ email, tenantId, userId, created });
+    } catch (error) {
+      log(`sign_in.after_device_failed: ${error?.message || "unknown error"}`);
+    }
+  }
+
   /** Opens the space's door for the proven address and the asking client. */
   async function open({
     codeRow,
@@ -490,19 +504,12 @@ export function createSpaceSignIn({
       device,
       originClientInstanceId,
     });
-    if (typeof policy.afterDeviceSignIn === "function")
-      try {
-        await policy.afterDeviceSignIn({
-          email,
-          tenantId: space.tenantId,
-          userId: space.userId,
-          created: space.created,
-        });
-      } catch (error) {
-        log(
-          `sign_in.after_device_failed: ${error?.message || "unknown error"}`,
-        );
-      }
+    await afterDeviceSignedIn({
+      email,
+      tenantId: space.tenantId,
+      userId: space.userId,
+      created: space.created,
+    });
     return { ...summary, ...signedIn };
   }
 
@@ -933,9 +940,14 @@ export function createSpaceSignIn({
         originFailure.windowStartedAt,
       );
       const { tenantId, userId, created, ...signedIn } = attached;
+      const email = await repository.emailOf(driver, userId);
+      // The attached phone is a device signed in to this space like any
+      // other: what follows a device's sign-in (the closed beta's grant,
+      // once and only for an accepted address) follows here too.
+      await afterDeviceSignedIn({ email, tenantId, userId, created });
       return {
         created,
-        space: spaceSummary(tenantId, await repository.emailOf(driver, userId)),
+        space: spaceSummary(tenantId, email),
         ...signedIn,
       };
     },

@@ -20,6 +20,11 @@ import {
 
 import { createFakeHipsUpstream } from "./helpers/fake-hips-upstream.mjs";
 
+// The replicas of these tests are mirrors of one process on one directory,
+// each reading what the other wrote at once: the file checks that a service
+// keeps for half a minute are off.
+process.env.ASTRO_PORTAL_FILE_CHECK_CACHE_MS = "0";
+
 // The background preparation of a sky-backdrop tier, on a small pyramid so a
 // whole "comfort" tier is a thousand tiny requests to a local fake CDS: with
 // `archiveChunkDelta = 2` an archive holds 16 tiles (the low-order archive,
@@ -122,6 +127,8 @@ async function scenario({
   const owned = !directory;
   const dir = directory ?? (await tempDirectory("astro-prepare-"));
   const timers = manualScheduler();
+  // The holder's beat and a reader's look at an expiring lease, by hand too.
+  const beats = manualScheduler();
   const control = {
     down: false,
     reject: null,
@@ -188,6 +195,7 @@ async function scenario({
     archiveChunkDelta: delta,
     now: clock.now,
     schedule: timers.schedule,
+    heartbeat: beats.schedule,
     meanTileBytesByOrder: meanTileBytes,
   });
   return {
@@ -195,6 +203,7 @@ async function scenario({
     dir,
     clock,
     timers,
+    beats,
     control,
     mirror,
     preparer,
@@ -679,7 +688,7 @@ test("an archive asked for directly is built ahead of the background task's tile
   }
 });
 
-test("after a restart the state is what is on disk, and the next prepare resumes from the tiles already fetched", async () => {
+test("after a restart the task resumes by itself once the dead holder's lease expires, without a new request, from the tiles already fetched", async () => {
   const directory = await tempDirectory("astro-prepare-restart-");
   const first = await scenario({ directory, concurrency: 1 });
   let second;
@@ -695,7 +704,8 @@ test("after a restart the state is what is on disk, and the next prepare resumes
         (await first.preparer.status("standard")).archives.ready === 3,
       { what: "three archives and a partial fourth" },
     );
-    first.preparer.dispose();
+    // Killed: no lease given up, nothing more written.
+    first.preparer.abandon();
     first.control.down = true;
     first.control.open();
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
@@ -703,16 +713,20 @@ test("after a restart the state is what is on disk, and the next prepare resumes
     assert.equal(tilesOnDisk, 100);
 
     // The service starts again: a new mirror and a new task list over the
-    // same directory.
-    second = await scenario({ directory, concurrency: 1 });
-    const idle = await second.preparer.status("standard");
-    assert.equal(idle.state, "idle", "nothing runs until asked again");
-    assert.deepEqual(idle.archives, { ready: 3, total: 13 });
-    assert.equal(idle.current, null);
+    // same directory, on the same clock. Until the dead holder's lease
+    // expires it is read as it last wrote — never « idle » — and nothing is
+    // built twice.
+    second = await scenario({ directory, concurrency: 1, clock: first.clock });
+    const meanwhile = await second.preparer.status("standard");
+    assert.equal(meanwhile.state, "running");
+    assert.deepEqual(meanwhile.archives, { ready: 3, total: 13 });
     assert.equal(second.upstream.requests.length, 0, "reading builds nothing");
 
-    const resumed = await second.preparer.prepare("standard");
+    // Ninety seconds without a renewal: the next reading takes over.
+    first.clock.advance(91_000);
+    const resumed = await second.preparer.status("standard");
     assert.equal(resumed.state, "running");
+    assert.equal(resumed.archives.ready, 3);
     await until(
       async () =>
         (await second.preparer.status("standard")).state === "complete",
@@ -735,8 +749,15 @@ test("a CDS that does not answer puts the task on hold with its cause and next a
   const context = await scenario();
   try {
     context.control.down = true;
+    // The answer to « prepare » is read from the shared disk after the task
+    // has started: with a CDS that refuses at once, a slow read (a loaded
+    // machine) let the task fail its first archive and wait before the answer
+    // was written, and « running » read « waiting ». The CDS's connections
+    // are held until the answer is in, then let go into the outage.
+    context.control.hold(0);
     const started = await context.preparer.prepare("standard");
     assert.equal(started.state, "running");
+    context.control.open();
 
     const waiting = await until(
       async () => {
@@ -746,14 +767,23 @@ test("a CDS that does not answer puts the task on hold with its cause and next a
       { what: "the task to wait for the CDS" },
     );
     assert.equal(waiting.reason, "upstream_unavailable");
-    assert.equal(waiting.nextAttemptAt, iso(context.clock.now() + 30_000));
+    // The wait is the 30 s backoff of a first failure, or the host breaker's
+    // 60 s cooldown when the error that ended the build is the breaker's own
+    // (concurrent tiles trip it at the third connection failure: which tile's
+    // error ends the build depends on timing, under load too). The task never
+    // waits less than either: « never less than the breaker's own cooldown ».
+    const waitMs = [30_000, 60_000].find(
+      (candidate) => candidate === waiting.retryAfterSeconds * 1000,
+    );
+    assert.ok(waitMs, `waits ${waiting.retryAfterSeconds} s`);
+    assert.equal(waiting.nextAttemptAt, iso(context.clock.now() + waitMs));
     assert.ok(
       waiting.retryAfterSeconds >= 15 && waiting.retryAfterSeconds <= 60,
     );
     assert.deepEqual(waiting.archives, { ready: 0, total: 13 });
     assert.equal(waiting.current.order, 1, "the archive it is stuck on");
     assert.equal(context.timers.pending.length, 1);
-    assert.equal(context.timers.pending[0].milliseconds, 30_000);
+    assert.equal(context.timers.pending[0].milliseconds, waitMs);
 
     const attempts = context.control.attempts;
     assert.ok(attempts >= 1 && attempts <= 16, `${attempts} attempts`);
@@ -1090,6 +1120,203 @@ test("a build in progress keeps its own tiles, and the archives it needs are pro
       stat(archivePath),
       "once released, the archive is an ordinary cache entry again",
     );
+  } finally {
+    await context.close();
+  }
+});
+
+// ---------------------------------------------------- several replicas
+//
+// Two scenarios over one directory and one clock are two replicas of the
+// service on one share (the hosted service scales out to three): each its
+// own mirror, preparer, fake CDS and spy. 08/11/2026, in production: a POST
+// answered « running » from one replica, the next GET « idle » from another,
+// and several replicas built the same archives at once.
+
+async function replicas() {
+  const directory = await tempDirectory("astro-prepare-replicas-");
+  const clock = fakeClock();
+  const a = await scenario({ directory, clock, concurrency: 1 });
+  const b = await scenario({ directory, clock, concurrency: 1 });
+  return {
+    a,
+    b,
+    directory,
+    clock,
+    async close() {
+      await a.close();
+      await b.close();
+      await removeTempDirectory(directory);
+    },
+  };
+}
+
+const shared = (state) => ({
+  state: state.state,
+  archives: state.archives,
+  current: state.current?.path ?? null,
+  runningTier: state.runningTier,
+  startedAt: state.startedAt,
+});
+
+test("two replicas answer the same state: what one was asked to prepare, the other reads", async () => {
+  const context = await replicas();
+  try {
+    context.a.control.hold(20);
+    const started = await context.a.preparer.prepare("standard");
+    assert.equal(started.state, "running");
+    await until(async () => context.a.control.attempts > 20, {
+      what: "the first replica to build",
+    });
+    await context.a.preparer.settled();
+    const fromA = await context.a.preparer.status("standard");
+    const fromB = await context.b.preparer.status("standard");
+    assert.deepEqual(shared(fromB), shared(fromA));
+    assert.equal(fromB.state, "running", "never « idle » on the other one");
+    // A larger tier read on the other replica: queued behind the first.
+    const comfort = await context.b.preparer.status("comfort");
+    assert.equal(comfort.state, "idle", "nobody asked for it");
+    assert.equal(context.b.upstream.requests.length, 0);
+    context.a.control.open();
+    await until(
+      async () =>
+        (await context.b.preparer.status("standard")).state === "complete",
+      { what: "the tier, read from the other replica" },
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test("two replicas asked together build the tier once, by one of them", async () => {
+  const context = await replicas();
+  try {
+    const answers = await Promise.all([
+      context.a.preparer.prepare("standard"),
+      context.b.preparer.prepare("standard"),
+    ]);
+    for (const answer of answers)
+      assert.ok(
+        ["running", "queued"].includes(answer.state),
+        `answered ${answer.state}`,
+      );
+    await until(
+      async () =>
+        (await context.a.preparer.status("standard")).state === "complete" &&
+        (await context.b.preparer.status("standard")).state === "complete",
+      { what: "the tier" },
+    );
+    const builders = [context.a, context.b].filter(
+      (replica) => replica.built.length > 0,
+    );
+    assert.equal(builders.length, 1, "one replica built");
+    assert.equal(
+      context.a.upstream.requests.length + context.b.upstream.requests.length,
+      252,
+      "every tile of the tier fetched once",
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test("a tier asked of a replica that does not prepare is taken up by the one that does, at its next beat", async () => {
+  const context = await replicas();
+  try {
+    context.a.control.hold(10);
+    await context.a.preparer.prepare("standard");
+    const asked = await context.b.preparer.prepare("comfort");
+    assert.equal(asked.state, "queued", "said at once, by the replica asked");
+    assert.equal(asked.runningTier, "standard");
+    assert.equal(context.b.built.length, 0, "it builds nothing itself");
+    // The holder's beat takes it up.
+    context.a.beats.fire();
+    await until(
+      async () => {
+        await context.a.preparer.settled();
+        const fromA = await context.a.preparer.status("comfort");
+        return fromA.state === "queued" && fromA.queuePosition === 1;
+      },
+      { what: "the holder to take up the request" },
+    );
+    context.a.control.open();
+    await until(
+      async () =>
+        (await context.b.preparer.status("comfort")).state === "complete",
+      { what: "the larger tier, after the first" },
+    );
+    assert.equal(context.b.built.length, 0);
+    assert.equal(context.a.built.length, 61);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a replica that dies is taken over when its lease expires, even if nobody asks again", async () => {
+  const context = await replicas();
+  try {
+    context.a.control.hold(30);
+    await context.a.preparer.prepare("standard");
+    await until(async () => context.a.control.attempts > 30, {
+      what: "the first replica to build",
+    });
+    await context.a.preparer.settled();
+    context.a.preparer.abandon();
+    // The other replica starts (`resume`, at the service's start): the lease
+    // is still held, so it only arms a look for when it expires.
+    await context.b.preparer.resume();
+    assert.equal(context.b.built.length, 0);
+    const look = context.b.beats.pending;
+    assert.equal(look.length, 1);
+    assert.ok(look[0].milliseconds > 89_000 && look[0].milliseconds <= 92_000);
+    context.clock.advance(91_000);
+    context.b.beats.fire();
+    await until(
+      async () =>
+        (await context.b.preparer.status("standard")).state === "complete",
+      { what: "the tier, finished by the other replica" },
+    );
+    assert.ok(context.b.built.length > 0, "the other replica went on");
+    assert.ok(
+      context.b.upstream.requests.length < 252,
+      "from the tiles already fetched",
+    );
+  } finally {
+    context.a.control.open();
+    await context.close();
+  }
+});
+
+test("a holder that stopped renewing its lease stops building once another replica took over", async () => {
+  const context = await replicas();
+  try {
+    context.a.control.hold(5);
+    await context.a.preparer.prepare("standard");
+    await until(async () => context.a.control.attempts > 5, {
+      what: "the first replica to build",
+    });
+    // The first replica freezes past its lease; the second takes over.
+    context.clock.advance(91_000);
+    const takenOver = await context.b.preparer.status("standard");
+    assert.equal(takenOver.state, "running");
+    // The first one wakes up: its beat finds a newer lease and stops it.
+    context.a.beats.fire();
+    await until(
+      async () => {
+        await context.a.preparer.settled();
+        return context.a.beats.pending.length === 0;
+      },
+      { what: "the first replica to step down" },
+    );
+    const builtByA = context.a.built.length;
+    context.a.control.open();
+    await until(
+      async () =>
+        (await context.a.preparer.status("standard")).state === "complete",
+      { what: "the tier, finished by the second replica" },
+    );
+    assert.equal(context.a.built.length, builtByA, "the first stopped");
+    assert.ok(context.b.built.length > 0);
   } finally {
     await context.close();
   }

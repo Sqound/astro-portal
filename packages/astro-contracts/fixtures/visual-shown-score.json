@@ -1,0 +1,42 @@
+{
+  "cases": [
+    {
+      "args": [{ "max": 100, "total": 78, "verdict": "favorable" }, 13],
+      "id": "david-ngc-2175-difficult-78-loses-13",
+      "result": { "max": 100, "total": 65, "verdict": "favorable" }
+    },
+    {
+      "args": [{ "max": 100, "total": 78, "verdict": "favorable" }, 0],
+      "id": "david-ngc-2392-suitable-keeps-78",
+      "result": { "max": 100, "total": 78, "verdict": "favorable" }
+    },
+    {
+      "args": [{ "max": 90, "total": 70.2 }, 12.5],
+      "id": "reduced-criteria-out-of-90",
+      "result": { "max": 90, "total": 58.95 }
+    },
+    {
+      "args": [{ "max": 100, "total": 6 }, 28],
+      "id": "never-negative",
+      "result": { "max": 100, "total": 0 }
+    },
+    {
+      "args": [{ "max": 95, "total": 81 }, 6.7],
+      "id": "tenth-of-a-point",
+      "result": { "max": 95, "total": 74.635 }
+    },
+    {
+      "args": [{ "max": 0, "total": 0 }, 10],
+      "id": "no-rated-criterion",
+      "result": { "max": 0, "total": 0 }
+    },
+    { "args": [null, 10], "id": "no-score", "result": null },
+    {
+      "args": [{ "max": 100, "total": 64 }, null],
+      "id": "malus-absent",
+      "result": { "max": 100, "total": 64 }
+    }
+  ],
+  "generatedFrom": "planner@1.0.0",
+  "module": "visual-shown-score"
+}

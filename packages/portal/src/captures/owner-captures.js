@@ -1,3 +1,10 @@
+import { runHeavyWork } from "../heavy-work/gate.js";
+import {
+  heavyWorkIsRemote,
+  requestSharedCopy,
+  routedSharedCopy,
+} from "../heavy-work/kinds-media.js";
+import { listConcurrency, mapInOrder } from "./map-in-order.js";
 import { CAPABILITY_UNLIMITED } from "astro-contracts/capabilities";
 import { OPEN_SOURCE_PROFILE } from "../capabilities/profiles.js";
 import { staticProfile } from "../capabilities/provider.js";
@@ -73,6 +80,17 @@ import {
   variantVisibilityRefusal,
 } from "./capture-variants.js";
 import { skySolutionResource } from "./sky-solution.js";
+import {
+  mainCaptureFirst,
+  seriesCountOf,
+  seriesSeconds,
+  seriesTitles,
+  seriesWithLineFigures,
+} from "./capture-series.js";
+import {
+  attachmentHeaderUnread,
+  describeAttachmentFile,
+} from "./capture-attachments.js";
 import { captureSessionLiveSql } from "../persistence/capture-session-visibility.js";
 
 /**
@@ -131,6 +149,13 @@ const WEB_ONLY = (field) =>
 
 const notFound = () =>
   new OwnerCaptureError("capture_not_found", "Capture not found.", 404);
+
+const attachmentNotFound = () =>
+  new OwnerCaptureError(
+    "attachment_not_found",
+    "No such file is attached to this capture.",
+    404,
+  );
 
 /**
  * The block on publishing: `403` `publishing_blocked` with the end of
@@ -193,8 +218,11 @@ export async function createOwnerCaptureService({
   // result are to be queued again; never awaited.
   pickUpPending = null,
   // The copy without location a gallery serves, written before a capture
-  // becomes public.
-  sharedCopy = ensureSharedCopy,
+  // becomes public: here, or by the heavy-work service when its address is
+  // set (`routedSharedCopy`, which is `ensureSharedCopy` otherwise). A
+  // capture store given (tests, tools) is one only this process holds: the
+  // copy is then always written here.
+  sharedCopy = givenCaptureStore ? ensureSharedCopy : routedSharedCopy,
   showable = isShowable,
   // Whether a team checks the captures before and after they are public
   // (the hosted service): a function, read at each use, or a boolean. Without
@@ -205,6 +233,11 @@ export async function createOwnerCaptureService({
   // `(transaction, { tenantId, captureId })`. A composition that keeps rows
   // naming a capture deletes them here.
   captureRemoved = null,
+  // Called in the transaction of « Regrouper », before a capture whose
+  // images all came back to another is removed: `(transaction, { tenantId,
+  // captureId, intoCaptureId })`. A composition that keeps rows naming a
+  // capture moves them to the capture kept here.
+  captureMerged = null,
   // `(level, event, message, context)`: what happened to the files of a
   // deleted capture that the store did not delete at once.
   log = () => {},
@@ -270,15 +303,24 @@ export async function createOwnerCaptureService({
 
   // The debriefed minutes of a night's targets (« Intégration 2 h 20 » on a
   // card, the steps of the add box), read once per night and call.
+  // The service is created once even when several captures ask for it
+  // together, and a creation that failed is tried again by the next read.
   let debriefs = null;
+  const debriefService = () =>
+    (debriefs ??= createSessionDebriefService({ driver, dialect }).catch(
+      (error) => {
+        debriefs = null;
+        throw error;
+      },
+    ));
   const nightSummary = async (tenantId, sessionId, cache) => {
     if (!sessionId) return null;
     if (cache?.has(sessionId)) return cache.get(sessionId);
     let summary = null;
     try {
-      debriefs ??= await createSessionDebriefService({ driver, dialect });
       summary =
-        (await debriefs.read({ tenantId, sessionId }))?.debriefSummary ?? null;
+        (await (await debriefService()).read({ tenantId, sessionId }))
+          ?.debriefSummary ?? null;
     } catch {
       summary = null;
     }
@@ -289,6 +331,11 @@ export async function createOwnerCaptureService({
   // figures and the analysis included): the integration of a capture is the
   // one the Journal and the night's page show, never the hours of the night.
   let journal = null;
+  const journalRepository = () =>
+    (journal ??= createJournalRepository({ driver, dialect }).catch((error) => {
+      journal = null;
+      throw error;
+    }));
   const nightTargets = async (tenantId, sessionId, cache) => {
     if (!sessionId) return [];
     const key = `targets:${sessionId}`;
@@ -304,10 +351,15 @@ export async function createOwnerCaptureService({
         )
       ).rows[0];
       if (session && !layerIsEmpty(parseLayer(session.rework_json))) {
-        journal ??= await createJournalRepository({ driver, dialect });
         targets =
-          (await journal.sessionTargets({ tenantId, sessionId }))?.targets ??
-          [];
+          (
+            await (
+              await journalRepository()
+            ).sessionTargets({
+              tenantId,
+              sessionId,
+            })
+          )?.targets ?? [];
       }
     } catch {
       targets = [];
@@ -395,10 +447,51 @@ export async function createOwnerCaptureService({
     };
   }
 
+  /**
+   * The integration of one capture among the captures of series of its
+   * target and night (CAPTURES-SERIES-3: « M45 principale 3 h 34, secondaire
+   * 6 min, cible 3 h 40 »): `{ series: true, minutes }` for a capture of a
+   * series whose target has several such captures in its session — `minutes`
+   * `null` when its series does not say its time, never the target's total;
+   * `{ series: false }` for every other capture (the rule of before).
+   */
+  async function ownSeriesMinutes(tenantId, capture, targetIds) {
+    if (!capture.series_json || !capture.session_id || !targetIds.length)
+      return { series: false };
+    const siblings = (
+      await db.query(
+        `SELECT COUNT(DISTINCT c.id) AS held FROM captures c
+         JOIN capture_targets ct ON ct.capture_id = c.id
+         WHERE c.tenant_id = ? AND c.session_id = ? AND ct.target_id = ?
+           AND c.series_json IS NOT NULL AND c.sha256 IS NOT NULL
+           AND c.project_id IS NULL`,
+        [tenantId, capture.session_id, targetIds[0]],
+      )
+    ).rows[0];
+    if (Number(siblings?.held) < 2) return { series: false };
+    let series = null;
+    try {
+      series = JSON.parse(capture.series_json);
+    } catch {
+      series = null;
+    }
+    const seconds = seriesSeconds(series);
+    return {
+      series: true,
+      minutes: seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : null,
+    };
+  }
+
   async function resource(
     tenantId,
     capture,
-    { locale, user, nights = null, withSessionQuality = true },
+    {
+      locale,
+      user,
+      nights = null,
+      withSessionQuality = true,
+      knownPlaces = null,
+    },
   ) {
     const {
       targetIds,
@@ -466,8 +559,13 @@ export async function createOwnerCaptureService({
           () => false,
         ),
       });
+    const targetMinutes = targetIds.length
+      ? acquiredMinutes(summary, targetIds[0], journalTargets)
+      : null;
+    const ownMinutes = await ownSeriesMinutes(tenantId, capture, targetIds);
     const mainImage = variants.find((variant) => variant.main);
     const mainSolution = mainImage ? solutions.get(mainImage.id) : null;
+    const attachments = await attachmentsOf(tenantId, capture.id);
     const state = stateOf(plain, user);
     return {
       ...plain,
@@ -478,9 +576,13 @@ export async function createOwnerCaptureService({
       galleryLabel: galleryLabelOf(listed),
       telescope,
       targets: listed,
-      integrationMinutes: targetIds.length
-        ? acquiredMinutes(summary, targetIds[0], journalTargets)
-        : null,
+      integrationMinutes: ownMinutes.series
+        ? ownMinutes.minutes
+        : targetMinutes,
+      // The target's total on the night, only for a capture whose card says
+      // its own time (CAPTURES-SERIES-3): `null` otherwise (the card's
+      // `integrationMinutes` is then the target's).
+      ...(ownMinutes.series ? { targetIntegrationMinutes: targetMinutes } : {}),
       // `false` while the capture has no image (its definition alone).
       hasImage: withImage,
       state,
@@ -502,7 +604,9 @@ export async function createOwnerCaptureService({
             targets,
             equipment,
             locale,
-            knownPlaces: await knownPlacesOf(db, tenantId),
+            // Read once per page by `list`, the same for every capture of
+            // the space.
+            knownPlaces: knownPlaces ?? (await knownPlacesOf(db, tenantId)),
           },
           { audience: "owner" },
         ),
@@ -545,8 +649,25 @@ export async function createOwnerCaptureService({
       // The images of
       // the capture, its main one first, then the others, newest first.
       variants,
+      // « {n} séries de poses dans cette capture »: present only when its
+      // images mix series (a capture sent before CAPTURES-SERIES-1), the
+      // condition of « Séparer par série ».
+      ...(() => {
+        const count = seriesCountOf({
+          images: variants,
+          captureSeries: plain?.series ?? null,
+        });
+        return count > 1 ? { seriesCount: count } : {};
+      })(),
+      // « Regrouper »: images of this capture were separated by series.
+      ...((await store.separatedCount?.(tenantId, capture.id))
+        ? { separated: true }
+        : {}),
       // « Progression de la nuit », never among the variants.
       progression,
+      // The files attached to the capture (« Fichier linéaire »): files to
+      // download, never images.
+      attachments,
       // The owner's two switches « Afficher la qualité en privé » and
       // « Afficher la qualité en public » (on for a new capture) — whether
       // the quality of the images (`quality`, `variants[].quality`) and of
@@ -555,6 +676,11 @@ export async function createOwnerCaptureService({
         private: Number(capture.quality_private ?? 1) === 1,
         public: Number(capture.quality_public ?? 0) === 1,
       },
+      // The owner's quarter turns of the whole capture (« Orientation »),
+      // clockwise; the original file is never turned.
+      orientation: [90, 180, 270].includes(Number(capture.orientation))
+        ? Number(capture.orientation)
+        : 0,
       // The sky solution of the main image,
       // with the owner's switch « Afficher le plate solving », as soon as
       // one exists (absent otherwise).
@@ -611,6 +737,28 @@ export async function createOwnerCaptureService({
       source,
     });
 
+  /**
+   * The files attached to a capture, newest first; the header of a TIFF the
+   * service never read (a file reclassified at deployment) is read once
+   * here and kept.
+   */
+  async function attachmentsOf(tenantId, captureId) {
+    const attachments = await store.listAttachments(tenantId, captureId);
+    return await Promise.all(
+      attachments.map(async (attachment) => {
+        if (!attachmentHeaderUnread(attachment)) return attachment;
+        const details = await describeAttachmentFile(files(), {
+          tenantId,
+          sha256: attachment.sha256,
+          file: "original",
+        });
+        if (details.width === null) return attachment;
+        await store.writeAttachmentDetails(tenantId, attachment.id, details);
+        return { ...attachment, ...details };
+      }),
+    );
+  }
+
   /** The capture of the space, or 404. */
   const ownCapture = async (tenantId, captureId) => {
     const capture = await row(tenantId, captureId);
@@ -638,12 +786,37 @@ export async function createOwnerCaptureService({
    */
   async function writeSharedCopy(tenantId, sha256, originalName) {
     try {
-      await sharedCopy({
-        tenantId,
-        sha256,
-        originalName,
-        captureStore: files(),
-      });
+      if (
+        heavyWorkIsRemote() &&
+        (sharedCopy === ensureSharedCopy || sharedCopy === routedSharedCopy) &&
+        !givenCaptureStore
+      ) {
+        // Asked of the heavy-work service directly, which writes the copy in
+        // the capture store both share. Never refused: the request waits
+        // for its turn and is asked again a few times; a service that never
+        // answers leaves the copy unwritten (below, the capture stays
+        // private and the owner can try again).
+        const outcome = await requestSharedCopy({
+          tenantId,
+          sha256,
+          originalName,
+        });
+        if (outcome === "not_showable")
+          throw new DerivedImageError("not_showable");
+      } else
+        // Under the process's gate of heavy work, never refused: the owner
+        // waits for a place as for any other image work.
+        await runHeavyWork(
+          "shared-copy",
+          () =>
+            sharedCopy({
+              tenantId,
+              sha256,
+              originalName,
+              captureStore: files(),
+            }),
+          { background: true },
+        );
     } catch (error) {
       if (error instanceof DerivedImageError && error.code === "not_showable")
         throw new OwnerCaptureError(
@@ -661,12 +834,9 @@ export async function createOwnerCaptureService({
 
   async function storageOf(tenantId, userId) {
     const caps = await provider.capabilitiesFor(userId ?? null);
-    const counted = (
-      await db.query(
-        "SELECT COUNT(*) AS count FROM captures WHERE tenant_id = ? AND archived_at IS NULL",
-        [tenantId],
-      )
-    ).rows[0];
+    // One capture per session and target, whatever its series (decision 1
+    // of CAPTURES-SERIES-1): the count the upload gate reads.
+    const counted = { count: await store.captureCount(tenantId) };
     const limit = finiteCap(caps["capture.count_limit"]);
     return {
       caps,
@@ -751,6 +921,27 @@ export async function createOwnerCaptureService({
       places.set(name, { name, latitude, longitude });
     }
     return [...places.values()].slice(0, 50);
+  }
+
+  /**
+   * Whether a live device of the space is an Astro Sync (`application:
+   * "sync"`, the devices of « Mes appareils »): one indexed read, said with
+   * the first page only. `null` when the read fails: the add box then draws
+   * no invitation.
+   */
+  async function astroSyncLinkedOf(tenantId) {
+    try {
+      return (
+        (
+          await db.query(
+            "SELECT 1 AS linked FROM device_tokens WHERE tenant_id = ? AND application = ? AND revoked_at IS NULL LIMIT 1",
+            [tenantId, "sync"],
+          )
+        ).rows.length > 0
+      );
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -1009,17 +1200,47 @@ export async function createOwnerCaptureService({
       const hasMore = rows.length > bounded;
       const user = await person(userId);
       const nights = new Map();
-      const captures = [];
-      for (const capture of hasMore ? rows.slice(0, bounded) : rows)
-        captures.push(
-          await resource(tenantId, capture, {
+      const knownPlaces = await knownPlacesOf(db, tenantId);
+      // A few captures at a time: each one asks the file store a handful of
+      // questions, and one after the other a page cost its length times the
+      // store's latency. The answers stay in the order of the rows.
+      const readingStarted = performance.now();
+      const captures = await mapInOrder(
+        hasMore ? rows.slice(0, bounded) : rows,
+        listConcurrency,
+        (capture) =>
+          resource(tenantId, capture, {
             locale,
             user,
             nights,
             withSessionQuality: false,
+            knownPlaces,
           }),
-        );
+      );
+      // What a page costs against its length, for the next reading of the
+      // service's performance.
+      log(
+        "info",
+        "captures.list.measured",
+        `Read ${captures.length} captures in ${Math.round(performance.now() - readingStarted)} ms.`,
+        {
+          captures: captures.length,
+          durationMs: Math.round(performance.now() - readingStarted),
+        },
+      );
       const last = captures.at(-1);
+      // The main capture of a target first among the captures of one night
+      // and target, then the others by date (CAPTURES-SERIES-3); the order
+      // between targets stays. The cursor is the page's own last item.
+      const place = new Map(
+        mainCaptureFirst(
+          (hasMore ? rows.slice(0, bounded) : rows).map((row, at) => ({
+            ...row,
+            target_id: captures[at]?.targetIds?.[0] ?? null,
+          })),
+        ).map((row, index) => [row.id, index]),
+      );
+      captures.sort((a, b) => place.get(a.id) - place.get(b.id));
       const { caps, storage } = await storageOf(tenantId, userId);
       const names = await space(tenantId);
       return {
@@ -1047,13 +1268,14 @@ export async function createOwnerCaptureService({
         // The read-only window — no pencil, no
         // button of writing.
         ...(await readOnlyStateOf(userId)),
-        // The nights and the saved places the add box offers (first page
-        // only).
+        // The nights and the saved places the add box offers, and whether
+        // the space already has an Astro Sync (first page only).
         ...(before?.createdAt
           ? {}
           : {
               nights: await nightsOf(tenantId, { locale, cache: nights }),
               places: await placesOf(tenantId),
+              astroSyncLinked: await astroSyncLinkedOf(tenantId),
             }),
       };
     },
@@ -1073,7 +1295,9 @@ export async function createOwnerCaptureService({
      * `acceptVerification: true`, `tags` (the whole list of the capture's
      * own tags, replacing the former one: 40 characters at most each, 20
      * tags at most), `stage`, `skyAnnotations`, `qualityPrivate`,
-     * `qualityPublic` (booleans), `metadata`: one of them per call. Answers the capture as the list gives it, or refuses with one code per
+     * `qualityPublic` (booleans), `orientation` (0, 90, 180 or 270: the
+     * quarter turns of the whole capture, a display instruction),
+     * `metadata`: one of them per call. Answers the capture as the list gives it, or refuses with one code per
      * reason.
      *
      * `ifMatch` is the revision the client read (`null`: the write is
@@ -1104,12 +1328,13 @@ export async function createOwnerCaptureService({
         "skyAnnotations",
         "qualityPrivate",
         "qualityPublic",
+        "orientation",
         "metadata",
       ].filter((key) => body[key] !== undefined);
       if (keys.length !== 1)
         throw new OwnerCaptureError(
           "invalid_request",
-          "Send exactly one of visibility, requestReview, acceptVerification, tags, stage, skyAnnotations, qualityPrivate, qualityPublic, metadata.",
+          "Send exactly one of visibility, requestReview, acceptVerification, tags, stage, skyAnnotations, qualityPrivate, qualityPublic, orientation, metadata.",
         );
       const [key] = keys;
       if (
@@ -1118,6 +1343,7 @@ export async function createOwnerCaptureService({
         key !== "stage" &&
         key !== "qualityPrivate" &&
         key !== "qualityPublic" &&
+        key !== "orientation" &&
         key !== "metadata"
       )
         throw key === "visibility"
@@ -1211,6 +1437,32 @@ export async function createOwnerCaptureService({
                   audience,
                   body[key],
                 ),
+            };
+          },
+        });
+      }
+      // « Orientation »: how the owner turns the whole capture, 0, 90, 180
+      // or 270 degrees clockwise. A display instruction: it changes no state
+      // and no file (the original keeps its bytes and its digest), is
+      // written whatever the state of the capture, by the web and by the
+      // owner's phone.
+      if (key === "orientation") {
+        await refuseReadOnly(userId);
+        return await mutate({
+          ...common,
+          decide: async (capture) => {
+            if (![0, 90, 180, 270].includes(body.orientation))
+              throw new OwnerCaptureError(
+                "invalid_request",
+                "orientation is 0, 90, 180 or 270.",
+              );
+            if ((Number(capture.orientation ?? 0) || 0) === body.orientation)
+              return null;
+            return {
+              claim: { field: "orientation" },
+              fields: [{ field: "orientation" }],
+              apply: () =>
+                store.setOrientation(tenantId, capture.id, body.orientation),
             };
           },
         });
@@ -1470,7 +1722,8 @@ export async function createOwnerCaptureService({
     },
 
     /**
-     * « Supprimer la capture »: the row, its targets, its tags, what a
+     * « Supprimer la capture »: the row, its targets, its tags, its place
+     * in the galleries that chose it, what a
      * composition keeps about it (`captureRemoved`), the completed uploads
      * that named it, its equipment links, and the task that deletes its
      * bytes and the files derived from them (the thumbnail, the shared
@@ -1492,10 +1745,14 @@ export async function createOwnerCaptureService({
         ...(await store.listVariants(tenantId, capture.id)),
         ...(await store.listProgression(tenantId, capture.id)),
       ];
+      // Its attached files too.
+      const attachments = await store.listAttachments(tenantId, capture.id);
       const digests = new Set(
-        [capture.sha256, ...variants.map((variant) => variant.sha256)].filter(
-          isImageDigest,
-        ),
+        [
+          capture.sha256,
+          ...variants.map((variant) => variant.sha256),
+          ...attachments.map((attachment) => attachment.sha256),
+        ].filter(isImageDigest),
       );
       await db.transaction(async (tx) => {
         // What a composition keeps about the capture, in the same
@@ -1511,6 +1768,11 @@ export async function createOwnerCaptureService({
           "DELETE FROM capture_tags WHERE tenant_id = ? AND capture_id = ?",
           [tenantId, capture.id],
         );
+        // It leaves every gallery that chose it.
+        await tx.run(
+          "DELETE FROM gallery_items WHERE tenant_id = ? AND capture_id = ?",
+          [tenantId, capture.id],
+        );
         await tx.run(
           "DELETE FROM upload_sessions WHERE tenant_id = ? AND (capture_id = ? OR (sha256 = ? AND state = 'completed'))",
           [tenantId, capture.id, capture.sha256],
@@ -1524,11 +1786,15 @@ export async function createOwnerCaptureService({
           "DELETE FROM capture_sky_solutions WHERE tenant_id = ? AND capture_id = ?",
           [tenantId, capture.id],
         );
-        for (const variant of variants)
+        for (const held of [...variants, ...attachments])
           await tx.run(
             "DELETE FROM upload_sessions WHERE tenant_id = ? AND sha256 = ? AND state = 'completed'",
-            [tenantId, variant.sha256],
+            [tenantId, held.sha256],
           );
+        await tx.run(
+          "DELETE FROM capture_attachments WHERE tenant_id = ? AND capture_id = ?",
+          [tenantId, capture.id],
+        );
         await tx.run(
           "DELETE FROM capture_variants WHERE tenant_id = ? AND capture_id = ?",
           [tenantId, capture.id],
@@ -1612,6 +1878,101 @@ export async function createOwnerCaptureService({
         locale,
         user: await person(userId),
       });
+    },
+
+    // ---- Series of poses (CAPTURES-SERIES-1): from the web session only.
+
+    /**
+     * « Faire de cette capture la principale de la cible » (decision 3):
+     * the owner's choice of the main capture of its target in its session.
+     * `409 capture_without_session` for a capture without a session or a
+     * target.
+     */
+    async setTargetMain({ tenantId, userId = null, captureId, locale }) {
+      await refuseReadOnly(userId);
+      const capture = await ownCapture(tenantId, captureId);
+      if (!(await store.setTargetMain(tenantId, capture.id)))
+        throw new OwnerCaptureError(
+          "capture_without_session",
+          "This capture has no session and target to be the main capture of.",
+          409,
+        );
+      return await reload(tenantId, capture.id, { locale, userId });
+    },
+
+    /**
+     * « Séparer par série » (decision 5, variant B; never automatic): the
+     * images of a capture that mixes series of poses are shared out between
+     * captures of one series each, in the same session and on the same
+     * targets (`capture-repository.js#separateBySeries`); nothing is deleted
+     * and the capture keeps its titles, notes and publication. Each capture
+     * that changed reads its lines of « Intégrations » from the night again
+     * (its own series). Idempotent. Answers `{ capture, captureIds,
+     * changed }`.
+     */
+    async separateBySeries({ tenantId, userId = null, captureId, locale }) {
+      await refuseReadOnly(userId);
+      const capture = await ownCapture(tenantId, captureId);
+      const targetIds =
+        (await store.getCaptureById(tenantId, capture.id))?.targetIds ?? [];
+      const entries = await store.targetEntries(
+        tenantId,
+        targetIds.slice(0, 1),
+      );
+      const name = targetIds[0]
+        ? (entries.get(targetIds[0])?.designation ?? targetIds[0])
+        : null;
+      // The capture's lines of « Intégrations » give the frames and total of
+      // each series its images' names tell.
+      let lines = [];
+      try {
+        const stored = JSON.parse(capture.acquisition_json ?? "null");
+        lines = (Array.isArray(stored) ? stored : []).map((line) => ({
+          filter: line?.filter ?? null,
+          frameCount: Number(line?.frameCount) || 0,
+          exposureSeconds: Number(line?.exposureSeconds) || 0,
+          gain: line?.gain ?? null,
+          integrationSeconds:
+            Number(line?.integrationSeconds) ||
+            (Number(line?.frameCount) || 0) *
+              (Number(line?.exposureSeconds) || 0),
+        }));
+      } catch {
+        lines = [];
+      }
+      const result = await store.separateBySeries(tenantId, capture.id, {
+        describe: (series) => seriesWithLineFigures(series, lines),
+        titlesFor: (series) => seriesTitles({ target: name, series }),
+        at: now(),
+      });
+      if (result?.changed)
+        for (const id of result.captureIds) await prefillLines(tenantId, id);
+      return {
+        changed: Boolean(result?.changed),
+        captureIds: result?.captureIds ?? [capture.id],
+        capture: await reload(tenantId, capture.id, { locale, userId }),
+      };
+    },
+
+    /**
+     * « Regrouper »: undoes « Séparer par série » for this capture
+     * (`capture-repository.js#regroupSeries`); idempotent. Answers
+     * `{ capture, captureIds, changed }` (`captureIds`: this capture, then
+     * the ones removed).
+     */
+    async regroupSeries({ tenantId, userId = null, captureId, locale }) {
+      await refuseReadOnly(userId);
+      const capture = await ownCapture(tenantId, captureId);
+      const result = await store.regroupSeries(tenantId, capture.id, {
+        at: now(),
+        captureMerged,
+      });
+      if (result?.changed) await prefillLines(tenantId, capture.id);
+      return {
+        changed: Boolean(result?.changed),
+        captureIds: result?.captureIds ?? [capture.id],
+        capture: await reload(tenantId, capture.id, { locale, userId }),
+      };
     },
 
     /**
@@ -2182,17 +2543,88 @@ export async function createOwnerCaptureService({
     },
 
     /**
+     * The captures whose main image is a linear render of Astro Sync, which
+     * the reclassification at deployment left as they are (migration 135):
+     * the service names them in its log at each start.
+     */
+    async linearMainImages() {
+      return await store.linearMainImages();
+    },
+
+    /**
+     * The files attached to one capture of the space (`GET
+     * /v1/captures/{id}/attachments`), newest first; `404 capture_not_found`
+     * for another space's or an unknown capture.
+     */
+    async attachments({ tenantId, captureId }) {
+      const capture = await ownCapture(tenantId, captureId);
+      return await attachmentsOf(tenantId, capture.id);
+    },
+
+    /**
+     * Which stored file the download of a file attached to a capture serves:
+     * `{ reference, attachment }` (`reference` names it in the capture
+     * store). `404 capture_not_found`, `404 attachment_not_found`.
+     */
+    async attachmentFile({ tenantId, captureId, attachmentId }) {
+      const capture = await ownCapture(tenantId, captureId);
+      const attachment = await store.getAttachment(
+        tenantId,
+        capture.id,
+        attachmentId,
+      );
+      if (!attachment) throw attachmentNotFound();
+      return {
+        reference: { tenantId, sha256: attachment.sha256, file: "original" },
+        attachment,
+      };
+    },
+
+    /**
+     * « Supprimer ce fichier »: a file attached to a capture of the space
+     * and its bytes (a task kept until the store answers). Answers the
+     * capture.
+     */
+    async deleteAttachment({
+      tenantId,
+      userId = null,
+      captureId,
+      attachmentId,
+      locale,
+    }) {
+      const capture = await ownCapture(tenantId, captureId);
+      const deleted = await store.deleteAttachment(
+        tenantId,
+        capture.id,
+        attachmentId,
+      );
+      if (!deleted) throw attachmentNotFound();
+      // The task was written with the row; a store that does not answer
+      // leaves it for the hourly maintenance.
+      await fileDeletions.attempt({ tenantId, digests: [deleted.sha256] });
+      return await resource(tenantId, await row(tenantId, capture.id), {
+        locale,
+        user: await person(userId),
+      });
+    },
+
+    /**
      * Which file of a capture of the space the owner's media routes serve:
      * `{ file, tenantId, sha256, originalName, variant }` — `file` names it
      * in the capture store (`original`, `thumbnail`, `shared`) — or `null`.
-     * `variant: "thumbnail"` names its thumbnail instead (`null` while it
-     * has none).
+     * `variant: "thumbnail"` names its thumbnail instead — its shared copy
+     * while it has none and the copy is written, `null` when neither is.
      */
     async media({ tenantId, captureId, variant = "original", imageId = null }) {
       const found = await row(tenantId, captureId);
       if (!found) return null;
       // A capture without an image has no file to serve.
       if (!isImageDigest(found.sha256)) return null;
+      // The quarter turns the derived files (thumbnail, shared copy) are
+      // served with; the original is never turned.
+      const turned = [90, 180, 270].includes(Number(found.orientation))
+        ? Number(found.orientation)
+        : 0;
       // One image of the capture (`imageId`), its main one otherwise.
       let capture = found;
       if (imageId) {
@@ -2221,6 +2653,7 @@ export async function createOwnerCaptureService({
             sha256: capture.sha256,
             originalName: "capture.jpg",
             variant,
+            orientation: turned,
           };
         } catch {
           return null;
@@ -2230,13 +2663,32 @@ export async function createOwnerCaptureService({
         const found = await hasThumbnail(tenantId, capture.sha256).catch(
           () => false,
         );
-        return found
+        if (found)
+          return {
+            file: "thumbnail",
+            tenantId,
+            sha256: capture.sha256,
+            originalName: "thumbnail.webp",
+            variant,
+            orientation: turned,
+          };
+        // The processing writes the thumbnails one image at a time, and a
+        // large TIFF takes minutes: meanwhile the shared copy, when it is
+        // already written, stands in (as on the public gallery's route),
+        // never kept (`private, no-store`) so that the thumbnail replaces it
+        // at the next display. It is not written here: a request never
+        // starts the decoding of an original. Neither yet: `null` (404).
+        const shared = await files()
+          .stat({ tenantId, sha256: capture.sha256, file: "shared" })
+          .catch(() => null);
+        return shared
           ? {
-              file: "thumbnail",
+              file: "shared",
               tenantId,
               sha256: capture.sha256,
-              originalName: "thumbnail.webp",
-              variant,
+              originalName: "capture.jpg",
+              variant: "preview",
+              orientation: turned,
             }
           : null;
       }

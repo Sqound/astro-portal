@@ -2,7 +2,10 @@ import {
   APP_LOG_BODY_LIMIT_BYTES,
   validateAppLogBatch,
 } from "portal/app-log-batch.js";
-import { findUnsafeAppLogEntry } from "portal/app-log-redaction.js";
+import {
+  findUnsafeAppLogEntry,
+  redactAppLogEntry,
+} from "portal/app-log-redaction.js";
 import { readJsonBody } from "portal/api/json-body.js";
 import { APPLICATION_LOG_RETENTION_DAYS } from "portal/persistence/application-log-repository.js";
 import {
@@ -53,8 +56,9 @@ export async function GET(request) {
  * `POST /api/v1/app-logs` `{ token, entries }` (1 to 20 entries, 64 KiB at
  * most): checked against the contract (`400 invalid_request`, a token that is
  * not a UUID included), every entry checked by the sanitizer's rules
- * (`422 app_log_unredacted` with the index of the first entry and the rules'
- * names, never the value, and nothing kept), at most 500 entries of a
+ * (cleaned by the service first, as the phone does; `422 app_log_unredacted`
+ * with the index of the first entry and the rules' names, never the value,
+ * and nothing kept, only for an entry that cleaning could not make clean), at most 500 entries of a
  * diagnostic token in 24 hours (`429 app_log_limit`, `Retry-After`), then
  * `201 { received, duplicates }`. An entry `device.incident` carries its
  * `incident`, kept with it; a composition that keeps the incidents apart
@@ -92,6 +96,10 @@ export async function POST(request) {
   // (`appLogs.incidents`): its stricter reading refuses the batch as the
   // core's does, before anything is kept.
   const incidents = enabledServiceExtension("appLogs.incidents");
+  // An older version of the application (1.1.0 to 1.1.3) sends its entries
+  // raw: the service cleans them itself and keeps the cleaned entry, so that
+  // the diagnostic is not lost.
+  batch.entries = batch.entries.map(redactAppLogEntry);
   for (const [index, entry] of batch.entries.entries()) {
     let rules = findUnsafeAppLogEntry(entry);
     if (!rules.length && incidents && entry.incident)

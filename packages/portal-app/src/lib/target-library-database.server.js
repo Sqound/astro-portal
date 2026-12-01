@@ -21,6 +21,7 @@ import {
   targetLibraryPreviewFilePattern,
 } from "./target-library-media.js";
 import { sortedInSlices, yieldToEventLoop } from "./cooperative.server.js";
+import { visualMagnitudeFromSource } from "astro-core/magnitude-reading.js";
 import {
   correctedSourceTarget,
   selectionModeBitsOf,
@@ -415,6 +416,22 @@ function entryFromRow(row, relations = {}) {
     coordinate: ra === null || dec === null ? null : { ra, dec },
     apparentSizeArcmin: parseJson(row.apparent_size_arcmin_json, null),
     magnitude: row.magnitude ?? null,
+    // The photometric band of the source's magnitude (« V », or « B » when
+    // OpenNGC had no visual one): kept in the source record, and only while
+    // the stored magnitude is still the source's (an administrator's own
+    // value has no band). Absent when unknown.
+    ...(row.magnitude !== null &&
+    row.magnitude !== undefined &&
+    Number(source.magnitude) === Number(row.magnitude) &&
+    source.magnitudeBand
+      ? { magnitudeBand: source.magnitudeBand }
+      : {}),
+    // CATALOGUE-MAG-V-CODE-01: the visual magnitude, measured or estimated
+    // (CATALOGUE-MAG-V-01's `source.magnitudeV` and `magnitudeVKind`), under
+    // the same guard as the band: an administrator's own magnitude, or a
+    // correction, replaces the source's, and its V no longer applies. Absent
+    // from a catalogue that has none.
+    ...visualMagnitudeFromSource(source, row.magnitude),
     surfaceBrightness: row.surface_brightness ?? null,
     catalogues: parseJson(row.catalogues_json, []),
     catalogue: row.catalogue,
@@ -616,6 +633,21 @@ const poolColumns = `e.id, e.designation, e.aliases_json, e.common_names_json,
     AS selection_modes`;
 
 /**
+ * The visual magnitude of the imported record, three fields of
+ * `e.source_json` (CATALOGUE-MAG-V-CODE-01), added to the columns of a pool
+ * that a magnitude limit narrows: the limit compares the visual magnitude, as
+ * the application does. Read by the database, not by parsing every record.
+ */
+const poolVisualColumns = (dialect) =>
+  dialect === "sqlite"
+    ? `, json_extract(e.source_json, '$.magnitudeV') AS source_magnitude_v,
+  json_extract(e.source_json, '$.magnitudeVKind') AS source_magnitude_v_kind,
+  json_extract(e.source_json, '$.magnitude') AS source_magnitude`
+    : `, (e.source_json::jsonb ->> 'magnitudeV') AS source_magnitude_v,
+  (e.source_json::jsonb ->> 'magnitudeVKind') AS source_magnitude_v_kind,
+  (e.source_json::jsonb ->> 'magnitude') AS source_magnitude`;
+
+/**
  * A compact row as the target object the catalogue's filters read. Its JSON
  * fields (aliases, common names, size, catalogues) are parsed when first
  * read: a page reads all the rows of its pool and most of those fields of
@@ -638,6 +670,21 @@ class PoolTarget {
     this.constellationKey = row.constellation_key || null;
     this.coordinate = ra === null || dec === null ? null : { ra, dec };
     this.magnitude = row.magnitude ?? null;
+    // Only when the pool asked for them (`poolVisualColumns`), and under the
+    // guard of the full entry: the source's V applies while the stored
+    // magnitude is still the source's.
+    if (row.source_magnitude_v !== undefined)
+      Object.assign(
+        this,
+        visualMagnitudeFromSource(
+          {
+            magnitudeV: row.source_magnitude_v,
+            magnitudeVKind: row.source_magnitude_v_kind,
+            magnitude: row.source_magnitude,
+          },
+          this.magnitude,
+        ),
+      );
     this.catalogue = row.catalogue;
     this.isBest = Boolean(row.is_best);
     this.isExtended = Boolean(row.is_extended);
@@ -694,6 +741,9 @@ function rawPoolProjection(target) {
     coordinate: target.coordinate,
     apparentSizeArcmin: target.apparentSizeArcmin,
     magnitude: target.magnitude,
+    // The visual magnitude the source's record carries, for a limit that
+    // compares it (`poolVisualColumns` is the database's own way).
+    ...visualMagnitudeFromSource(target.source, target.magnitude),
     catalogues: target.catalogues,
     catalogue: target.catalogue,
     isBest: target.isBest,
@@ -1968,7 +2018,10 @@ export async function createTargetCatalogueRepository({
     const values = [];
     let join = raw ? "JOIN target_catalogue_raw r ON r.id = e.id" : "";
     const columns = [
-      raw ? "r.pool_json, e.id, e.designation_rank" : poolColumns,
+      raw
+        ? "r.pool_json, e.id, e.designation_rank"
+        : poolColumns +
+          (filter.visualMagnitude ? poolVisualColumns(sqlDialect) : ""),
     ];
     if (filter.search) {
       join +=

@@ -62,6 +62,14 @@
               "additionalProperties": true
             }
           },
+          "night": {
+            "description": "Additive (JOURNAL-COMPLET-CODE-03): the night's own fields as session.schema.json's `night` gives them (`title`, `startedAt`, `finishedAt`, `place`, `equipment`, `targetIds`, `notes`, each `{ value, source }`).",
+            "type": "object"
+          },
+          "steps": {
+            "description": "Additive (JOURNAL-COMPLET-CODE-03): the acquisition steps of the night (session.schema.json's `step`).",
+            "type": "array"
+          },
           "origin": {
             "type": "string",
             "enum": ["execution", "debrief", "import", "astro-sync"]

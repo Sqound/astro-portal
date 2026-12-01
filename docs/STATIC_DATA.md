@@ -45,6 +45,29 @@ Set `ASTRO_PORTAL_STATIC_DATA_DIR` to use another location. Put this directory
 under a **private** Git repository or another versioned backup system. It is
 not part of the public application repository.
 
+## How a stored document follows the application (STATIC-NAMES-REFRESH-01)
+
+`static_data_documents` keeps, per document, the copy it was seeded from
+(`source_payload_json`) and the instance's own (`payload_json`). At every
+seeding (process start, or when the package's manifest changes) the same rule
+runs on each **entry** of each document — a key of an object, an `id` of a list
+of records (`packages/portal-app/src/lib/static-data-merge.js`):
+
+- the instance's entry is still its source's: it takes the new seed's entry
+  (or goes, if the seed dropped it);
+- it differs from its source's (an administrator edited it): it stays;
+- an entry the source never had comes from the seed; an entry an
+  administrator deleted stays deleted;
+- an entry carrying a name listed in `retiredNameFragments`
+  (`static-data-defaults.js`) is never kept, wherever it was found (stored
+  copy, source copy, or a package exported before the rename): it becomes the
+  application's current entry. Add a fragment there when a name is withdrawn
+  for good.
+
+A field that is neither an object nor a list of records is one entry. A name
+corrected in the code therefore reaches the instances without erasing what an
+administrator changed by hand.
+
 ## Instance tables
 
 `static_data_documents` stores each non-media initialization document. It keeps
@@ -453,6 +476,73 @@ terms allow it.
    static pack (`scripts/build-offline-pack.mjs`) copies the folder, or builds
    it with `--tycho <folder>`.
 
+## The place names (`place-names`)
+
+The optional offline-pack component a phone finds places by name with, and the
+last stage of the service's address search (Photon, then Nominatim, then this
+file): the GeoNames towns and villages with their names in the ten languages, in
+one read-only SQLite file, `place-names.sqlite`
+([OFFLINE_PACKS.md](OFFLINE_PACKS.md#place-names-kind-file-set--optional)). It
+is generated, not edited. GeoNames is published under CC BY 4.0
+(<https://www.geonames.org/export/>): the file is an adaptation, credited as
+such (`attribution`, `license`, the sources page).
+
+1. Download `cities500.zip` (or `cities1000.zip` / `cities5000.zip`),
+   `alternateNamesV2.zip` and `admin1CodesASCII.txt` from
+   `https://download.geonames.org/export/dump/` into a folder of their own and
+   unzip the first two. Note the date of the dump (its `Last-Modified`).
+2. Build it:
+
+   ```bash
+   npm run build:packages   # the script reads packages/portal/dist
+   node scripts/build-place-names.mjs \
+     --cities <folder>/cities500.txt \
+     --alternates <folder>/alternateNamesV2.txt \
+     --admin1 <folder>/admin1CodesASCII.txt \
+     --source-date <YYYY-MM-DD of the dump> \
+     --out <static data>/place-names
+   ```
+
+   The same inputs always give the same bytes. It writes `place-names.sqlite`
+   and a `manifest.json` (size, `sha256`, source, date, licence) and prints the
+   number of places and names. The GeoNames codes land in the ten languages as
+   follows: `fr`, `en`, `ja`, `de`, `es`, `it`, `ru` as they are (and the
+   regional variants `en-GB`, `de-CH`, `fr-CA`...); `pt-BR` and a bare `pt` for
+   Brazilian Portuguese (a name tagged `pt-BR` wins); `zh-CN`, `zh-SG`,
+   `zh-Hans` for Simplified Chinese and `zh-TW`, `zh-HK`, `zh-Hant` for
+   Traditional (a tagged name wins); a bare `zh`, which does not say, serves
+   both. Historic and colloquial names are left out. A language that has no
+   name for a place shows the English name (Latin-script languages) or the
+   local one.
+
+3. Deposit it **without ever leaving a half-written `place-names.sqlite`**
+   (the service lists and reads the file as soon as it opens as a place-names
+   file; upload under another name, then rename):
+
+   ```bash
+   az storage file upload --account-name <storage account> --share-name astro-data \
+     --source <static data>/place-names/place-names.sqlite \
+     --path private/static-data/place-names/place-names.sqlite.part
+   az storage file rename --account-name <storage account> --share-name astro-data \
+     --path private/static-data/place-names/place-names.sqlite.part \
+     --new-path private/static-data/place-names/place-names.sqlite
+   ```
+
+   (`az storage file rename --help` first: if the CLI has no such command,
+   `az storage file copy start` to the final name from the `.part` one does the
+   same.) No restart is needed: the manifest and the address search see the file
+   at their next `stat`. A replacement is the same operation under a new name, the
+   previous file kept for a rollback.
+
+4. Check: `GET /api/v1/offline-pack` lists the `place-names` component, its
+   `checksum` equals the `sha256` of `manifest.json`, and
+   `GET /api/v1/offline-pack/place-names/place-names.sqlite` answers 200 with
+   `ETag: "sha256-<that digest>"`. Through `dl.<domain>` the Worker
+   (`deploy/cloudflare/dl-worker.js`, the `SERVED` list now holds `place-names`)
+   has to be deployed first, otherwise that host answers 404 for the file.
+   Switching the local stage off without removing the file:
+   `ASTRO_PORTAL_PLACE_NAMES=disabled`.
+
 ## The spoken reading (`read-aloud`)
 
 The optional offline-pack component « Lecture à voix haute »
@@ -585,7 +675,8 @@ rights must be checked for data outside qualifying NASA-led mission data.
 | [Strasbourg-ESO PN catalogue V/84](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/84)                      | CDS terms; no dataset-specific licence identified                                                                                                                                                                                                                                      | Acker et al. (1992), CDS/VizieR V/84                                                   | Names, B1950 positions and diameters of the Abell planetaries; no explicit licence published.                                                      |
 | [Kerber et al. J/A+A/408/1029](https://cdsarc.cds.unistra.fr/viz-bin/cat/J/A+A/408/1029)                | CDS terms; no dataset-specific licence identified                                                                                                                                                                                                                                      | Kerber et al. (2003), A&A 408, 1029, CDS/VizieR                                        | J2000 positions of the Abell planetaries; no explicit licence published.                                                                           |
 | [Tycho-2 I/259](https://cdsarc.cds.unistra.fr/viz-bin/cat/I/259) and its supplement 1                   | CC BY-NC 3.0 IGO (ReadMe); the [ESA archives' terms](https://www.cosmos.esa.int/web/esdc/terms-and-conditions) ask a written authorisation before any commercial use: written authorisation requested from ESA, pending                                                                | Tycho-2 Catalogue (Høg et al. 2000), ESA Hipparcos mission — Credit: ESA               | Optional offline-pack component `camera-catalogue` (V ≤ 11.5); shipped while the answer is pending, a fallback only on a refusal; never committed. |
-| [SIMBAD](https://simbad.cds.unistra.fr/) cross-identifications (TAP query)                              | CDS terms; citation of SIMBAD                                                                                                                                                                                                                                                          | SIMBAD, CDS, Strasbourg                                                                | Identifiers only, to merge without duplicates; nothing of SIMBAD is shown or stored beyond the merge.                                              |
+| [SIMBAD](https://simbad.cds.unistra.fr/) cross-identifications and visual magnitudes (TAP query)        | CDS terms; citation of SIMBAD. The database is published under the ODbL: attribution, and share-alike for a derived database (see « Visual magnitudes »)                                                                                                                               | SIMBAD, CDS, Strasbourg (Wenger et al. 2000, A&AS 143, 9)                              | Identifiers, to merge without duplicates; and the V magnitude of a few galaxies (quality A to D, with its bibliographic reference).                |
+| [RC3 VII/155](https://cdsarc.cds.unistra.fr/viz-bin/cat/VII/155) (de Vaucouleurs et al. 1991)           | CDS terms; the ReadMe asks that the catalogue and its authors be acknowledged in any publication; the printed volume is under Springer copyright                                                                                                                                       | de Vaucouleurs et al. 1991, Third Reference Catalogue of Bright Galaxies               | The total V magnitude of galaxies (B_T minus the colour (B−V)_T) and the typical colour of each morphological type; no file is redistributed.      |
 
 The project accepts the absence of an explicit licence for these catalogue
 versions. The four catalogues are therefore imported, and every place that
@@ -597,6 +688,35 @@ or galactic coordinates and are brought to J2000 FK5 by
 `astro-core/fk4-fk5.js` (E-terms removed, FK4 → FK5 matrix), not by a plain
 precession. The import script records the SHA-256 of every source file it
 reads in the catalogue's `sources`.
+
+## Visual magnitudes
+
+CATALOGUE-MAG-V-01 and CATALOGUE-MAG-V-CODE-01. OpenNGC gives a V magnitude for
+3 332 of its galaxies and a B magnitude only for 7 130 more, and the app and the
+portal compare and write a magnitude in V. The seed therefore carries, in each
+target's `source` record, `magnitudeV` and its nature `magnitudeVKind`:
+
+- **measured**: OpenNGC's own V; else the total V of the RC3 (`V_T = B_T −
+(B−V)_T`, two measured totals); else SIMBAD's V (quality A to D, with a
+  bibliographic reference, at less than 0.05° from the target, with a plausible
+  B−V). 4 301 targets.
+- **estimated**: only for a galaxy with a morphological type and a B magnitude,
+  V = B − the typical (B−V) of the type, the median of the RC3's measured
+  (B−V)_T for that type (`sky-data/visual-magnitude-colours.json`, six types).
+  It is good to about ±0.2 mag. 6 818 targets. Every screen writes it « V ≈
+  12,6 (estimated) », never as a measurement.
+- otherwise nothing: a B magnitude stays B (« mag. B »), and a nebula, a cluster
+  or a star without a magnitude has none; no value is invented.
+
+RC3's ReadMe asks that the catalogue and its authors be acknowledged: the app's
+« Sources » section, the site's sources page and this table do. Only the V
+totals of single galaxies and six medians are stored; no RC3 file is
+redistributed. SIMBAD's licence is the ODbL (attribution, share-alike for a
+derived database): twelve V values, each with its bibliographic reference
+(`magnitudeVBibcode`), are stored, an extract that is not a substantial part of
+the database; the acknowledgement « This research has made use of the SIMBAD
+database, operated at CDS, Strasbourg, France » and the 2000 citation are in the
+credit lines.
 
 ## Target distances
 
@@ -631,8 +751,9 @@ target record, in this order:
   redistributed. NED-D (NASA/IPAC Extragalactic Database) asks for its
   acknowledgement and publishes no explicit licence (same case as the nebula
   catalogues above); SIMBAD (CDS) asks for its acknowledgement.
-  Both acknowledgements are in the credit line. Nothing is non-commercial,
-  ODbL or without a licence.
+  Both acknowledgements are in the credit line. For the distances, nothing is
+  non-commercial, ODbL or without a licence (SIMBAD's few V magnitudes are ODbL:
+  see « Visual magnitudes »).
 - Wikidata (P2583, CC0) is **not** a source: its values contradict each other
   for one object.
 - Harris's catalogue of Milky Way globular clusters (1996, 2010 edition) was

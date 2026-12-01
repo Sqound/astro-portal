@@ -14,6 +14,12 @@ import {
 } from "../../captures/image-texts.js";
 import { sentenceSeparator } from "../../i18n.js";
 import { captureMediaPath } from "./captures-client.js";
+import {
+  separationSummary,
+  seriesDuration,
+  seriesName,
+} from "../../captures/capture-series.js";
+import { PendingThumbnail } from "./PendingThumbnail.js";
 import { ImageTextsEditor, imageOriginText } from "./CaptureMetadata.js";
 import {
   dayAndTime,
@@ -242,17 +248,17 @@ function ImageRow({
       data-image-id={image.id}
     >
       <span className="capture-image-thumbnail">
-        {image.thumbnail ? (
-          <img
-            src={captureMediaPath(capture.id, {
-              thumbnail: true,
-              imageId: image.id,
-            })}
-            alt=""
-            loading="lazy"
-            decoding="async"
-          />
-        ) : null}
+        <PendingThumbnail
+          src={captureMediaPath(capture.id, {
+            turn: capture.orientation,
+            thumbnail: true,
+            imageId: image.id,
+          })}
+          text={copy.thumbnailPending}
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
       </span>
       <div className="capture-image-text">
         <div className="capture-image-head">
@@ -466,6 +472,13 @@ export function CaptureVariants({
           body={copy.variantsInfo}
         />
       </div>
+      <SeriesSeparationRow
+        capture={capture}
+        copy={copy}
+        busy={busy}
+        readOnly={readOnly}
+        actions={actions}
+      />
       <ul className="capture-image-rows">
         {variants.map((image) => (
           <ImageRow
@@ -630,6 +643,147 @@ export function DeleteVariantDialog({
         locale={locale}
         timeZone={timeZone}
       />
+    </WebConfirmDialog>
+  );
+}
+
+/**
+ * « 2 séries de poses dans cette capture » + « Séparer par série »
+ * (CAPTURES-SERIES-2, planche 5, variant B): a tertiary line of « Variantes »,
+ * only when the images of the capture mix series (`seriesCount`, a capture
+ * sent before one capture per series); « Regrouper » (tertiary) when images
+ * of this capture were separated. Never automatic.
+ */
+export function SeriesSeparationRow({
+  capture,
+  copy,
+  busy = false,
+  readOnly = false,
+  actions = {},
+}) {
+  const count = Number(capture.seriesCount) || 0;
+  const separated = capture.separated === true;
+  if (readOnly || (count < 2 && !separated)) return null;
+  return (
+    <div className="capture-series-row" data-capture-series="">
+      {count >= 2 ? (
+        <>
+          <p className="capture-series-row-text">{copy.seriesCount(count)}</p>
+          <button
+            type="button"
+            className="btn-tertiary"
+            disabled={busy}
+            onClick={() => actions.askSeparate?.(capture)}
+          >
+            {copy.seriesSeparate}
+          </button>
+        </>
+      ) : null}
+      {separated ? (
+        <button
+          type="button"
+          className="btn-tertiary"
+          disabled={busy}
+          onClick={() => actions.regroupSeries?.(capture)}
+        >
+          {copy.seriesRegroup}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The words of the sheet « Séparer cette capture par série ? ». */
+export function separationWords({ capture, copy, locale }) {
+  const summary = separationSummary({
+    images: capture.variants ?? [],
+    captureSeries: capture.series ?? null,
+    lines: capture.metadata?.acquisition?.lines ?? [],
+  });
+  if (!summary) return null;
+  const all = [summary.keeps, ...summary.leaves];
+  const join = (items) => {
+    try {
+      return new Intl.ListFormat(locale, {
+        style: "long",
+        type: "conjunction",
+      }).format(items);
+    } catch {
+      return items.join(", ");
+    }
+  };
+  const shortOf = (entry) =>
+    entry.series.totalSeconds
+      ? seriesDuration(entry.series.totalSeconds)
+      : seriesName({ ...entry.series, filter: null }, locale);
+  // Two series of the same length are told apart by their name (« 30 min
+  // (L 30 s × 60) »): the sheet says which one leaves.
+  const shorts = all.map(shortOf);
+  const durationOf = (entry) => {
+    const short = shortOf(entry);
+    return shorts.filter((other) => other === short).length > 1
+      ? `${short} (${seriesName(entry.series, locale)})`
+      : short;
+  };
+  return {
+    mixed: copy.seriesSeparateMixed(
+      all.length,
+      join(
+        all.map((entry) =>
+          copy.seriesItem(
+            seriesName(entry.series, locale),
+            entry.series.totalSeconds
+              ? seriesDuration(entry.series.totalSeconds)
+              : null,
+            entry.imageCount,
+          ),
+        ),
+      ),
+    ),
+    effect: copy.seriesSeparateEffect(
+      join(summary.leaves.map(durationOf)),
+      summary.leaves.length,
+      summary.leaves.reduce((sum, entry) => sum + entry.imageCount, 0),
+      durationOf(summary.keeps),
+    ),
+    keeps: copy.seriesSeparateKeeps,
+  };
+}
+
+/**
+ * « Séparer cette capture par série ? » (planche 5, variant B): what
+ * happens, in three paragraphs; « Séparer » its only primary, « Annuler ».
+ */
+export function SeparateDialog({
+  capture,
+  copy,
+  locale,
+  busy,
+  onCancel,
+  onConfirm,
+}) {
+  const words = separationWords({ capture, copy, locale });
+  return (
+    <WebConfirmDialog
+      title={copy.seriesSeparateTitle}
+      cancelLabel={copy.cancel}
+      closeLabel={copy.close}
+      confirmLabel={copy.seriesSeparateConfirm}
+      busy={busy}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      tone="plain"
+      className="capture-separate-dialog"
+    >
+      <div className="capture-dialog-body">
+        {words ? (
+          <>
+            <p>{words.mixed}</p>
+            <p>{words.effect}</p>
+          </>
+        ) : null}
+        <p className="capture-dialog-muted">{copy.seriesSeparateKeeps}</p>
+      </div>
     </WebConfirmDialog>
   );
 }

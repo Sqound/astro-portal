@@ -64,13 +64,23 @@ function labelWidth(label, size) {
 
 /**
  * The steps of the scale at `pixelsPerMinute` (on screen) — the finest
- * of 15, 30 and 60 min whose labels stay 40 px apart, and the unlabelled
+ * of 15, 30 and 60 min (then 2, 3, 6, 12 and 24 h) whose labels stay 40 px apart, and the unlabelled
  * marks under them (5, 10, 15 min).
  */
 export function friseScaleSteps(pixelsPerMinute) {
   if (15 * pixelsPerMinute >= 40) return { label: 15, tick: 5 };
   if (30 * pixelsPerMinute >= 40) return { label: 30, tick: 10 };
-  return { label: 60, tick: 15 };
+  if (60 * pixelsPerMinute >= 40) return { label: 60, tick: 15 };
+  // A frise of many hours (a long night, a report far from it): labels every
+  // 2, 3, 6, 12 hours, then every day, never closer than 40 px.
+  for (const [label, tick] of [
+    [120, 30],
+    [180, 60],
+    [360, 60],
+    [720, 180],
+  ])
+    if (label * pixelsPerMinute >= 40) return { label, tick };
+  return { label: 1440, tick: 360 };
 }
 
 /** The minute of the day of `at` in `zone` (UTC when it has none). */

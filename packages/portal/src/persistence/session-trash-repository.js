@@ -8,6 +8,7 @@ import {
   sessionRowById,
 } from "./observation-session-repository.js";
 import { SESSION_GRACE_DAYS } from "../sessions/session-grace.js";
+import { eraseSessionImages } from "./night-image-repository.js";
 
 // "Session" here is always an OBSERVATION session; see the naming note at the
 // top of persistence/observation-session-repository.js.
@@ -121,6 +122,13 @@ export async function createSessionTrashRepository({
 
   /** The rows of a session, the session last (the foreign keys). */
   async function eraseRows(transaction, { tenantId, sessionId }) {
+    // The photos and sketches of the night go with it; the task that deletes
+    // their files is written here, in the same transaction, and its digests
+    // are answered for the caller to try it once the transaction commits.
+    const fileDigests = await eraseSessionImages(transaction, {
+      tenantId,
+      sessionId,
+    });
     await transaction.run("DELETE FROM session_events WHERE session_id = ?", [
       sessionId,
     ]);
@@ -165,6 +173,7 @@ export async function createSessionTrashRepository({
       "DELETE FROM observation_sessions WHERE id = ? AND tenant_id = ?",
       [sessionId, tenantId],
     );
+    return { fileDigests };
   }
 
   return {
@@ -383,7 +392,10 @@ export async function createSessionTrashRepository({
             tenantId,
             sessionId,
           });
-          await eraseRows(transaction, { tenantId, sessionId });
+          const { fileDigests } = await eraseRows(transaction, {
+            tenantId,
+            sessionId,
+          });
           await audit(transaction, {
             tenantId,
             userId,
@@ -391,7 +403,7 @@ export async function createSessionTrashRepository({
             details: { sessionId, planId: row.plan_id ?? null, footprint },
             at: timestamp,
           });
-          return { kind: "ok", footprint };
+          return { kind: "ok", footprint, fileDigests };
         },
       );
       if (result.kind === "ok")

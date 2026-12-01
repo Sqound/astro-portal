@@ -47,6 +47,9 @@ export const flowMessagesFr = {
   review_zenith: "sécurité près du zénith",
   review_meridian: "sécurité au méridien",
   review_cables: "limite d’azimut de la monture",
+  review_limitZone: "zone limite mesurée de la monture",
+  review_limitsPending:
+    "limites mesurées pas encore reçues : zénith et secteur de câbles appliqués",
   "review_wind-over-tolerance":
     "rafales au-delà de la tolérance de votre monture",
   "review_wind-near-tolerance": "rafales proches de la limite de votre monture",
@@ -135,6 +138,7 @@ export const flowMessagesFr = {
   horizonSurveyed: "Relevé",
   horizonToSurvey: "À relever",
   horizonSurveyedOn: "Relevé le {date}",
+  horizonUncertain: "Incertain",
   horizonSectorsLegend: "Secteurs de l’horizon",
   oldMasks: "Associer un ancien masque",
   oldMasksHelp:

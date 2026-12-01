@@ -12,7 +12,11 @@ import {
   placeDistanceKm,
   resolvedPlaceNaming,
 } from "portal/planner/state.js";
-import { normaliseHorizonMask } from "portal/planner/horizon-mask.js";
+import {
+  normaliseHorizonMask,
+  placeHorizons,
+  surveyProvenance,
+} from "portal/planner/horizon-mask.js";
 import {
   distinctPlaceResults,
   placeResultLines,
@@ -38,6 +42,19 @@ import {
   PlannerHorizonSectorsLegend,
 } from "./PlannerHorizonEditor.js";
 import { placeHasUnsavedChoices } from "portal/planner/place-leave-guard.js";
+import {
+  horizonEditorAdd,
+  horizonEditorRename,
+  horizonEditorSelect,
+  horizonEditorStart,
+  horizonEditorWritten,
+  nextHorizonName,
+} from "portal/planner/place-horizon-edits.js";
+import {
+  HorizonNameDialog,
+  PlaceHorizonSelector,
+  horizonNameText,
+} from "./PlaceHorizonSelector.js";
 import { WebDialog } from "../dialog/WebDialog.js";
 import { InfoButton } from "../dialog/InfoButton.js";
 import { BaseMapCredit } from "../BaseMapCredit.js";
@@ -228,6 +245,14 @@ function withTableZone(draft) {
  * « Trouver un lieu idéal » is not offered. `duplicatesOf(place)` answers the
  * places of mine that look like the one being written (`{ other, sameName,
  * distanceMetres }`), `onOpenPlace(place)` opens the sheet of one of them.
+ *
+ * The horizon step edits ONE of the place's horizons (planche K): the line
+ * above the editor names it among the others, « + Nouvel horizon » adds one,
+ * the pencil renames it; changing horizon keeps what was drawn on the one
+ * left. It opens on `horizonId` (the plan's horizon) or the first; with
+ * `newHorizon` (« Relever un autre horizon » of the place's sheet) it opens
+ * at that step on a new horizon. Saved, the place carries its horizons and
+ * their combined mask.
  */
 export function PlannerPlaceDialog({
   locale,
@@ -241,7 +266,12 @@ export function PlannerPlaceDialog({
   idealPlacesProps = {},
   duplicatesOf = () => [],
   onOpenPlace = null,
+  horizonId = null,
+  newHorizon = false,
+  horizonAddHeld = null,
 }) {
+  const newHorizonName = (horizons) =>
+    nextHorizonName(horizons, message(locale, "placeHorizonDefaultName"));
   const [draft, setDraft] = useState(() =>
     withTableZone({
       name: "",
@@ -256,14 +286,26 @@ export function PlannerPlaceDialog({
         ? place.kind
         : (normalizeKnownPlaceLink(place?.knownPlace)?.type ?? "private"),
       // A mask saved on the former 30° grid is edited, and saved, on the
-      // 10° grid: same curve, thirty-six points.
-      horizonMask: {
-        ...normaliseHorizonMask(place?.horizonMask || emptyHorizon()),
-        enabled: true,
-      },
+      // 10° grid: same curve, thirty-six points. The horizon edited is one of
+      // the place's (`horizons`, `editingHorizonId`).
+      ...horizonEditorStart(place, {
+        horizonId,
+        // HORIZON-RIGHTS-01: a second horizon only with « Planification
+        // avancée » (`horizonAddHeld`: sold here and not held).
+        added:
+          newHorizon &&
+          place &&
+          !(horizonAddHeld && placeHorizons(place).length >= 1)
+            ? {
+                id: randomUuid(),
+                name: newHorizonName(placeHorizons(place)),
+              }
+            : null,
+      }),
     }),
   );
-  const [step, setStep] = useState(1),
+  const [renamingHorizon, setRenamingHorizon] = useState(null);
+  const [step, setStep] = useState(newHorizon && place ? 2 : 1),
     [query, setQuery] = useState(""),
     [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false),
@@ -710,15 +752,20 @@ export function PlannerPlaceDialog({
     const { skyEntered } = typed;
     const previous = places.find((entry) => entry.id === destination);
     const note = String(draft.note ?? "").trim();
+    const {
+      editingHorizonId: _editing,
+      horizon: _planHorizon,
+      ...written
+    } = draft;
     const value = normalizePlace({
-      ...draft,
+      ...written,
+      ...horizonEditorWritten(draft),
       kind: draft.kind || "private",
       note: note || undefined,
       skyEntered,
       id: destination === "new" ? randomUuid() : destination,
       version: (previous?.version || 0) + 1,
       horizonStatus: "verified",
-      horizonMask: { ...draft.horizonMask, enabled: true },
       latitude: String(coordinates.latitude),
       longitude: String(coordinates.longitude),
       name: draft.name.trim(),
@@ -1071,6 +1118,27 @@ export function PlannerPlaceDialog({
               </select>
             </details>
           )}
+          <PlaceHorizonSelector
+            locale={locale}
+            mode="edit"
+            label={message(locale, "placeHorizonDefaultName")}
+            horizons={draft.horizons}
+            selectedId={draft.editingHorizonId}
+            onChange={(id) => {
+              setDraft((current) => horizonEditorSelect(current, id));
+              setError("");
+            }}
+            onAdd={() =>
+              setDraft((current) =>
+                horizonEditorAdd(current, {
+                  id: randomUuid(),
+                  name: newHorizonName(current.horizons),
+                }),
+              )
+            }
+            onRename={(id) => setRenamingHorizon(id)}
+            addHeld={draft.horizons?.length >= 1 ? horizonAddHeld : null}
+          />
           <PlannerHorizonEditor
             locale={locale}
             mask={draft.horizonMask}
@@ -1082,7 +1150,12 @@ export function PlannerPlaceDialog({
             }}
           />
           <div className="planner-place-horizon-actions">
-            <PlannerHorizonSectorsLegend locale={locale} />
+            <PlannerHorizonSectorsLegend
+              locale={locale}
+              uncertain={(draft.horizonMask?.points ?? []).some(
+                (point) => surveyProvenance(point).quality === "uncertain",
+              )}
+            />
             <button
               className="btn-tertiary is-destructive planner-place-horizon-reset"
               type="button"
@@ -1410,6 +1483,23 @@ export function PlannerPlaceDialog({
             {flow(locale, "modifyBody").replace("{distance}", modifyConfirm.km)}
           </p>
         </WebDialog>
+      )}
+      {renamingHorizon && (
+        <HorizonNameDialog
+          locale={locale}
+          name={horizonNameText(
+            locale,
+            draft.horizons.find((horizon) => horizon.id === renamingHorizon)
+              ?.name,
+          )}
+          onCancel={() => setRenamingHorizon(null)}
+          onSave={(name) => {
+            setDraft((current) =>
+              horizonEditorRename(current, renamingHorizon, name),
+            );
+            setRenamingHorizon(null);
+          }}
+        />
       )}
       {idealOpen && IdealPlaces && (
         <IdealPlaces
